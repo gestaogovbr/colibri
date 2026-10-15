@@ -1,11 +1,16 @@
 ---
 colibri:
-  target: dev
+  target: dev  # dev é selecionado como o target padrão quando --target não é informado
   outputs:
-    dev:
+    # Target de desenvolvimento, no bucket colibri-dev.
+    # - Catálogo em arquivo próprio (meta_dev.ducklake): alternar entre dev e prod
+    #   não mistura no mesmo arquivo catálogos com data paths diferentes.
+    # Uso (a partir da raiz do repositório):
+    #   colibri bucket download meta.ducklake colibri-dev --destino meta_dev.ducklake
+    dev: &default
       type: duckdb
       path: ../dados/lakehouse_dev.duckdb
-      threads: 4
+      threads: 1  # mantenha baixo para evitar contenção de lock do arquivo duckdb/catálogo em execuções concorrentes de models
       extensions: [httpfs, ducklake]
       secrets:
         - type: s3
@@ -25,37 +30,25 @@ colibri:
         http_retry_backoff: 2
         preserve_insertion_order: false
       attach:
-        - path: ducklake:../meta.ducklake
+        - path: ducklake:../meta_dev.ducklake
           alias: lake
           options:
-            data_path: s3://<R2_BUCKET>/lake/
+            data_path: s3://colibri-dev/lake/
+            # quando o catalogo meta.ducklake é clonado do bucket de produção, o catálogo continua
+            # apontando para o data path original (ex. s3://colibri-prod/lake/) ao invés do data path
+            # do bucket de desenvolvimento (ex. s3://colibri-dev/lake/).
+            # Esse argumento faz com que o caminho informado em `data_path` acima seja adotado forçosamente.
+            override_data_path: true
     prod:
-      type: duckdb
+      <<: *default
       path: ../dados/lakehouse_prod.duckdb
-      threads: 4
-      extensions: [httpfs, ducklake]
-      secrets:
-        - type: s3
-          provider: config
-          key_id: R2_KEY
-          secret: R2_SECRET
-          endpoint: <R2_ACCOUNT_ID>.r2.cloudflarestorage.com
-          region: auto
-          url_style: path
-          use_ssl: true
-      config_options:
-        temp_directory: ../dados/duckdb_tmp
-      settings:
-        http_timeout: 3600000
-        http_retries: 10
-        http_retry_wait_ms: 4000
-        http_retry_backoff: 2
-        preserve_insertion_order: false
       attach:
+        # a cópia local do catálogo de produção (ducklake:../meta.ducklake) é importante para permitir
+        # acessos concorrentes de múltiplos usuários (DuckDB é uma base analítica, não transacional)
         - path: ducklake:../meta.ducklake
           alias: lake
           options:
-            data_path: s3://<R2_BUCKET>/lake/
+            data_path: s3://colibri-prod/lake/
     # Target para testes numa cópia do lake (ex.: um bucket com a cópia do colibri-prod).
     # - override_data_path: o catálogo copiado guarda o data_path original
     #   (s3://colibri-prod/lake/); sem essa opção, os parquets novos iriam pra produção.
@@ -69,10 +62,8 @@ colibri:
     #   colibri bucket download meta.ducklake <BUCKET_DE_TESTE> --destino meta_teste.ducklake
     #   cd dbt && dbt run --target teste --vars '{bucket_lake: <BUCKET_DE_TESTE>}' ...
     teste:
-      type: duckdb
+      <<: *default
       path: ../dados/lakehouse_teste.duckdb
-      threads: 4
-      extensions: [httpfs, ducklake]
       secrets:
         - type: s3
           provider: config
@@ -82,8 +73,6 @@ colibri:
           region: auto
           url_style: path
           use_ssl: true
-      config_options:
-        temp_directory: ../dados/duckdb_tmp
       settings:
         http_timeout: 3600000
         http_retries: 1
