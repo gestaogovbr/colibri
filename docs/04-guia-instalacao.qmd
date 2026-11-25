@@ -95,6 +95,28 @@ relativos ao diretório `dbt/`:
 cp dbt/profiles_template.yml dbt/profiles.yml
 ```
 
+#### Target `teste`: rodar o dbt numa cópia do lake {#target-teste}
+
+Para testar modelos sem risco de gravar em produção, o template traz o target
+`teste`, que aponta o DuckLake para um bucket com uma cópia do lake. Preencha
+os campos `<...>` do bloco `teste` e observe três cuidados:
+
+- **`override_data_path: true`** é obrigatório: o catálogo copiado guarda o
+  caminho de dados original (`s3://colibri-prod/lake/`), e sem essa opção os
+  parquets novos iriam para produção.
+- **Use uma chave com escrita somente no bucket de teste.** Assim, um erro de
+  configuração resulta em acesso negado (403) em vez de gravação em produção.
+- **`http_retries: 1`** faz um acesso indevido a produção falhar em segundos,
+  em vez de parecer travado durante as novas tentativas.
+
+Antes de rodar, baixe o catálogo do bucket de teste para a raiz do
+repositório:
+
+```bash
+colibri bucket download meta.ducklake <BUCKET_DE_TESTE> --destino meta.ducklake
+cd dbt && dbt run --target teste --vars '{bucket_lake: <BUCKET_DE_TESTE>}' --select <modelo>
+```
+
 ### Desinstalação da CLI
 
 ```bash
@@ -110,7 +132,7 @@ O Colibri distingue dois perfis de credencial, ambos configurados em
   por padrão nos comandos de pipeline, upload/purge de bucket e nos comandos
   de `lake` que alteram dados (`drop-table`, `maintenance`).
 - **`colibri-token-visualizador`**: credencial somente leitura, usada por
-  padrão nos comandos de consulta e exploração (`lake tables`, `years`,
+  padrão nos comandos de consulta e exploração (`lake tables`,
   `download`, `query`, `ui`). O comando `colibri lake drop-table` recusa
   rodar com essa credencial.
 

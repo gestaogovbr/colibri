@@ -80,7 +80,6 @@ colibri bucket purge <bucket> --prefixo lake/ --yes
 
 ```bash
 colibri lake tables                     # tabelas/views no catálogo com contagem de linhas/parquets
-colibri lake years <tabela>             # contagem de linhas por ano de uma tabela
 colibri lake download <tabela>          # exporta uma tabela para parquet local
 colibri lake query "<sql>"              # query livre
 colibri lake ui                         # abre a DuckDB UI conectada ao catálogo
@@ -116,6 +115,7 @@ armazenamento — use `--dry-run` primeiro para conferir o que seria removido.
 ```bash
 colibri docs                # gera e abre a documentação dos modelos dbt
 colibri docs --sem-servidor # apenas gera, sem subir o servidor local
+colibri docs --target prod  # usa outro target do dbt/profiles.yml (padrão: o target padrão do profile)
 ```
 
 ---

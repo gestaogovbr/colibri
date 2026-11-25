@@ -183,6 +183,10 @@ Note que o `dbt test` do checklist roda contra o **target `prod`**, usando o
 binário do dbt instalado no próprio ambiente virtual do projeto
 (`env/bin/dbt`) — não o `dbt` do PATH do sistema.
 
+Para validar mudanças que reconstroem modelos (`dbt run`, `--full-refresh`),
+use o target `teste`, que roda numa cópia do lake; a configuração está no
+[guia de instalação](04-guia-instalacao.qmd#target-teste).
+
 Além dos testes automatizados, faça a validação manual descrita em
 [Validação local do PNCP ComprasGOV](#validação-local-do-pncp-comprasgov)
 quando a alteração envolver extração, manifesto, conversão para Parquet,

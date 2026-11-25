@@ -32,7 +32,6 @@ cadernos ficam salvos localmente para acessos futuros.
 
 ```bash
 colibri lake tables                     # tabelas/views no catálogo, com contagem de linhas/parquets
-colibri lake years <tabela>             # contagem de linhas por ano de uma tabela
 colibri lake download <tabela>          # exporta uma tabela para parquet local
 colibri lake query "<sql>"              # roda uma consulta SQL livre
 ```
@@ -46,6 +45,12 @@ Exemplo de consulta a uma tabela final de compras:
 
 ```bash
 colibri lake query "SELECT * FROM lake.main_marts.mrt_pncp_comprasgov_compras LIMIT 10"
+```
+
+Contagem de linhas por ano (substitui o antigo `colibri lake years`):
+
+```bash
+colibri lake query "SELECT ano_compra, count(*) FROM lake.main_marts.mrt_pncp_comprasgov_compras GROUP BY ALL ORDER BY 1"
 ```
 
 ## Tabelas disponíveis hoje
@@ -72,6 +77,7 @@ colunas geradas pelos modelos dbt:
 ```bash
 colibri docs                # gera e abre a documentação dos modelos dbt
 colibri docs --sem-servidor # apenas gera, sem subir o servidor local
+colibri docs --target prod  # usa outro target do dbt/profiles.yml (padrão: o target padrão do profile)
 ```
 
 ## Conexão direta via R
