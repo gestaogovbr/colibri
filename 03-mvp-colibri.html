@@ -335,7 +335,7 @@ ul.task-list li input[type="checkbox"] {
 <ul>
 <li><code>colibri lake tabelas</code>: Exibir catálogo.</li>
 <li><code>colibri docs</code>: Exibir documentação dos modelos dbt, com explicações sobre cada tabela e suas colunas.</li>
-<li><code>colibri lake q "SELECT * FROM pncp_comprasgov.itens WHERE uf = 'DF'"</code>: Retorna o resultado de uma consulta em SQL</li>
+<li><code>colibri lake query "SELECT * FROM lake.main_marts.mrt_pncp_comprasgov_compras LIMIT 10"</code>: Retorna o resultado de uma consulta em SQL</li>
 <li><code>colibri sincronizar</code>: Sincroniza o catálogo baixado com o disponível online</li>
 </ul>
 <p>Alguns comandos são exclusivos para desenvolvedores:</p>

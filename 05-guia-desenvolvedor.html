@@ -204,7 +204,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#o-padrão-scd2-histórico-versionado" id="toc-o-padrão-scd2-histórico-versionado" class="nav-link" data-scroll-target="#o-padrão-scd2-histórico-versionado"><span class="header-section-number">5.3</span> O padrão SCD2 (histórico versionado)</a></li>
   <li><a href="#ritual-de-scaffolding-com-codegen" id="toc-ritual-de-scaffolding-com-codegen" class="nav-link" data-scroll-target="#ritual-de-scaffolding-com-codegen"><span class="header-section-number">5.4</span> Ritual de scaffolding com codegen</a></li>
   <li><a href="#adicionar-uma-pipeline-de-ingestão-nova" id="toc-adicionar-uma-pipeline-de-ingestão-nova" class="nav-link" data-scroll-target="#adicionar-uma-pipeline-de-ingestão-nova"><span class="header-section-number">5.5</span> Adicionar uma pipeline de ingestão nova</a></li>
-  <li><a href="#checklist-antes-de-abrir-um-pr" id="toc-checklist-antes-de-abrir-um-pr" class="nav-link" data-scroll-target="#checklist-antes-de-abrir-um-pr"><span class="header-section-number">5.6</span> Checklist antes de abrir um PR</a></li>
+  <li><a href="#validação-local-do-pncp-comprasgov" id="toc-validação-local-do-pncp-comprasgov" class="nav-link" data-scroll-target="#validação-local-do-pncp-comprasgov"><span class="header-section-number">5.6</span> Validação local do PNCP ComprasGOV</a></li>
+  <li><a href="#checklist-antes-de-abrir-um-pr" id="toc-checklist-antes-de-abrir-um-pr" class="nav-link" data-scroll-target="#checklist-antes-de-abrir-um-pr"><span class="header-section-number">5.7</span> Checklist antes de abrir um PR</a></li>
   </ul>
 </nav>
     </div>
@@ -325,14 +326,46 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </ol>
 <p>Helpers compartilhados entre pipelines vivem em <code>utils/</code> (raiz do repo, não <code>ingestion/utils/</code>): <code>carregar_segredo.py</code>, <code>criar_cliente.py</code>, <code>baixar_catalogo.py</code>, <code>manifesto_bucket.py</code>, <code>salvar_arquivo_no_bucket.py</code>, <code>csv_para_parquet.py</code>, <code>ducklake.py</code>, entre outros.</p>
 </section>
-<section id="checklist-antes-de-abrir-um-pr" class="level2" data-number="5.6">
-<h2 data-number="5.6" class="anchored" data-anchor-id="checklist-antes-de-abrir-um-pr"><span class="header-section-number">5.6</span> Checklist antes de abrir um PR</h2>
-<p>O <a href="https://github.com/gestaogovbr/colibri/blob/main/.github/PULL_REQUEST_TEMPLATE.md">template de PR</a> exige rodar, na raiz do repositório:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="ex">ruff</span> format .</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="ex">yamlfix</span> .</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="ex">pytest</span></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> dbt <span class="kw">&amp;&amp;</span> <span class="ex">../env/bin/dbt</span> test <span class="at">--project-dir</span> . <span class="at">--profiles-dir</span> . <span class="at">--target</span> prod <span class="kw">&amp;&amp;</span> <span class="bu">cd</span> ..</span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="validação-local-do-pncp-comprasgov" class="level2" data-number="5.6">
+<h2 data-number="5.6" class="anchored" data-anchor-id="validação-local-do-pncp-comprasgov"><span class="header-section-number">5.6</span> Validação local do PNCP ComprasGOV</h2>
+<p>O pipeline PNCP ComprasGOV executa este fluxo:</p>
+<ol type="1">
+<li>Baixa os arquivos diários, mensais e anuais publicados pelo ComprasGOV.</li>
+<li>Compara o hash de cada arquivo com o registro correspondente no manifesto.</li>
+<li>Converte os arquivos CSV modificados para Parquet.</li>
+<li>Envia os arquivos convertidos ao bucket.</li>
+<li>Executa os modelos dbt de <code>compras</code>, <code>itens</code> e <code>resultados</code>.</li>
+<li>Envia o manifesto e o catálogo atualizados somente depois que o dbt termina com sucesso.</li>
+</ol>
+<p>Três salvaguardas importantes já fazem parte da implementação atual:</p>
+<ul>
+<li><code>subprocess.run</code> recebe diretamente a lista de argumentos usada para chamar o dbt;</li>
+<li><code>duckdb.read_csv(..., sample_size=-1)</code> considera o arquivo inteiro ao inferir os tipos, inclusive quando identificadores como <code>id_compra</code> misturam valores aparentemente numéricos e textuais;</li>
+<li><code>registrar_entrada</code> percorre o CSV de forma iterativa para contar as linhas, sem carregar <code>list(csv.reader(...))</code> inteira em memória.</li>
+</ul>
+<p>Para validar o pipeline manualmente em um bucket de teste, execute:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="ex">colibri</span> pipeline run <span class="at">--apenas</span> pncp-comprasgov <span class="at">--bucket</span> <span class="op">&lt;</span>BUCKET_DE_TESTE<span class="op">&gt;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="ex">colibri</span> lake tables <span class="at">--bucket</span> <span class="op">&lt;</span>BUCKET_DE_TESTE<span class="op">&gt;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="ex">colibri</span> lake query <span class="st">"SELECT * FROM lake.main_marts.mrt_pncp_comprasgov_compras LIMIT 10"</span> <span class="at">--bucket</span> <span class="op">&lt;</span>BUCKET_DE_TESTE<span class="op">&gt;</span></span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
+<p>A validação é bem-sucedida quando:</p>
+<ul>
+<li>o pipeline termina sem erro de conversão de <code>id_compra</code>;</li>
+<li>o manifesto registra quantidade de linhas e colunas, tamanho e hash de cada arquivo;</li>
+<li>uma segunda execução ignora os arquivos cujo hash não mudou;</li>
+<li>as tabelas <code>compras</code>, <code>itens</code> e <code>resultados</code> aparecem no catálogo;</li>
+<li>uma falha do dbt não publica um manifesto com estado posterior ao dos dados efetivamente processados.</li>
+</ul>
+</section>
+<section id="checklist-antes-de-abrir-um-pr" class="level2" data-number="5.7">
+<h2 data-number="5.7" class="anchored" data-anchor-id="checklist-antes-de-abrir-um-pr"><span class="header-section-number">5.7</span> Checklist antes de abrir um PR</h2>
+<p>O <a href="https://github.com/gestaogovbr/colibri/blob/main/.github/PULL_REQUEST_TEMPLATE.md">template de PR</a> exige rodar os testes automatizados, na raiz do repositório:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="ex">ruff</span> format .</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="ex">yamlfix</span> .</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="ex">pytest</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> dbt <span class="kw">&amp;&amp;</span> <span class="ex">../env/bin/dbt</span> test <span class="at">--project-dir</span> . <span class="at">--profiles-dir</span> . <span class="at">--target</span> prod <span class="kw">&amp;&amp;</span> <span class="bu">cd</span> ..</span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Note que o <code>dbt test</code> do checklist roda contra o <strong>target <code>prod</code></strong>, usando o binário do dbt instalado no próprio ambiente virtual do projeto (<code>env/bin/dbt</code>) — não o <code>dbt</code> do PATH do sistema.</p>
+<p>Para validar mudanças que reconstroem modelos (<code>dbt run</code>, <code>--full-refresh</code>), use o target <code>teste</code>, que roda numa cópia do lake; a configuração está no <a href="./04-guia-instalacao.html#target-teste">guia de instalação</a>.</p>
+<p>Além dos testes automatizados, faça a validação manual descrita em <a href="#validação-local-do-pncp-comprasgov">Validação local do PNCP ComprasGOV</a> quando a alteração envolver extração, manifesto, conversão para Parquet, acesso ao bucket ou modelos do ComprasGOV.</p>
 
 
 </section>

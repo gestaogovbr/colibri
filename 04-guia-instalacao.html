@@ -212,6 +212,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   </ul></li>
   <li><a href="#credenciais-de-acesso" id="toc-credenciais-de-acesso" class="nav-link" data-scroll-target="#credenciais-de-acesso"><span class="header-section-number">4.3</span> Credenciais de acesso</a></li>
   <li><a href="#instalar-o-ambiente-em-um-s3-próprio" id="toc-instalar-o-ambiente-em-um-s3-próprio" class="nav-link" data-scroll-target="#instalar-o-ambiente-em-um-s3-próprio"><span class="header-section-number">4.4</span> Instalar o ambiente em um S3 próprio</a></li>
+  <li><a href="#solução-de-problemas" id="toc-solução-de-problemas" class="nav-link" data-scroll-target="#solução-de-problemas"><span class="header-section-number">4.5</span> Solução de problemas</a></li>
   </ul>
 </nav>
     </div>
@@ -245,6 +246,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><strong>git</strong> instalado.</li>
 <li>Credenciais do Colibri (veja <a href="#credenciais-de-acesso">Credenciais de acesso</a> abaixo) — ou, alternativamente, um bucket S3-compatível próprio (veja <a href="#instalar-o-ambiente-em-um-s3-próprio">Instalar o ambiente em um S3 próprio</a>).</li>
 </ul>
+<div class="callout callout-style-default callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Aviso
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>O pipeline PNCP ComprasGOV transfere arquivos grandes e, em uma carga completa, exige conexão estável, espaço em disco e memória disponíveis. O projeto ainda não estabelece requisitos mínimos numéricos. Para uma primeira validação do ambiente, execute somente um pipeline por vez.</p>
+</div>
+</div>
 </section>
 <section id="passo-a-passo" class="level2" data-number="4.2">
 <h2 data-number="4.2" class="anchored" data-anchor-id="passo-a-passo"><span class="header-section-number">4.2</span> Passo a passo</h2>
@@ -303,10 +317,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h3 data-number="4.2.6" class="anchored" data-anchor-id="configurar-o-profiles.yml-do-dbt"><span class="header-section-number">4.2.6</span> 6. Configurar o <code>profiles.yml</code> do dbt</h3>
 <p>O template já vem pronto, sem caminhos para editar — os caminhos são relativos ao diretório <code>dbt/</code>:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> dbt/profiles_template.yml dbt/profiles.yml</span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="target-teste" class="level4" data-number="4.2.6.1">
+<h4 data-number="4.2.6.1" class="anchored" data-anchor-id="target-teste"><span class="header-section-number">4.2.6.1</span> Target <code>teste</code>: rodar o dbt numa cópia do lake</h4>
+<p>Para testar modelos sem risco de gravar em produção, o template traz o target <code>teste</code>, que aponta o DuckLake para um bucket com uma cópia do lake. Preencha os campos <code>&lt;...&gt;</code> do bloco <code>teste</code> e observe três cuidados:</p>
+<ul>
+<li><strong><code>override_data_path: true</code></strong> é obrigatório: o catálogo copiado guarda o caminho de dados original (<code>s3://colibri-prod/lake/</code>), e sem essa opção os parquets novos iriam para produção.</li>
+<li><strong>Use uma chave com escrita somente no bucket de teste.</strong> Assim, um erro de configuração resulta em acesso negado (403) em vez de gravação em produção.</li>
+<li><strong><code>http_retries: 1</code></strong> faz um acesso indevido a produção falhar em segundos, em vez de parecer travado durante as novas tentativas.</li>
+</ul>
+<p>Antes de rodar, baixe o catálogo do bucket de teste para a raiz do repositório, com o nome <code>meta_teste.ducklake</code>. O arquivo próprio evita sobrescrever a cópia local do catálogo de produção (<code>meta.ducklake</code>):</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="ex">colibri</span> bucket download meta.ducklake <span class="op">&lt;</span>BUCKET_DE_TESTE<span class="op">&gt;</span> --destino meta_teste.ducklake</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> dbt <span class="kw">&amp;&amp;</span> <span class="ex">dbt</span> run <span class="at">--target</span> teste <span class="at">--vars</span> <span class="st">'{bucket_lake: &lt;BUCKET_DE_TESTE&gt;}'</span> <span class="at">--select</span> <span class="op">&lt;</span>modelo<span class="op">&gt;</span></span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
 </section>
 <section id="desinstalação-da-cli" class="level3" data-number="4.2.7">
 <h3 data-number="4.2.7" class="anchored" data-anchor-id="desinstalação-da-cli"><span class="header-section-number">4.2.7</span> Desinstalação da CLI</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> uninstall colibri</span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> uninstall colibri</span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
 </section>
 <section id="credenciais-de-acesso" class="level2" data-number="4.3">
@@ -314,7 +340,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>O Colibri distingue dois perfis de credencial, ambos configurados em <code>.segredos.yml</code>:</p>
 <ul>
 <li><strong><code>colibri-token-desenvolvedor</code></strong>: credencial de leitura e escrita, usada por padrão nos comandos de pipeline, upload/purge de bucket e nos comandos de <code>lake</code> que alteram dados (<code>drop-table</code>, <code>maintenance</code>).</li>
-<li><strong><code>colibri-token-visualizador</code></strong>: credencial somente leitura, usada por padrão nos comandos de consulta e exploração (<code>lake tables</code>, <code>years</code>, <code>download</code>, <code>query</code>, <code>ui</code>). O comando <code>colibri lake drop-table</code> recusa rodar com essa credencial.</li>
+<li><strong><code>colibri-token-visualizador</code></strong>: credencial somente leitura, usada por padrão nos comandos de consulta e exploração (<code>lake tables</code>, <code>download</code>, <code>query</code>, <code>ui</code>). O comando <code>colibri lake drop-table</code> recusa rodar com essa credencial.</li>
 </ul>
 <div class="callout callout-style-default callout-important callout-titled">
 <div class="callout-header d-flex align-content-center">
@@ -336,30 +362,89 @@ Importante
 <ol type="1">
 <li><p>Crie um bucket (ou dois: um para dados brutos, outro para o lakehouse) na plataforma de sua escolha e gere uma chave de acesso com permissão de leitura e escrita.</p></li>
 <li><p>Em <code>.segredos.yml</code>, preencha os campos do template com esses dados:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">colibri-token-desenvolvedor</span><span class="kw">:</span></span>
-<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">endpoint</span><span class="kw">:</span><span class="at"> </span><span class="st">"https://&lt;ACCOUNTID&gt;.r2.cloudflarestorage.com"</span></span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">access_key</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;SUA ACCESS KEY&gt;"</span></span>
-<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">secret_key</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;SUA SECRET KEY&gt;"</span></span>
-<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">bucket_raw</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;NOME DO SEU BUCKET RAW&gt;"</span></span>
-<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">bucket_lake</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;NOME DO SEU BUCKET LAKE&gt;"</span></span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div></li>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">colibri-token-desenvolvedor</span><span class="kw">:</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">endpoint</span><span class="kw">:</span><span class="at"> </span><span class="st">"https://&lt;ACCOUNTID&gt;.r2.cloudflarestorage.com"</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">access_key</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;SUA ACCESS KEY&gt;"</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">secret_key</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;SUA SECRET KEY&gt;"</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">bucket_raw</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;NOME DO SEU BUCKET RAW&gt;"</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">bucket_lake</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;NOME DO SEU BUCKET LAKE&gt;"</span></span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div></li>
 <li><p>Em <code>dbt/profiles.yml</code>, ajuste o bloco de segredo S3 e o <code>attach</code> para apontar para o mesmo bucket:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">secrets</span><span class="kw">:</span></span>
-<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="fu">type</span><span class="kw">:</span><span class="at"> s3</span></span>
-<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">provider</span><span class="kw">:</span><span class="at"> config</span></span>
-<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">key_id</span><span class="kw">:</span><span class="at"> &lt;SUA ACCESS KEY&gt;</span></span>
-<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">secret</span><span class="kw">:</span><span class="at"> &lt;SUA SECRET KEY&gt;</span></span>
-<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">endpoint</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;ACCOUNTID&gt;.r2.cloudflarestorage.com"</span></span>
-<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">region</span><span class="kw">:</span><span class="at"> auto</span></span>
-<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">url_style</span><span class="kw">:</span><span class="at"> path</span></span>
-<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">use_ssl</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
-<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a><span class="fu">attach</span><span class="kw">:</span></span>
-<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="fu">path</span><span class="kw">:</span><span class="at"> </span><span class="st">"ducklake:../meta.ducklake"</span></span>
-<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">alias</span><span class="kw">:</span><span class="at"> lake</span></span>
-<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">options</span><span class="kw">:</span></span>
-<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">data_path</span><span class="kw">:</span><span class="at"> </span><span class="st">"s3://&lt;NOME DO SEU BUCKET LAKE&gt;/lake/"</span></span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div></li>
-<li><p>Rode <code>colibri pipeline run</code> para popular o bucket do zero — o <code>meta.ducklake</code> local é criado automaticamente na primeira execução.</p></li>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="fu">secrets</span><span class="kw">:</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="fu">type</span><span class="kw">:</span><span class="at"> s3</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">provider</span><span class="kw">:</span><span class="at"> config</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">key_id</span><span class="kw">:</span><span class="at"> &lt;SUA ACCESS KEY&gt;</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">secret</span><span class="kw">:</span><span class="at"> &lt;SUA SECRET KEY&gt;</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">endpoint</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;ACCOUNTID&gt;.r2.cloudflarestorage.com"</span></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">region</span><span class="kw">:</span><span class="at"> auto</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">url_style</span><span class="kw">:</span><span class="at"> path</span></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">use_ssl</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a><span class="fu">attach</span><span class="kw">:</span></span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="fu">path</span><span class="kw">:</span><span class="at"> </span><span class="st">"ducklake:../meta.ducklake"</span></span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">alias</span><span class="kw">:</span><span class="at"> lake</span></span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">options</span><span class="kw">:</span></span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">data_path</span><span class="kw">:</span><span class="at"> </span><span class="st">"s3://&lt;NOME DO SEU BUCKET LAKE&gt;/lake/"</span></span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div></li>
+<li><p>Execute um pipeline por vez, informando explicitamente o nome do bucket do lake. O <code>meta.ducklake</code> local é criado automaticamente na primeira execução:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="ex">colibri</span> pipeline run <span class="at">--apenas</span> ncm <span class="at">--bucket</span> <span class="op">&lt;</span>NOME_DO_BUCKET_LAKE<span class="op">&gt;</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="ex">colibri</span> pipeline run <span class="at">--apenas</span> pncp-comprasgov <span class="at">--bucket</span> <span class="op">&lt;</span>NOME_DO_BUCKET_LAKE<span class="op">&gt;</span></span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div></li>
 </ol>
+<div class="callout callout-style-default callout-important callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Importante
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Enquanto o bucket configurado localmente não for adotado automaticamente por todos os pipelines, informe <code>--bucket</code> explicitamente. Sem essa opção, alguns pipelines podem tentar usar o bucket padrão <code>colibri-prod</code>.</p>
+</div>
+</div>
 <p>A partir daí, todos os comandos da CLI e do dbt operam normalmente contra o seu próprio bucket, sem depender da infraestrutura oficial do Colibri.</p>
+</section>
+<section id="solução-de-problemas" class="level2" data-number="4.5">
+<h2 data-number="4.5" class="anchored" data-anchor-id="solução-de-problemas"><span class="header-section-number">4.5</span> Solução de problemas</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 24%">
+<col style="width: 43%">
+<col style="width: 32%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Sintoma</th>
+<th>Causa provável</th>
+<th>Orientação</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>NoSuchBucket</code></td>
+<td>Nome do bucket incorreto ou uso do padrão de produção</td>
+<td>Confira o nome do bucket e repita o comando com <code>--bucket</code>.</td>
+</tr>
+<tr class="even">
+<td>Segredo ausente</td>
+<td><code>.segredos.yml</code> inexistente ou nome incorreto</td>
+<td>Copie o template e confira a configuração de <code>colibri-token-desenvolvedor</code>.</td>
+</tr>
+<tr class="odd">
+<td>Falha do dbt</td>
+<td><code>profiles.yml</code> ou dependências ausentes</td>
+<td>Execute novamente <code>dbt deps</code> e confira a configuração do profile.</td>
+</tr>
+<tr class="even">
+<td>Falta de espaço ou memória</td>
+<td>Carga completa do ComprasGOV</td>
+<td>Libere recursos e teste um pipeline por vez.</td>
+</tr>
+<tr class="odd">
+<td>Falha de rede</td>
+<td>Downloads grandes ou conexão instável</td>
+<td>Execute novamente; o manifesto permite ignorar arquivos já processados e com o mesmo hash.</td>
+</tr>
+</tbody>
+</table>
 
 
 </section>
