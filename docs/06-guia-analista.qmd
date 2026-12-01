@@ -32,25 +32,34 @@ cadernos ficam salvos localmente para acessos futuros.
 
 ```bash
 colibri lake tables                     # tabelas/views no catálogo, com contagem de linhas/parquets
-colibri lake years <tabela>             # contagem de linhas por ano de uma tabela
 colibri lake download <tabela>          # exporta uma tabela para parquet local
 colibri lake query "<sql>"              # roda uma consulta SQL livre
 ```
 
 ::: {.callout-note}
-O comando correto é `colibri lake query`, não `colibri lake q` — essa
-abreviação aparece por engano em alguns exemplos mais antigos.
+Use sempre o nome completo do comando, `colibri lake query`; abreviações que
+aparecem em exemplos antigos não são aceitas pela CLI atual.
 :::
 
-Exemplo de validação, comparando a tabela `mrt_pncp_comprasgov__resumo_anual`
-com os totais publicados no painel
-["PNCP em Números"](https://www.gov.br/pncp/pt-br/painel-pncp):
+Exemplo de consulta a uma tabela final de compras:
 
 ```bash
-colibri lake query "SELECT * FROM lake.main_marts.mrt_pncp_comprasgov__resumo_anual ORDER BY ano_compra"
+colibri lake query "SELECT * FROM lake.main_marts.mrt_pncp_comprasgov_compras LIMIT 10"
+```
+
+Contagem de linhas por ano (substitui o antigo `colibri lake years`):
+
+```bash
+colibri lake query "SELECT ano_compra, count(*) FROM lake.main_marts.mrt_pncp_comprasgov_compras GROUP BY ALL ORDER BY 1"
 ```
 
 ## Tabelas disponíveis hoje
+
+O catálogo organiza os modelos dbt em três schemas principais:
+
+- `main_staging`: dados preparados a partir dos arquivos ingeridos;
+- `main_intermediate`: tratamento, deduplicação e histórico SCD2;
+- `main_marts`: tabelas finais destinadas à análise.
 
 | Tabela | Fonte | Atualização |
 |--------|-------|-------------|
@@ -58,7 +67,9 @@ colibri lake query "SELECT * FROM lake.main_marts.mrt_pncp_comprasgov__resumo_an
 | `int_pncp_comprasgov__compras` | comprasGOV (diário/mensal/anual) | Incremental, histórico versionado (SCD2) por `cod_compra` |
 | `int_pncp_comprasgov__itens` | comprasGOV (diário/mensal/anual) | Incremental, histórico versionado (SCD2) por `id_compra_item` |
 | `int_pncp_comprasgov__resultados` | comprasGOV (diário/mensal/anual) | Incremental, histórico versionado (SCD2) por `(id_compra_item, sequencial_resultado)` |
-| `mrt_pncp_comprasgov__resumo_anual` | agregação de `int_pncp_comprasgov__compras` | Recalculada a cada execução |
+| `mrt_pncp_comprasgov_compras` | comprasGOV | Tabela final de compras para análise |
+| `mrt_pncp_comprasgov_itens` | comprasGOV | Tabela final de itens para análise |
+| `mrt_pncp_comprasgov_resultados` | comprasGOV | Tabela final de resultados para análise |
 
 Use `colibri docs` para ver a documentação completa de todas as tabelas e
 colunas geradas pelos modelos dbt:
@@ -66,6 +77,7 @@ colunas geradas pelos modelos dbt:
 ```bash
 colibri docs                # gera e abre a documentação dos modelos dbt
 colibri docs --sem-servidor # apenas gera, sem subir o servidor local
+colibri docs --target prod  # usa outro target do dbt/profiles.yml (padrão: o target padrão do profile)
 ```
 
 ## Conexão direta via R
@@ -92,8 +104,8 @@ dbExecute(con, "
 dbExecute(con, "ATTACH 'ducklake:meta.ducklake' AS lake (DATA_PATH 's3://<BUCKET LAKE>/lake/');")
 
 resultado <- dbGetQuery(con, "
-  SELECT * FROM lake.main_marts.mrt_pncp_comprasgov__resumo_anual
-  ORDER BY ano_compra
+  SELECT * FROM lake.main_marts.mrt_pncp_comprasgov_compras
+  LIMIT 10
 ")
 
 dbDisconnect(con, shutdown = TRUE)
@@ -122,8 +134,8 @@ con.execute("""
 con.execute("ATTACH 'ducklake:meta.ducklake' AS lake (DATA_PATH 's3://<BUCKET LAKE>/lake/');")
 
 df = con.execute("""
-    SELECT * FROM lake.main_marts.mrt_pncp_comprasgov__resumo_anual
-    ORDER BY ano_compra
+    SELECT * FROM lake.main_marts.mrt_pncp_comprasgov_compras
+    LIMIT 10
 """).df()
 ```
 
@@ -139,5 +151,5 @@ e leia-a com a ferramenta de sua preferência (`pandas`, `arrow`, `data.table`
 etc.):
 
 ```bash
-colibri lake download mrt_pncp_comprasgov__resumo_anual
+colibri lake download mrt_pncp_comprasgov_compras
 ```
