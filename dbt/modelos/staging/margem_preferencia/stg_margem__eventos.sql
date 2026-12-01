@@ -5,7 +5,7 @@
     contract={'enforced': true}
 ) }}
 
-{% set resolucoes_cics = ['cics_1', 'cics_3', 'cics_4', 'cics_7', 'cics_8', 'cics_9'] %}
+{% set resolucoes_cics = ['cics_1', 'cics_3', 'cics_4', 'cics_7', 'cics_8', 'cics_9', 'cics_10'] %}
 
 {% set resolucoes_ciiapac = [
     {'id': 'ciiapac_3', 'aba': 'res_ciia_pac_3'},
