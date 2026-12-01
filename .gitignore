@@ -21,12 +21,20 @@ dbt/.user.yml
 !.segredos_template.yml
 
 # DuckLake local
-meta.ducklake
-meta.ducklake.wal
+# catálogos: o de produção (meta.ducklake) e cópias, como meta_teste.ducklake
+meta*.ducklake
+# WAL do DuckDB: alterações ainda não gravadas no arquivo do catálogo
+meta*.ducklake.wal
+# backups locais do catálogo, como meta.ducklake.bak
+meta*.bak
 ducklake_session.duckdb
 
 # Dados locais
 colibri-arquivos/
+# saída padrão de `colibri lake download` (raiz do repositório)
+/*.parquet
+# caderno-exemplo da DuckDB UI (`colibri lake ui`)
+trains.csv
 
 # MacOS
 .DS_Store
