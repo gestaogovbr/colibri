@@ -110,10 +110,11 @@ os campos `<...>` do bloco `teste` e observe três cuidados:
   em vez de parecer travado durante as novas tentativas.
 
 Antes de rodar, baixe o catálogo do bucket de teste para a raiz do
-repositório:
+repositório, com o nome `meta_teste.ducklake`. O arquivo próprio evita
+sobrescrever a cópia local do catálogo de produção (`meta.ducklake`):
 
 ```bash
-colibri bucket download meta.ducklake <BUCKET_DE_TESTE> --destino meta.ducklake
+colibri bucket download meta.ducklake <BUCKET_DE_TESTE> --destino meta_teste.ducklake
 cd dbt && dbt run --target teste --vars '{bucket_lake: <BUCKET_DE_TESTE>}' --select <modelo>
 ```
 
