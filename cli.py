@@ -523,7 +523,7 @@ def _ha_quanto_tempo(momento: datetime) -> str:
     default="",
     help="Só considera objetos cuja chave comece com esse prefixo (ex.: lake/); vazio = bucket inteiro",
 )
-@click.option("--paralelismo", default=16, show_default=True, help="Cópias simultâneas")
+@click.option("--paralelismo", default=16, show_default=True, type=click.IntRange(min=1), help="Cópias simultâneas")
 @click.option("--dry-run", is_flag=True, help="Mostra o que seria copiado, pulado e apagado, sem alterar nada")
 @click.option("--yes", is_flag=True, help="Não pedir confirmação nem perguntar origem/destino/segredo")
 def clonar(
