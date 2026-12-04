@@ -379,6 +379,26 @@ def test_arquivo_alterado_na_origem_durante_o_clone_falha_e_e_copiado_depois(rod
     assert fake.buckets["colibri-dev"]["meta.ducklake"]["ETag"] == '"novo"'
 
 
+def test_avisa_sobre_data_path_quando_copia_o_catalogo(rodar):
+    fake = FakeS3({"colibri-prod": {"meta.ducklake": {"Size": 10, "ETag": '"m"'}}, "colibri-dev": {}})
+    resultado = rodar(fake, ["--yes"])
+
+    assert "Catálogo copiado" in resultado.output
+    assert "override_data_path" in resultado.output
+
+
+def test_nao_avisa_sobre_data_path_sem_copiar_o_catalogo(rodar):
+    fake = FakeS3(
+        {"colibri-prod": {"meta.ducklake": {"Size": 10, "ETag": '"m"'}}, "colibri-dev": {}},
+        falhas={("copy", "meta.ducklake"): ConnectionError("rede caiu")},
+    )
+    resultado = rodar(fake, ["--yes"])
+    assert "Catálogo copiado" not in resultado.output
+
+    resultado = rodar(FakeS3(_buckets_padrao()), ["--yes"])
+    assert "Catálogo copiado" not in resultado.output
+
+
 # --- Falhas isoladas ---
 
 

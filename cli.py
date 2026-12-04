@@ -387,6 +387,8 @@ META_ETAG_ORIGEM = "colibri-etag-origem"
 # Histórico de clonagens, gravado no bucket de destino: um arquivo por clonagem,
 # em _colibri_clones/<origem>/<data-hora UTC>-<id>.json (ex.: 2026-11-24T14-35-11.123456Z-a1b2c3.json)
 PREFIXO_REGISTRO_CLONES = "_colibri_clones/"
+# Catálogo do DuckLake, na raiz do bucket
+CHAVE_CATALOGO = "meta.ducklake"
 # Destinos que exigem digitar o nome do bucket para confirmar o clone, mesmo
 # com --yes, e o que se perderia neles
 BUCKETS_PROTEGIDOS = {
@@ -769,6 +771,20 @@ def clonar(
         )
     for erro in falhas_exclusao:
         console.print(f"[red]x[/red] Falha ao apagar [bold]{erro.get('Key')}[/bold]: {erro.get('Message')}")
+
+    chaves_falhas = {obj["Key"] for obj in falhas}
+    if any(obj["Key"] == CHAVE_CATALOGO and obj["Key"] not in chaves_falhas for obj in a_copiar):
+        console.print(
+            Panel(
+                f"O [bold]{CHAVE_CATALOGO}[/bold] copiado continua apontando para os parquets de "
+                f"[bold]{bucket_origem}[/bold] (ex.: s3://{bucket_origem}/lake/). Para rodar o dbt sobre a "
+                f"cópia, use um target com [bold]data_path: s3://{bucket_destino}/lake/[/bold] e "
+                "[bold]override_data_path: true[/bold], como o target teste do dbt/profiles_template.yml. "
+                f"Sem isso, os parquets novos seriam gravados em [bold]{bucket_origem}[/bold].",
+                title="Catálogo copiado",
+                border_style="yellow",
+            )
+        )
 
     console.print(
         Panel(
