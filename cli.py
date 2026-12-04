@@ -452,10 +452,16 @@ def _copiar_objeto(s3, bucket_origem: str, bucket_destino: str, obj: dict, confi
     chave = obj["Key"]
     fonte = {"Bucket": bucket_origem, "Key": chave}
     etag = _etag(obj)
+    # Só copia a versão que estava na listagem. Se o arquivo mudou na origem
+    # durante o clone (um pipeline rodando em produção, por exemplo), a cópia
+    # falha com PreconditionFailed e a próxima execução copia a versão nova.
+    # Sem isso, o meta.ducklake copiado poderia citar parquets que não estavam
+    # na listagem e, portanto, não foram copiados.
+    condicao = {"CopySourceIfMatch": obj["ETag"]}
 
     # Caso comum: uma única requisição server-side, e o destino herda o ETag da origem
     if obj["Size"] <= LIMITE_COPY_OBJECT and "-" not in etag:
-        s3.copy_object(Bucket=bucket_destino, Key=chave, CopySource=fonte)
+        s3.copy_object(Bucket=bucket_destino, Key=chave, CopySource=fonte, **condicao)
         return
 
     # Origem multipart ou acima de 5GB: o ETag do destino vai diferir do da
@@ -466,10 +472,13 @@ def _copiar_objeto(s3, bucket_origem: str, bucket_destino: str, obj: dict, confi
     extra["Metadata"] = {**cabecalho.get("Metadata", {}), META_ETAG_ORIGEM: etag}
 
     if obj["Size"] <= LIMITE_COPY_OBJECT:
-        s3.copy_object(Bucket=bucket_destino, Key=chave, CopySource=fonte, MetadataDirective="REPLACE", **extra)
+        s3.copy_object(
+            Bucket=bucket_destino, Key=chave, CopySource=fonte, MetadataDirective="REPLACE", **extra, **condicao
+        )
     else:
-        # Acima do limite do CopyObject: cópia multipart (UploadPartCopy), ainda server-side
-        s3.copy(fonte, bucket_destino, chave, ExtraArgs=extra, Config=config_multipart)
+        # Acima do limite do CopyObject: cópia multipart (UploadPartCopy), ainda server-side.
+        # O s3transfer repassa o CopySourceIfMatch para cada parte copiada.
+        s3.copy(fonte, bucket_destino, chave, ExtraArgs={**extra, **condicao}, Config=config_multipart)
 
 
 def _usuario() -> str:

@@ -62,9 +62,17 @@ class FakeS3:
         obj = self.buckets[Bucket][Key]
         return {"ContentType": "application/octet-stream", "Metadata": dict(obj["Metadata"])}
 
+    def _exigir_etag(self, origem, condicao, operacao):
+        # Como no S3: com CopySourceIfMatch, a cópia falha se a origem mudou
+        if condicao is not None and condicao != origem["ETag"]:
+            raise ClientError({"Error": {"Code": "PreconditionFailed"}}, operacao)
+
     def copy_object(self, Bucket, Key, CopySource, MetadataDirective=None, **extra):
-        self._registrar("copy", Key, metodo="copy_object", diretiva=MetadataDirective)
+        self._registrar(
+            "copy", Key, metodo="copy_object", diretiva=MetadataDirective, condicao=extra.get("CopySourceIfMatch")
+        )
         origem = self.buckets[CopySource["Bucket"]][Key]
+        self._exigir_etag(origem, extra.get("CopySourceIfMatch"), "CopyObject")
         if MetadataDirective == "REPLACE":
             # Como no S3: a cópia de um objeto multipart vira um objeto único, com outro ETag
             self.buckets[Bucket][Key] = {"Size": origem["Size"], "ETag": f'"md5-{Key}"', "Metadata": extra["Metadata"]}
@@ -72,8 +80,9 @@ class FakeS3:
             self.buckets[Bucket][Key] = dict(origem)
 
     def copy(self, CopySource, Bucket, Key, ExtraArgs, Config):
-        self._registrar("copy", Key, metodo="s3.copy")
+        self._registrar("copy", Key, metodo="s3.copy", condicao=ExtraArgs.get("CopySourceIfMatch"))
         origem = self.buckets[CopySource["Bucket"]][Key]
+        self._exigir_etag(origem, ExtraArgs.get("CopySourceIfMatch"), "UploadPartCopy")
         self.buckets[Bucket][Key] = {"Size": origem["Size"], "ETag": '"copia-999"', "Metadata": ExtraArgs["Metadata"]}
 
     def delete_objects(self, Bucket, Delete):
@@ -309,6 +318,59 @@ def test_escolhe_forma_de_copia_por_tamanho_e_etag(rodar):
     assert destino["multi.parquet"]["Metadata"][cli.META_ETAG_ORIGEM] == "b-3"
     assert destino["grande.bin"]["Metadata"][cli.META_ETAG_ORIGEM] == "d-700"
     assert cli.META_ETAG_ORIGEM not in destino["simples.txt"]["Metadata"]
+
+
+def test_toda_copia_exige_o_etag_da_listagem(rodar):
+    fake = FakeS3(
+        {
+            "colibri-prod": {
+                "simples.txt": {"Size": 10, "ETag": '"a"'},
+                "multi.parquet": {"Size": 100, "ETag": '"b-3"'},
+                "grande.bin": {"Size": 5 * GB + 1, "ETag": '"d-700"'},
+            },
+            "colibri-dev": {},
+        }
+    )
+    rodar(fake, ["--yes"])
+
+    condicoes = {chave: d["condicao"] for op, chave, d in fake.chamadas if op == "copy"}
+    assert condicoes == {"simples.txt": '"a"', "multi.parquet": '"b-3"', "grande.bin": '"d-700"'}
+
+
+def test_arquivo_alterado_na_origem_durante_o_clone_falha_e_e_copiado_depois(rodar):
+    class OrigemMudaDuranteOClone(FakeS3):
+        def get_paginator(self, nome):
+            paginador = super().get_paginator(nome)
+            fake = self
+
+            class Paginador:
+                def paginate(self, Bucket, Prefix):
+                    yield from paginador.paginate(Bucket, Prefix)
+                    # Um pipeline regrava o catálogo logo depois da listagem da origem
+                    if Bucket == "colibri-prod" and not fake.ja_mudou:
+                        fake.ja_mudou = True
+                        fake.buckets["colibri-prod"]["meta.ducklake"]["ETag"] = '"novo"'
+
+            return Paginador()
+
+    fake = OrigemMudaDuranteOClone(
+        {
+            "colibri-prod": {
+                "meta.ducklake": {"Size": 10, "ETag": '"velho"'},
+                "a.parquet": {"Size": 5, "ETag": '"a"'},
+            },
+            "colibri-dev": {},
+        }
+    )
+    fake.ja_mudou = False
+    resultado = rodar(fake, ["--yes"])
+
+    assert "Falha ao copiar meta.ducklake" in resultado.output
+    assert "meta.ducklake" not in fake.buckets["colibri-dev"]
+    assert "a.parquet" in fake.buckets["colibri-dev"]
+
+    rodar(fake, ["--yes"])
+    assert fake.buckets["colibri-dev"]["meta.ducklake"]["ETag"] == '"novo"'
 
 
 # --- Falhas isoladas ---
