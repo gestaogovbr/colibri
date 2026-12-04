@@ -192,6 +192,15 @@ def test_origem_igual_ao_destino_e_recusada(rodar):
     assert fake.operacoes("copy", "delete") == []
 
 
+def test_paralelismo_zero_e_recusado_antes_de_listar(rodar):
+    fake = FakeS3(_buckets_padrao())
+    resultado = rodar(fake, ["--paralelismo", "0", "--yes"])
+
+    assert resultado.exit_code != 0
+    assert "--paralelismo" in resultado.output
+    assert fake.chamadas == []
+
+
 def test_sem_confirmacao_cancela(rodar):
     fake = FakeS3(_buckets_padrao())
     resultado = rodar(fake, [], input="n\n")
