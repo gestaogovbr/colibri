@@ -385,6 +385,12 @@ META_ETAG_ORIGEM = "colibri-etag-origem"
 # Histórico de clonagens, gravado no bucket de destino: um arquivo por clonagem,
 # em _colibri_clones/<origem>/<data-hora UTC>-<id>.json (ex.: 2026-11-24T14-35-11.123456Z-a1b2c3.json)
 PREFIXO_REGISTRO_CLONES = "_colibri_clones/"
+# Destinos que exigem digitar o nome do bucket para confirmar o clone, mesmo
+# com --yes, e o que se perderia neles
+BUCKETS_PROTEGIDOS = {
+    BUCKET_PRODUCAO: "o bucket de [bold]produção[/bold]",
+    BUCKET_ARQUIVOS: "o bucket de [bold]arquivos de origem[/bold] (planilhas que não existem em outro bucket)",
+}
 CABECALHOS_COPIADOS = ("ContentType", "CacheControl", "ContentDisposition", "ContentEncoding", "ContentLanguage")
 
 
@@ -565,8 +571,8 @@ def clonar(
     valor (ex.: --prefixo lake/tabela sincroniza só aquela subpasta, sem tocar
     no resto do bucket).
 
-    Se o destino for colibri-prod, é preciso digitar o nome do bucket para
-    confirmar, mesmo com --yes.
+    Se o destino for colibri-prod ou colibri-arquivos, é preciso digitar o
+    nome do bucket para confirmar, mesmo com --yes.
 
     Cada clonagem é acrescentada ao histórico do destino, em
     _colibri_clones/<origem>/, com data e hora, quem rodou, prefixo e o
@@ -662,8 +668,8 @@ def clonar(
         console.print("[dim]--dry-run: nada foi alterado.[/dim]")
         return
 
-    if bucket_destino == BUCKET_PRODUCAO:
-        console.print("[red]![/red] O destino é o bucket de [bold]produção[/bold].")
+    if bucket_destino in BUCKETS_PROTEGIDOS:
+        console.print(f"[red]![/red] O destino é {BUCKETS_PROTEGIDOS[bucket_destino]}.")
         resposta = click.prompt(f"Digite '{bucket_destino}' para confirmar", default="", show_default=False)
         if resposta.strip() != bucket_destino:
             console.print("[yellow]Operação cancelada.[/yellow]")

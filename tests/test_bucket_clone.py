@@ -159,17 +159,23 @@ def test_apaga_sobras_so_depois_de_todas_as_copias(rodar):
     assert dados_destino == fake.buckets["colibri-prod"].keys()
 
 
-def test_destino_producao_exige_nome_mesmo_com_yes(rodar):
-    fake = FakeS3(_buckets_padrao())
-    resultado = rodar(fake, ["colibri-dev", "colibri-prod", "--yes"], input="sim\n")
+@pytest.mark.parametrize("protegido", ["colibri-prod", "colibri-arquivos"])
+def test_destino_protegido_exige_nome_mesmo_com_yes(rodar, protegido):
+    buckets = _buckets_padrao()
+    buckets[protegido] = buckets.pop("colibri-prod")
+    fake = FakeS3({**buckets, "colibri-dev": {"x.txt": {"Size": 1, "ETag": '"x"'}}})
+    resultado = rodar(fake, ["colibri-dev", protegido, "--yes"], input="sim\n")
 
     assert "Operação cancelada" in resultado.output
     assert fake.operacoes("copy", "delete") == []
 
 
-def test_destino_producao_com_nome_correto_executa(rodar):
-    fake = FakeS3(_buckets_padrao())
-    resultado = rodar(fake, ["colibri-dev", "colibri-prod", "--yes"], input="colibri-prod\n")
+@pytest.mark.parametrize("protegido", ["colibri-prod", "colibri-arquivos"])
+def test_destino_protegido_com_nome_correto_executa(rodar, protegido):
+    buckets = _buckets_padrao()
+    buckets[protegido] = buckets.pop("colibri-prod")
+    fake = FakeS3({**buckets, "colibri-dev": {"x.txt": {"Size": 1, "ETag": '"x"'}}})
+    resultado = rodar(fake, ["colibri-dev", protegido, "--yes"], input=f"{protegido}\n")
 
     assert resultado.exit_code == 0, resultado.output
     assert fake.operacoes("copy", "delete")
