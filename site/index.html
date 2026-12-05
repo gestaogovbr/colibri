@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Colibri · O ambiente de dados das compras públicas</title>
+<meta name="description" content="Colibri: dados abertos e tratados sobre compras públicas brasileiras, prontos para consultar em SQL, Python ou R, ou explorar em painéis. Uma iniciativa do Ministério da Gestão e da Inovação em Serviços Públicos.">
+<link rel="icon" href="img/colibri_favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/portal.css">
+<link rel="stylesheet" href="assets/site.css">
+<script type="module" src="https://barra.sistema.gov.br/v1/barra-govbr-wc.iife.js"></script>
+</head>
+<body>
+
+<a class="pular" href="#topo">Ir para o conteúdo</a>
+
+<!-- Barra de identidade do Governo Federal (IN SECOM-PR nº 8/2014), versão atual (Nova Barra Gov.br).
+     A classe "no-login" esconde o botão de entrar: o Colibri não tem login. -->
+<barra-govbr class="shadow-none no-login" style="width:100%" titulo="Ministério da Gestão e da Inovação em Serviços Públicos" linklogo="https://www.gov.br/pt-br" linktitulo="https://www.gov.br/gestao/pt-br"></barra-govbr>
+
+<header class="cabecalho">
+  <div class="wrap">
+    <a class="logo" href="#topo" aria-label="Colibri, Observatório de Contratações Públicas, início"><img src="img/colibri_vinculo_negativa.svg" alt="Colibri, do Observatório de Contratações Públicas"></a>
+    <nav class="menu" id="menu" aria-label="Menu principal">
+      <a href="#o-que-e">O que é</a>
+      <a href="#dados">Dados</a>
+      <a href="#como-usar">Como usar</a>
+      <a href="#paineis">Painéis</a>
+      <a href="#historias">Histórias</a>
+      <a href="documentacao/">Documentação</a>
+    </nav>
+    <button class="botao-menu" id="botao-menu" type="button" aria-controls="menu" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 4h14M2 9h14M2 14h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Menu</button>
+  </div>
+</header>
+
+<main id="topo">
+  <section class="heroi" aria-labelledby="titulo">
+    <div class="wrap">
+      <div>
+        <span class="rotulo">Colibri · O ambiente de dados das compras públicas</span>
+        <h1 id="titulo" style="margin-top:14px">Dados de compras públicas, prontos para usar</h1>
+        <p class="lead">O Colibri reúne bases sobre as compras do governo, trata e organiza essas bases em tabelas documentadas e as entrega de três jeitos: painéis para baixar e abrir no navegador, consulta direta em SQL, Python ou R, e código aberto para quem quiser refazer tudo.</p>
+        <div class="acoes">
+          <a class="botao primario" href="#dados">Ver os dados <span class="seta" aria-hidden="true">→</span></a>
+          <a class="botao secundario" href="#como-usar">Começar a usar</a>
+        </div>
+        <p class="iniciativa">Uma iniciativa do Ministério da Gestão e da Inovação em Serviços Públicos (MGI)</p>
+      </div>
+      <img class="grafismo" src="img/grafismo_colibri.svg" alt="">
+    </div>
+  </section>
+
+  <section class="secao" aria-labelledby="t-pub">
+    <div class="wrap">
+      <div class="secao-cab"><div>
+        <span class="rotulo com-celula">Para quem é</span>
+        <h2 id="t-pub">Um ponto de partida para três tipos de uso</h2>
+      </div></div>
+      <div class="grade c3">
+        <div class="cartao topo-cor publico">
+          <span class="quem">Gestores, jornalistas e cidadãos</span>
+          <h3>Explore sem programar</h3>
+          <p>Baixe um painel, abra no navegador e filtre por produto, órgão ou ano. Os dados vêm dentro do arquivo: funciona até sem internet.</p>
+          <a class="mais" href="#paineis">Ver os painéis →</a>
+        </div>
+        <div class="cartao topo-cor publico">
+          <span class="quem">Pesquisadores e analistas</span>
+          <h3>Consulte em SQL, Python ou R</h3>
+          <p>As tabelas ficam num lakehouse leve, que roda no seu computador. Você cruza os dados do Colibri com as suas planilhas e bases, sem publicar nada.</p>
+          <a class="mais" href="#como-usar">Ver os exemplos →</a>
+        </div>
+        <div class="cartao topo-cor publico">
+          <span class="quem">Desenvolvedores</span>
+          <h3>Refaça, adapte, contribua</h3>
+          <p>Extração e tratamento são código aberto, em Python e dbt. Qualquer número do Colibri pode ser reproduzido a partir das fontes originais.</p>
+          <a class="mais" href="https://github.com/gestaogovbr/colibri">Ver o código →</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="secao cinza" id="o-que-e" aria-labelledby="t-oq">
+    <div class="wrap">
+      <div class="secao-cab"><div>
+        <span class="rotulo com-celula">O que é</span>
+        <h2 id="t-oq">Uma plataforma de dados leve, que vai até você</h2>
+      </div></div>
+      <div class="camadas">
+        <div>
+          <p>Quem estuda compras públicas no Brasil costuma gastar mais tempo buscando, baixando e limpando dados do que analisando. Cada fonte tem seu formato, e cada estudo refaz esse trabalho do zero.</p>
+          <p>O Colibri faz esse trabalho uma vez, de forma aberta, e entrega o resultado pronto. Assim como o colibri passa de flor em flor com leveza, a plataforma transita entre as bases públicas e as bases de quem analisa, combinando as duas rapidamente.</p>
+          <p>O Colibri é parte do Observatório de Contratações Públicas, da Diretoria de Estratégias em Contratações Públicas para o Desenvolvimento Sustentável (DECS/SEGES/MGI), e é construído com a Transparência Brasil e a Open Contracting Partnership.</p>
+        </div>
+        <div class="tecnico">
+          <span class="rotulo">Para quem é técnico</span>
+          <p style="margin-top:10px">O Colibri é um mini lakehouse feito com <a href="https://ducklake.select/">DuckLake</a>: tabelas em Parquet num bucket compatível com S3, um catálogo com versões e <i>time travel</i>, e modelos dbt organizados em camadas (staging, intermediate e marts).</p>
+          <p>As consultas rodam no <a href="https://duckdb.org/">DuckDB</a>, dentro do seu computador, sem servidor de banco de dados. Por isso um arquivo local, como uma planilha com sua lista de NCMs ou uma base confidencial que não pode ser publicada, entra no mesmo <code>JOIN</code> que as tabelas do Colibri.</p>
+          <p>Os painéis usam o DuckDB compilado para o navegador (WebAssembly): o HTML traz os dados e o motor de consulta juntos.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="secao" id="dados" aria-labelledby="t-dados">
+    <div class="wrap">
+      <div class="secao-cab">
+        <div>
+          <span class="rotulo com-celula">Dados</span>
+          <h2 id="t-dados">O que está disponível no lançamento</h2>
+          <p>Cada tema tem uma ou mais tabelas, com a descrição de cada coluna na documentação. Os nomes abaixo são os que você usa nas consultas.</p>
+        </div>
+        <a class="ver-tudo" href="documentacao/">Ver a documentação →</a>
+      </div>
+      <div class="tabela">
+        <table>
+          <thead><tr><th>Tema</th><th>O que tem</th><th>Fonte</th><th>Tabelas</th></tr></thead>
+          <tbody>
+            <tr><td data-l="Tema">Margens de preferência</td><td data-l="O que tem">Cada NCM de 8 dígitos com margem de preferência vigente: resolução, tipo de margem, datas de vigência e comprovantes exigidos.</td><td data-l="Fonte">Resoluções da CICS e da CIIAPAC</td><td data-l="Tabelas"><code>mrt_margem__ncms_cics</code><br><code>mrt_margem__ncms_ciiapac</code></td></tr>
+            <tr><td data-l="Tema">Notas fiscais eletrônicas</td><td data-l="O que tem">Notas fiscais de compras de órgãos públicos federais, com itens, NCM, valores e eventos de cada nota.<br><span class="etiqueta breve">Camada tratada em breve</span></td><td data-l="Fonte">Portal da Transparência (CGU)</td><td data-l="Tabelas"><code>stg_nfe_cgu__nf</code><br><code>stg_nfe_cgu__itens</code><br><code>stg_nfe_cgu__eventos</code></td></tr>
+            <tr><td data-l="Tema">NCM</td><td data-l="O que tem">A Nomenclatura Comum do Mercosul completa, com a hierarquia de capítulo a subitem e a descrição de cada nível.</td><td data-l="Fonte">Portal Único Siscomex</td><td data-l="Tabelas"><code>int_ncm</code><br><code>int_ncm_prefixos</code></td></tr>
+            <tr><td data-l="Tema">CATMAT</td><td data-l="O que tem">O catálogo de materiais usado nas compras do governo federal.<br><span class="etiqueta breve">Histórico semanal em breve</span></td><td data-l="Fonte">Compras.gov.br</td><td data-l="Tabelas"><code>stg_catmats</code></td></tr>
+            <tr><td data-l="Tema">Tradutor CATMAT → NCM</td><td data-l="O que tem">Para cada material do CATMAT, o capítulo, a posição e o subitem NCM correspondentes, e o método usado no mapeamento, que pode ser assistido por IA.</td><td data-l="Fonte">Observatório de Contratações Públicas</td><td data-l="Tabelas"><code>mrt_tradutor_catmat_ncm__mapeamento_ia</code></td></tr>
+            <tr><td data-l="Tema">PNCP em números</td><td data-l="O que tem">Agregados das compras publicadas no Portal Nacional de Contratações Públicas.</td><td data-l="Fonte">PNCP</td><td data-l="Tabelas"><code>int_pncp_em_numeros__agg_compra</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="secao cinza" id="como-usar" aria-labelledby="t-uso">
+    <div class="wrap uso">
+      <div>
+        <span class="rotulo com-celula">Como usar</span>
+        <h2 id="t-uso" style="margin:10px 0 16px">Escolha o caminho que combina com você</h2>
+        <p style="color:var(--texto-2)">Os painéis não pedem cadastro nem instalação. Para consultar as tabelas diretamente, você precisa de uma credencial de leitura do bucket do Colibri.</p>
+        <div class="aviso" style="margin-top:20px"><b>Como pedir a credencial:</b> escreva para <a href="mailto:seges.decs.observatorio@gestao.gov.br">seges.decs.observatorio@gestao.gov.br</a>, informando nome, instituição e uso previsto.</div>
+        <p style="margin-top:20px"><a href="documentacao/06-guia-analista.html">Guia completo do analista</a> · <a href="documentacao/04-guia-instalacao.html">Guia de instalação</a></p>
+      </div>
+      <div>
+        <div class="abas" role="tablist" aria-label="Formas de uso">
+          <button role="tab" id="aba-painel" aria-controls="p-painel" aria-selected="true">Painel</button>
+          <button role="tab" id="aba-cli" aria-controls="p-cli" aria-selected="false" tabindex="-1">Linha de comando</button>
+          <button role="tab" id="aba-py" aria-controls="p-py" aria-selected="false" tabindex="-1">Python</button>
+          <button role="tab" id="aba-r" aria-controls="p-r" aria-selected="false" tabindex="-1">R</button>
+        </div>
+
+        <div class="aba-painel" role="tabpanel" id="p-painel" aria-labelledby="aba-painel">
+          <ol>
+            <li>Na seção <a href="#paineis">Painéis</a>, baixe o arquivo HTML do painel que quer explorar.</li>
+            <li>Abra o arquivo no navegador, com um clique duplo. Não é preciso instalar nada.</li>
+            <li>Use os filtros e as tabelas. Tudo roda no seu computador, então dá para usar até sem internet.</li>
+            <li>Os painéis são refeitos todo mês. A data dos dados aparece no topo de cada um.</li>
+          </ol>
+        </div>
+
+        <div class="aba-painel" role="tabpanel" id="p-cli" aria-labelledby="aba-cli" hidden>
+          <p>A CLI do Colibri baixa o catálogo e abre consultas com um comando. Exige Python 3.12 ou superior.</p>
+          <div class="codigo-caixa"><button class="copiar" type="button">Copiar</button>
+<pre class="codigo"><span class="c"># instalar</span>
+git clone https://github.com/gestaogovbr/colibri
+cd colibri
+pip install -e .
+cp .segredos_template.yml .segredos.yml   <span class="c"># cole aqui sua credencial</span>
+
+<span class="c"># baixar o catálogo e consultar</span>
+colibri sincronizar
+colibri lake tables
+colibri lake query <span class="s">"SELECT * FROM lake.main_marts.mrt_margem__ncms_cics LIMIT 10"</span>
+
+<span class="c"># interface gráfica no navegador</span>
+colibri lake ui</pre></div>
+        </div>
+
+        <div class="aba-painel" role="tabpanel" id="p-py" aria-labelledby="aba-py" hidden>
+          <p>Só precisa do pacote <code>duckdb</code> e do arquivo de catálogo <code>meta.ducklake</code>, que o comando <code>colibri sincronizar</code> baixa.</p>
+          <div class="codigo-caixa"><button class="copiar" type="button">Copiar</button>
+<pre class="codigo"><span class="k">import</span> duckdb
+
+con = duckdb.connect()
+con.execute(<span class="s">"INSTALL httpfs; LOAD httpfs; INSTALL ducklake; LOAD ducklake;"</span>)
+con.execute(<span class="s">"""
+    CREATE SECRET (
+        TYPE s3, REGION 'auto', URL_STYLE 'path',
+        KEY_ID '&lt;SUA ACCESS KEY&gt;', SECRET '&lt;SUA SECRET KEY&gt;',
+        ENDPOINT '&lt;ACCOUNTID&gt;.r2.cloudflarestorage.com'
+    );
+"""</span>)
+con.execute(<span class="s">"ATTACH 'ducklake:meta.ducklake' AS lake (DATA_PATH 's3://&lt;BUCKET LAKE&gt;/lake/');"</span>)
+
+<span class="c"># cruze com uma planilha sua, sem publicá-la</span>
+df = con.execute(<span class="s">"""
+    SELECT m.ncm, m.resolucao, m.tipo_margem, minha.categoria
+    FROM lake.main_marts.mrt_margem__ncms_cics AS m
+    JOIN 'minhas_ncms.csv' AS minha USING (ncm)
+"""</span>).df()</pre></div>
+        </div>
+
+        <div class="aba-painel" role="tabpanel" id="p-r" aria-labelledby="aba-r" hidden>
+          <p>Com os pacotes <code>DBI</code> e <code>duckdb</code>, o mesmo catálogo vira tabelas no R.</p>
+          <div class="codigo-caixa"><button class="copiar" type="button">Copiar</button>
+<pre class="codigo"><span class="k">library</span>(DBI)
+<span class="k">library</span>(duckdb)
+
+con &lt;- dbConnect(duckdb())
+dbExecute(con, <span class="s">"INSTALL httpfs; LOAD httpfs; INSTALL ducklake; LOAD ducklake;"</span>)
+dbExecute(con, <span class="s">"
+  CREATE SECRET (
+    TYPE s3, REGION 'auto', URL_STYLE 'path',
+    KEY_ID '&lt;SUA ACCESS KEY&gt;', SECRET '&lt;SUA SECRET KEY&gt;',
+    ENDPOINT '&lt;ACCOUNTID&gt;.r2.cloudflarestorage.com'
+  );
+"</span>)
+dbExecute(con, <span class="s">"ATTACH 'ducklake:meta.ducklake' AS lake (DATA_PATH 's3://&lt;BUCKET LAKE&gt;/lake/');"</span>)
+
+margens &lt;- dbGetQuery(con, <span class="s">"SELECT * FROM lake.main_marts.mrt_margem__ncms_cics"</span>)
+dbDisconnect(con, shutdown = TRUE)</pre></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="secao" id="paineis" aria-labelledby="t-pai">
+    <div class="wrap">
+      <div class="secao-cab"><div>
+        <span class="rotulo com-celula">Painéis</span>
+        <h2 id="t-pai">Painéis para baixar e abrir no navegador</h2>
+        <p>Cada painel é um único arquivo HTML, com os dados dentro. Refeitos todo mês a partir das tabelas do Colibri.</p>
+      </div></div>
+      <div class="grade c2">
+        <div class="cartao painel">
+          <div class="previa" aria-hidden="true"><div class="barras" style="--cor:var(--g2)"><i style="height:40%"></i><i style="height:55%"></i><i style="height:48%"></i><i style="height:70%"></i><i style="height:62%"></i><i style="height:85%"></i><i style="height:78%"></i><i style="height:95%"></i></div></div>
+          <span class="etiqueta breve">Em breve</span>
+          <h3>Notas fiscais das compras públicas</h3>
+          <p>O que os órgãos federais compram, de quem e por quanto, por NCM, órgão e mês, a partir das notas fiscais eletrônicas.</p>
+          <span class="tipo">Painel offline · DuckDB no navegador</span>
+        </div>
+        <div class="cartao painel">
+          <div class="previa" aria-hidden="true"><div class="barras" style="--cor:var(--g1)"><i style="height:30%"></i><i style="height:34%"></i><i style="height:52%"></i><i style="height:58%"></i><i style="height:66%"></i><i style="height:64%"></i><i style="height:80%"></i><i style="height:88%"></i></div></div>
+          <span class="etiqueta breve">Em breve</span>
+          <h3>Margens de preferência e compras</h3>
+          <p>Quanto o governo compra, ano a ano, dos produtos que têm margem de preferência para a produção nacional.</p>
+          <span class="tipo">Painel leve</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="secao cinza" id="historias" aria-labelledby="t-his">
+    <div class="wrap">
+      <div class="secao-cab"><div>
+        <span class="rotulo com-celula">Histórias dos dados</span>
+        <h2 id="t-his">O que os dados contam</h2>
+        <p>Relatórios curtos que partem de uma pergunta sobre compras públicas e respondem com os dados do Colibri, com o código de cada número.</p>
+      </div></div>
+      <div class="grade c3">
+        <div class="cartao historia">
+          <span class="etiqueta breve">Em breve</span>
+          <h3>Margens de preferência na prática</h3>
+          <p>Desde as primeiras resoluções, quanto das compras federais passou a envolver produtos com margem de preferência?</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="secao" aria-labelledby="t-cod">
+    <div class="wrap grade c2" style="gap:48px;align-items:start">
+      <div>
+        <span class="rotulo com-celula">Código aberto</span>
+        <h2 id="t-cod" style="margin:10px 0 16px">Reproduza, adapte, contribua</h2>
+        <p style="color:var(--texto-2)">Todo o tratamento dos dados é feito com código aberto, sob licença GPL-3.0. Qualquer pessoa pode refazer as tabelas a partir das fontes originais, sugerir correções e adaptar o Colibri a outras bases.</p>
+        <div class="acoes" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:22px">
+          <a class="botao escuro" href="https://github.com/gestaogovbr/colibri">Repositório no GitHub</a>
+          <a class="botao secundario" style="color:var(--grafite)" href="https://github.com/gestaogovbr/colibri/issues">Relatar um problema</a>
+        </div>
+      </div>
+      <div class="cartao">
+        <span class="rotulo">Parceiros</span>
+        <h3>Construído coletivamente</h3>
+        <p>O Colibri é uma iniciativa do MGI, construída em parceria com a Transparência Brasil e a Open Contracting Partnership.</p>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px">
+          <span class="etiqueta">Transparência Brasil</span><span class="etiqueta">Open Contracting Partnership</span>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="assinatura">
+  <div class="wrap">
+    <p>O Colibri é um produto do Observatório de Contratações Públicas, da Diretoria de Estratégias em Contratações Públicas para o Desenvolvimento Sustentável (DECS), da Secretaria de Gestão e Inovação (SEGES) do MGI.</p>
+    <img src="img/assinatura_mgi_governo.svg" alt="Ministério da Gestão e da Inovação em Serviços Públicos, Governo Federal">
+  </div>
+</div>
+
+<footer class="rodape">
+  <div class="wrap">
+    <div class="topo">
+      <div>
+        <div class="logo-rodape"><img src="img/observatorio_horizontal_negativa.svg" alt="Observatório de Contratações Públicas"></div>
+        <p style="font-size:0.95rem;max-width:30em">Dados, modelos e estudos sobre as compras públicas brasileiras, com código e metodologia abertos.</p>
+      </div>
+      <div><h4>Colibri</h4><ul><li><a href="#dados">Dados</a></li><li><a href="#como-usar">Como usar</a></li><li><a href="#paineis">Painéis</a></li><li><a href="#historias">Histórias</a></li></ul></div>
+      <div><h4>Saiba mais</h4><ul><li><a href="documentacao/">Documentação</a></li><li><a href="https://github.com/gestaogovbr/colibri">Código no GitHub</a></li><li><a href="https://github.com/gestaogovbr/colibri/issues">Relatar um problema</a></li></ul></div>
+    </div>
+    <div class="base">
+      <span>DECS · SEGES · Ministério da Gestão e da Inovação em Serviços Públicos</span>
+      <span>Código sob licença GPL-3.0</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+{
+  // menu em telas estreitas
+  const botao = document.getElementById('botao-menu');
+  const menu = document.getElementById('menu');
+  botao.addEventListener('click', () => {
+    const aberto = menu.classList.toggle('aberto');
+    botao.setAttribute('aria-expanded', String(aberto));
+  });
+  menu.addEventListener('click', e => {
+    if (e.target.closest('a')) { menu.classList.remove('aberto'); botao.setAttribute('aria-expanded', 'false'); }
+  });
+
+  // abas do "como usar", com setas do teclado
+  const abas = [...document.querySelectorAll('[role="tab"]')];
+  const ativar = aba => {
+    for (const a of abas) {
+      const sel = a === aba;
+      a.setAttribute('aria-selected', String(sel));
+      a.tabIndex = sel ? 0 : -1;
+      document.getElementById(a.getAttribute('aria-controls')).hidden = !sel;
+    }
+  };
+  abas.forEach((aba, i) => {
+    aba.addEventListener('click', () => ativar(aba));
+    aba.addEventListener('keydown', e => {
+      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!d) return;
+      const prox = abas[(i + d + abas.length) % abas.length];
+      ativar(prox); prox.focus();
+    });
+  });
+
+  // copiar código
+  for (const b of document.querySelectorAll('.copiar')) {
+    b.addEventListener('click', async () => {
+      const texto = b.parentElement.querySelector('pre').innerText;
+      try { await navigator.clipboard.writeText(texto); b.textContent = 'Copiado'; }
+      catch { b.textContent = 'Selecione e copie'; }
+      setTimeout(() => { b.textContent = 'Copiar'; }, 2000);
+    });
+  }
+}
+</script>
+</body>
+</html>

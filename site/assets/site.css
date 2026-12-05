@@ -1,0 +1,100 @@
+/* Página de lançamento do Colibri (GitHub Pages).
+   Parte do portal.css da identidade visual (cópia de observatorio-de-contratacoes-docs/contexto/identidade_visual/portal/assets)
+   e acrescenta só o que a página única precisa. Para atualizar a identidade, troque o portal.css e as imagens de img/. */
+
+body { --secao: var(--cor-colibri); }
+
+/* link para pular ao conteúdo (eMAG 1.5): primeiro elemento da página, visível ao receber foco */
+.pular { position: absolute; left: 8px; top: -60px; z-index: 100; background: var(--grafite-escuro); color: #fff; padding: 10px 16px; border-radius: 0 0 var(--raio) var(--raio); font-weight: 600; }
+.pular:focus { top: 0; }
+
+/* barra oficial do Governo Federal: reserva a altura enquanto o componente carrega */
+barra-govbr { display: block; min-height: 64px; }
+
+/* cabeçalho com a submarca Colibri */
+.cabecalho .logo img { height: 74px; width: auto; margin: 0 -6px; }
+
+/* cabeçalho: degradê iridescente (esmeralda, turquesa e um toque de magenta, como a penugem de um colibri)
+   numa camada ::before, com uma linha iridescente de 2px na base, só à direita. Sempre escuro, também depois da rolagem. */
+.cabecalho { isolation: isolate; border-bottom: 0; }
+.cabecalho::before { content: ""; position: absolute; inset: 0; z-index: -1;
+  background:
+    radial-gradient(26% 170% at 100% 112%, rgba(225,40,140,0.80), transparent 72%),
+    radial-gradient(48% 170% at 82% 105%, rgba(20,160,170,0.50), transparent 72%),
+    radial-gradient(60% 190% at 96% -10%, rgba(0,190,130,0.62), transparent 74%),
+    linear-gradient(100deg, #24282C 0%, #30363A 42%, #1F4A44 100%); }
+/* linha iridescente só à direita: some à esquerda, onde está a logo, e passa de esmeralda a turquesa e magenta */
+.cabecalho::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+  background: linear-gradient(90deg, transparent 35%, rgba(0,190,130,0.9) 70%, rgba(20,160,170,0.9) 85%, rgba(225,40,140,0.9)); }
+.cabecalho .menu a { color: #fff; }
+.cabecalho .menu a:hover { background: rgba(255,255,255,0.12); }
+.cabecalho .botao-menu { color: #fff; border-color: #6B737A; }
+.cabecalho .menu.aberto { background: #33383C; }
+@media (max-width: 900px) {
+  .cabecalho .logo img { height: 56px; }
+  .menu.aberto { display: flex; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; background: var(--fundo); border-bottom: 1px solid var(--linha); padding: 8px 16px 16px; }
+}
+
+/* herói: rótulo de iniciativa do MGI */
+.heroi .iniciativa { display: inline-flex; align-items: center; gap: 10px; margin-top: 26px; font-size: 0.95rem; color: #DDE1E4; }
+.heroi .iniciativa::before { content: ""; width: 10px; height: 10px; border-radius: 2px; background: var(--verde); }
+
+/* três públicos */
+.publico .quem { font-size: 0.78rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--texto-2); }
+.publico ul { margin: 4px 0 0; padding-left: 20px; color: var(--texto-2); font-size: 0.98rem; }
+.publico li + li { margin-top: 4px; }
+
+/* explicação em duas camadas */
+.camadas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; }
+.camadas p + p { margin-top: 14px; }
+.camadas .tecnico { border-left: 4px solid var(--verde); padding-left: 22px; }
+.camadas .tecnico p { color: var(--texto-2); }
+@media (max-width: 860px) { .camadas { grid-template-columns: 1fr; gap: 28px; } }
+
+/* catálogo */
+.tabela td:first-child { font-weight: 600; color: var(--grafite); }
+.tabela code { overflow-wrap: anywhere; }
+.tabela td .etiqueta { margin-top: 6px; }
+@media (max-width: 640px) {
+  .tabela thead { display: none; }
+  .tabela tr { display: grid; padding: 12px 0; border-bottom: 1px solid var(--linha); }
+  .tabela td { border: 0; padding: 4px 16px; }
+  .tabela td::before { content: attr(data-l); display: block; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--texto-2); }
+}
+
+/* como usar: abas com painéis */
+.uso { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 40px; align-items: start; }
+@media (max-width: 900px) { .uso { grid-template-columns: 1fr; } }
+.abas { overflow-x: auto; }
+.abas button { white-space: nowrap; min-height: 44px; }
+.aba-painel[hidden] { display: none; }
+.aba-painel > p { margin: 16px 0 12px; color: var(--texto-2); }
+.aba-painel ol { margin: 14px 0 0; padding-left: 22px; }
+.aba-painel ol li + li { margin-top: 8px; }
+.codigo-caixa { position: relative; }
+.codigo-caixa .codigo { margin: 0; white-space: pre; }
+.copiar { position: absolute; top: 10px; right: 10px; font: 600 0.8rem var(--fonte); color: #E6E8EA; background: #3A3F44; border: 1px solid #5C646B; border-radius: 4px; padding: 6px 10px; cursor: pointer; }
+.copiar:hover { background: #4A5056; }
+
+/* vitrine de painéis */
+.painel .previa { height: 140px; background: var(--fundo-2); border-radius: 4px; padding: 16px; }
+.painel .barras { display: flex; align-items: flex-end; gap: 6px; width: 100%; height: 100%; }
+.painel .barras i { flex: 1; border-radius: 2px 2px 0 0; background: var(--cor, var(--verde)); }
+.painel .tipo { font-size: 0.85rem; color: var(--texto-2); }
+
+/* histórias */
+.historia { border-top: 4px solid var(--grafite); }
+.historia .capa-sem-imagem { width: 100%; aspect-ratio: auto; height: 120px; background: var(--grafite); font-size: 0.7rem; }
+
+/* assinatura do MGI acima do rodapé (versão colorida pede fundo claro) */
+.assinatura { background: var(--fundo); border-top: 1px solid var(--linha); padding: 28px 0; }
+.assinatura .wrap { display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; }
+.assinatura img { height: 56px; width: auto; }
+.assinatura p { font-size: 0.9rem; color: var(--texto-2); max-width: 36em; }
+.rodape .topo { grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr)); }
+@media (max-width: 860px) { .rodape .topo { grid-template-columns: 1fr; } }
+
+/* pendência visível: nada com esta classe deve chegar ao lançamento */
+.pendente { background: #FFF6D6; outline: 2px dashed #C98500; outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .botao .seta { transition: none; } }

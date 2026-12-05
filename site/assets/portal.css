@@ -1,0 +1,230 @@
+/* Portal do Observatório de Contratações Públicas: protótipo de leiaute (v0.1, 27/11/2026).
+   Tokens da identidade visual (manual das marcas) e componentes do portal.
+   As seções MIRA e Colibri herdam tudo daqui e trocam só a cor de destaque (--secao). */
+
+@import url("https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&family=Source+Code+Pro:wght@400;500&display=swap");
+
+:root {
+  /* paleta da marca */
+  --grafite: #3A3F44;
+  --grafite-escuro: #24282C;
+  --amarelo: #F5B800;
+  --verde: #00A37A;
+  --azul: #1F6FC5;
+  --cinza-claro: #C9CED3;
+
+  /* superfícies e texto */
+  --fundo: #FFFFFF;
+  --fundo-2: #F4F5F6;
+  --linha: #DADDE0;
+  --texto: #3A3F44;
+  --texto-2: #5C646B;
+  --link: #1A5FAA;           /* azul da marca escurecido para texto (contraste 6,2:1) */
+
+  /* cor de destaque por linha de produto */
+  --cor-observatorio: var(--amarelo);
+  --cor-mira: var(--azul);
+  --cor-colibri: var(--verde);
+  --secao: var(--cor-observatorio);
+
+  /* paleta de gráficos (validada para daltonismo, ver elementos.html) */
+  --g1: #1F6FC5; --g2: #00A37A; --g3: #C98500; --g4: #B4472E; --g5: #7A5BB5; --g-outros: #8A939B;
+
+  --fonte: "Source Sans 3", "Segoe UI", Arial, sans-serif;
+  --mono: "Source Code Pro", Menlo, Consolas, monospace;
+  --raio: 6px;
+  --largura: 1200px;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; font: 400 17px/1.6 var(--fonte); color: var(--texto); background: var(--fundo); }
+img { max-width: 100%; display: block; }
+a { color: var(--link); text-underline-offset: 2px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--amarelo); outline-offset: 2px; }
+h1, h2, h3, h4 { line-height: 1.15; margin: 0; text-wrap: balance; color: var(--grafite); }
+h1 { font-size: clamp(2.1rem, 4.6vw, 3.3rem); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(1.6rem, 3vw, 2.1rem); font-weight: 700; }
+h3 { font-size: 1.2rem; font-weight: 700; }
+p { margin: 0; }
+code { font-family: var(--mono); font-size: 0.88em; }
+.wrap { max-width: var(--largura); margin: 0 auto; padding: 0 24px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* rótulo em caixa alta: o mesmo desenho do slogan das logos */
+.rotulo { font-size: 0.78rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--texto-2); }
+.rotulo.com-celula::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--secao); margin-right: 10px; vertical-align: 0; }
+
+/* ------------------------------------------------------------------ barra do governo */
+.barra-gov { background: #F1F1F1; border-bottom: 1px solid var(--linha); font-size: 0.8rem; color: #555; }
+.barra-gov .wrap { display: flex; justify-content: space-between; align-items: center; min-height: 34px; gap: 16px; }
+.barra-gov .marca-gov { font-weight: 700; color: #1351B4; }
+.barra-gov nav { display: flex; gap: 18px; flex-wrap: wrap; }
+.barra-gov a { color: #555; text-decoration: none; }
+
+/* ------------------------------------------------------------------ cabeçalho */
+.cabecalho { background: var(--fundo); border-bottom: 1px solid var(--linha); position: sticky; top: 0; z-index: 20; }
+.cabecalho .wrap { display: flex; align-items: center; gap: 28px; min-height: 76px; }
+.cabecalho .logo img { height: 66px; width: auto; margin: 0 -10px; }   /* o SVG traz a área de proteção */
+.menu { display: flex; gap: 4px; margin-left: auto; flex-wrap: wrap; }
+.menu a { color: var(--grafite); text-decoration: none; font-weight: 600; font-size: 0.97rem; padding: 8px 12px; border-radius: var(--raio); position: relative; }
+.menu a:hover { background: var(--fundo-2); }
+.menu a[aria-current="page"]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px; border-radius: 2px; background: var(--secao); }
+.menu .pill { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 7px; vertical-align: 1px; }
+.busca { display: flex; align-items: center; gap: 8px; border: 1px solid var(--linha); border-radius: 999px; padding: 6px 14px; color: var(--texto-2); font-size: 0.92rem; min-width: 150px; }
+.busca svg { width: 16px; height: 16px; }
+
+/* barra da seção (MIRA, Colibri): a submarca assume a página sem trocar o cabeçalho */
+.barra-secao { background: var(--fundo-2); border-bottom: 1px solid var(--linha); }
+.barra-secao .wrap { display: flex; align-items: center; gap: 24px; min-height: 64px; flex-wrap: wrap; }
+.barra-secao .logo-secao img { height: 46px; width: auto; margin: 0 -8px; }
+.barra-secao nav { display: flex; gap: 2px; margin-left: auto; flex-wrap: wrap; }
+.barra-secao nav a { color: var(--grafite); text-decoration: none; font-size: 0.95rem; padding: 6px 12px; border-radius: var(--raio); }
+.barra-secao nav a:hover { background: #E7E9EB; }
+
+.trilha { font-size: 0.85rem; color: var(--texto-2); padding: 14px 0 0; }
+.trilha a { color: var(--texto-2); }
+.trilha span { margin: 0 6px; }
+
+/* ------------------------------------------------------------------ botões e etiquetas */
+.botao { display: inline-flex; align-items: center; gap: 8px; font: 600 1rem var(--fonte); text-decoration: none; padding: 12px 22px; border-radius: var(--raio); border: 2px solid transparent; cursor: pointer; }
+.botao.primario { background: var(--amarelo); color: var(--grafite-escuro); }
+.botao.primario:hover { background: #FFC933; }
+.botao.secundario { background: transparent; color: inherit; border-color: currentColor; }
+.botao.secundario:hover { background: rgba(255,255,255,0.08); }
+.botao.escuro { background: var(--grafite); color: #fff; }
+.botao.escuro:hover { background: var(--grafite-escuro); }
+.botao .seta { transition: transform .15s; }
+.botao:hover .seta { transform: translateX(3px); }
+
+.etiqueta { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--fundo-2); color: var(--texto-2); border: 1px solid var(--linha); white-space: nowrap; }
+.etiqueta::before { content: ""; width: 7px; height: 7px; border-radius: 2px; background: var(--cor, var(--texto-2)); }
+.etiqueta.mira { --cor: var(--cor-mira); }
+.etiqueta.colibri { --cor: var(--cor-colibri); }
+.etiqueta.observatorio { --cor: var(--cor-observatorio); }
+.etiqueta.breve { background: #FFF6D6; border-color: #F2DB8C; color: #6B5300; }
+.etiqueta.breve::before { display: none; }
+
+/* ------------------------------------------------------------------ herói */
+.heroi { background: var(--grafite-escuro); color: #fff; position: relative; overflow: hidden; }
+.heroi .wrap { position: relative; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 48px; align-items: center; padding-top: 72px; padding-bottom: 80px; }
+.heroi h1 { color: #fff; }
+.heroi .rotulo { color: var(--cinza-claro); }
+.heroi .lead { font-size: 1.2rem; color: #DDE1E4; max-width: 38em; margin-top: 18px; }
+.heroi .acoes { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 30px; }
+.heroi .grafismo { width: 100%; height: auto; }
+@media (max-width: 860px) { .heroi .wrap { grid-template-columns: 1fr; } .heroi .grafismo { max-width: 420px; } }
+
+/* faixa de números-chave */
+.numeros { background: var(--fundo); border-bottom: 1px solid var(--linha); }
+.numeros .wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.numeros .n { padding: 28px 24px 28px 0; border-right: 1px solid var(--linha); }
+.numeros .n + .n { padding-left: 28px; }
+.numeros .n:last-child { border-right: 0; }
+.numeros .valor { font-size: 2.4rem; font-weight: 700; line-height: 1; color: var(--grafite); font-variant-numeric: tabular-nums; }
+.numeros .desc { color: var(--texto-2); margin-top: 8px; font-size: 0.98rem; }
+@media (max-width: 760px) { .numeros .wrap { grid-template-columns: 1fr; } .numeros .n { border-right: 0; border-bottom: 1px solid var(--linha); padding-left: 0 !important; } }
+
+/* ------------------------------------------------------------------ seções e cartões */
+.secao { padding: 72px 0; }
+.secao.cinza { background: var(--fundo-2); }
+.secao-cab { display: flex; justify-content: space-between; align-items: end; gap: 24px; margin-bottom: 32px; flex-wrap: wrap; }
+.secao-cab .rotulo { display: block; margin-bottom: 10px; }
+.secao-cab p { color: var(--texto-2); max-width: 44em; margin-top: 10px; }
+.ver-tudo { font-weight: 600; white-space: nowrap; }
+
+.grade { display: grid; gap: 20px; }
+.grade.c2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grade.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grade.c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 980px) { .grade.c4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grade.c3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .grade.c2, .grade.c3, .grade.c4 { grid-template-columns: 1fr; } }
+
+.cartao { background: var(--fundo); border: 1px solid var(--linha); border-radius: var(--raio); padding: 24px; display: flex; flex-direction: column; gap: 10px; text-decoration: none; color: inherit; position: relative; transition: border-color .15s, box-shadow .15s; }
+a.cartao:hover { border-color: var(--grafite); box-shadow: 0 6px 18px rgba(36,40,44,0.08); }
+.cartao h3 { margin-top: 2px; }
+.cartao p { color: var(--texto-2); font-size: 0.98rem; }
+.cartao .mais { margin-top: auto; padding-top: 8px; font-weight: 600; color: var(--link); }
+.cartao .icone { width: 40px; height: 40px; }
+.cartao .etiqueta, .publicacao .etiqueta { align-self: flex-start; }
+.cartao.topo-cor { border-top: 4px solid var(--cor, var(--secao)); }
+
+/* chamada de produto (MIRA, Colibri) na página inicial */
+.produto { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 28px; align-items: start; background: var(--fundo); border: 1px solid var(--linha); border-left: 6px solid var(--cor); border-radius: var(--raio); padding: 32px; }
+.produto .simbolo { width: 120px; }
+.produto .slogan { font-size: 0.78rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--texto-2); margin: 6px 0 12px; }
+.produto p { color: var(--texto-2); }
+.produto .acoes { display: flex; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+@media (max-width: 640px) { .produto { grid-template-columns: 1fr; } .produto .simbolo { width: 80px; } }
+
+/* painéis em destaque */
+.painel .previa { height: 120px; border-radius: 4px; background: var(--fundo-2); display: flex; align-items: flex-end; padding: 14px 14px 10px; }
+.painel .previa svg { width: 100%; height: 100%; }
+.ilustrativo { font-size: 0.75rem; color: var(--texto-2); }
+
+/* publicações */
+.publicacao { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 18px; align-items: start; }
+.publicacao img { width: 96px; border-radius: 2px; box-shadow: 0 2px 8px rgba(36,40,44,0.18); }
+.publicacao .serie { font-size: 0.8rem; color: var(--texto-2); }
+.publicacao .serie span { white-space: nowrap; }
+.publicacao h3 { font-size: 1.05rem; margin: 4px 0 6px; }
+.publicacao .meta { font-size: 0.85rem; color: var(--texto-2); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.capa-sem-imagem { width: 96px; aspect-ratio: 210/297; border-radius: 2px; background: var(--grafite); display: flex; align-items: flex-end; padding: 8px; color: #fff; font-size: 0.58rem; font-weight: 600; letter-spacing: 0.06em; overflow-wrap: anywhere; line-height: 1.3; text-transform: uppercase; box-shadow: 0 2px 8px rgba(36,40,44,0.18); }
+
+/* notícias */
+.noticia { border-top: 1px solid var(--linha); padding: 18px 0; display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 18px; }
+.noticia:last-child { border-bottom: 1px solid var(--linha); }
+.noticia time { font-size: 0.88rem; color: var(--texto-2); font-variant-numeric: tabular-nums; }
+.noticia h3 { font-size: 1.08rem; }
+.noticia h3 a { color: var(--grafite); text-decoration: none; }
+.noticia h3 a:hover { text-decoration: underline; }
+.noticia p { color: var(--texto-2); font-size: 0.96rem; margin-top: 4px; }
+
+/* bloco de código (Colibri) */
+.codigo { background: var(--grafite-escuro); color: #E6E8EA; border-radius: var(--raio); padding: 20px 22px; overflow-x: auto; font: 400 0.9rem/1.6 var(--mono); }
+.codigo .c { color: #8A939B; }
+.codigo .k { color: #7FB6F0; }
+.codigo .s { color: #F5C842; }
+.abas { display: flex; gap: 4px; border-bottom: 1px solid var(--linha); margin-bottom: 0; }
+.abas button { font: 600 0.92rem var(--fonte); background: none; border: 0; padding: 10px 14px; color: var(--texto-2); cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.abas button[aria-selected="true"] { color: var(--grafite); border-bottom-color: var(--secao); }
+
+/* tabela */
+.tabela { overflow-x: auto; border: 1px solid var(--linha); border-radius: var(--raio); background: var(--fundo); }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+th { font-size: 0.78rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--texto-2); background: var(--fundo-2); }
+tr:last-child td { border-bottom: 0; }
+td.num { font-variant-numeric: tabular-nums; text-align: right; }
+
+/* aviso */
+.aviso { border-left: 4px solid var(--amarelo); background: #FFFBEA; padding: 14px 18px; border-radius: 0 var(--raio) var(--raio) 0; font-size: 0.95rem; }
+
+/* ------------------------------------------------------------------ rodapé */
+.rodape { background: var(--grafite-escuro); color: var(--cinza-claro); padding: 56px 0 28px; margin-top: 0; }
+.rodape a { color: #fff; text-decoration: none; }
+.rodape a:hover { text-decoration: underline; }
+.rodape .topo { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); gap: 32px; }
+.rodape .logo-rodape img { height: 64px; width: auto; margin: 0 -12px 10px; }
+.rodape h4 { color: #fff; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 14px; }
+.rodape ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 0.95rem; }
+.rodape .familia { display: flex; gap: 6px; align-items: center; margin-top: 18px; flex-wrap: wrap; }
+.rodape .familia img { height: 40px; width: auto; }
+.rodape .base { border-top: 1px solid #3A3F44; margin-top: 40px; padding-top: 22px; display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; font-size: 0.85rem; align-items: center; }
+.rodape .assinatura-gov { border: 1px dashed #5C646B; border-radius: 4px; padding: 10px 16px; font-size: 0.78rem; color: #A9B0B6; }
+@media (max-width: 860px) { .rodape .topo { grid-template-columns: 1fr 1fr; } }
+
+/* marca d'água de protótipo */
+.prototipo { position: fixed; right: 14px; bottom: 14px; z-index: 50; background: var(--grafite); color: #fff; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; padding: 6px 12px; border-radius: 999px; box-shadow: 0 4px 14px rgba(0,0,0,0.2); }
+.prototipo::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--amarelo); margin-right: 8px; }
+
+/* ------------------------------------------------------------------ telas estreitas */
+.botao-menu { display: none; margin-left: auto; font: 600 0.95rem var(--fonte); background: none; border: 1px solid var(--linha); border-radius: var(--raio); padding: 8px 12px; color: var(--grafite); }
+@media (max-width: 900px) {
+  .menu, .busca, .barra-gov nav { display: none; }
+  .botao-menu { display: inline-flex; gap: 8px; align-items: center; }
+  .cabecalho .logo img { height: 56px; }
+  .barra-secao nav { margin-left: 0; overflow-x: auto; flex-wrap: nowrap; width: 100%; padding-bottom: 6px; }
+  .heroi .wrap { padding-top: 48px; padding-bottom: 56px; }
+}
