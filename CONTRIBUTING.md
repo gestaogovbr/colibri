@@ -16,6 +16,9 @@ está no [site do projeto](https://gestaogovbr.github.io/colibri/).
   `fonte-de-dados`, `infra`), **área** (`comprasgov`, `nfe`, `ncm`, `margem`,
   `tradutor`, `uasg`, `pncp`, `dbt`, `lake`, `cli`) e **estado**
   (`precisa-decisão`, `bloqueada`).
+- `docs` marca a documentação do repositório e do site: README, CONTRIBUTING,
+  guias e página de apresentação. As descrições e os metadados dos modelos dbt
+  (arquivos `.yml`, `dbt docs`) levam `dbt`, e não `docs`.
 
 ## 2. Branches: `develop` e `main`
 
