@@ -80,9 +80,9 @@ meses depois — reproduzir exatamente os mesmos números.
 
 ## Para onde isso aponta
 
-É esse o problema que o MVP do Colibri ataca: em vez de cada pessoa
+É esse o problema que o Colibri ataca: em vez de cada pessoa
 resolver, por conta própria, o mesmo problema de extração e integração de
-dados de contratações públicas, o Colibri disponibiliza um pequeno conjunto
+dados de contratações públicas, o Colibri disponibiliza um conjunto
 de tabelas já modeladas, com pipelines transparentes e atualização
 automática, prontas para consulta em SQL ou conexão direta via R ou Python.
-O capítulo seguinte detalha exatamente o que esse MVP entrega.
+O capítulo seguinte detalha exatamente o que o Colibri oferece.

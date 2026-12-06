@@ -1,68 +1,65 @@
-# O Produto Minimamente Viável (MVP) do colibri
+# O que o colibri oferece
 
-O lançamento do MVP do Colibri está previsto para agosto de 2026. Já nessa
-primeira versão, pesquisadores que utilizam R ou Python vão conseguir se
-conectar aos dados de contratações públicas de forma mais rápida do que
-consumindo diretamente as APIs oficiais.
-
-O Ministério da Gestão e Inovação em Gestão Pública (MGI), em parceria com o
-Transparência Brasil e o Open Contracting Partnership (OCP), está
-construindo um MVP da plataforma Colibri, que disponibilizará um pequeno
-conjunto de bases de dados para usuários externos com perfil de analista ou
+O Ministério da Gestão e da Inovação em Serviços Públicos (MGI), em parceria
+com o Transparência Brasil e o Open Contracting Partnership (OCP), mantém a
+plataforma Colibri, que disponibiliza um conjunto de bases de dados de
+contratações públicas para usuários externos com perfil de analista ou
 cientista de dados acessarem de forma mais fácil do que por meio de uma API.
 
-O objetivo é disponibilizar tabelas que tenham atualização periódica
-automática, com métodos de extração e transformação transparentes, catálogo
-de dados com documentação de cada campo, possibilidade de download das
-tabelas em diferentes formatos (inclusive o formato internacional OCDS,
-sempre que possível), interface que permita ao usuário explorar as tabelas
-do catálogo e executar consultas em SQL.
+Pesquisadores que utilizam R ou Python conseguem se conectar aos dados de
+forma mais rápida do que consumindo diretamente as APIs oficiais. As tabelas
+têm atualização periódica automática, métodos de extração e transformação
+transparentes, catálogo de dados com documentação de cada campo, download em
+Parquet e uma interface que permite explorar o catálogo e executar consultas
+em SQL.
 
 ## Engenharia de dados
 
 ### Fontes dos dados
 
-As bases de disponibilização programada estão listadas abaixo. Dados já
-divulgados em outras plataformas estão sinalizados com 📣; dados ainda não
-divulgados estão marcados com 🆕.
+As bases disponíveis hoje estão listadas abaixo. Os nomes das tabelas e as
+instruções de consulta estão no [Guia do analista](06-guia-analista.qmd).
 
-| # | Status de divulgação | Base | Descrição |
-|:-:|:------:|:----:|-----------|
-| 1 | 📣 | **ComprasGov** | Microdados de compras, itens e resultados |
-| 2 | 📣 | **CATMAT** | Catálogo de materiais utilizado no ComprasGov |
-| 3 | 📣 | **CATSER** | Catálogo de serviços utilizado no ComprasGov |
-| 4 | 🆕 | **ComprasGov - Fase Externa** | Propostas apresentadas pelos licitantes nos pregões eletrônicos do ComprasGov |
-| 5 | 🆕 | **PNCP em Números** | Microdados que alimentam o painel PNCP em Números |
-| 6 | 🆕 | **Mapeamento CATMAT → NCM (v 0.1)** | Expansão do mapeamento feito manualmente, baseada em busca semântica com inteligência artificial |
-| 7 | 📣 | **NCM** | Tabelas que facilitam o uso da Nomenclatura Comum do MERCOSUL |
-| 8 | 🆕 | **Margens de preferência** | NCMs cobertas por margem de preferência em cada Resolução CICS |
-| 9 | 📣 | **NF-e do Executivo Federal** | Notas Fiscais Eletrônicas (NF-e) emitidas para o Executivo Federal durante a aquisição de bens, limpas e compiladas em uma tabela de notas fiscais e uma dos itens que compõem cada nota fiscal |
-| 10 | 🆕 | **Mapeamentos de grupos de produtos e serviços** | Mapeamentos dos critérios (NCM, CNAE, CNPJ etc.) que caracterizam um grupo de produtos ou serviços. Exemplos: (i) mapeamento do MDIC dos produtos (NCM e CNAE do fornecedor) contemplados na Missão 1 do Nova Indústria Brasil (NIB); (ii) produtos (NCM) que compõem cada grupo de interesse do projeto EcoAdvance da GIZ; (iii) produtos e serviços (CATMAT e CATSER) que utilizam aço como insumo, conforme mapeado pela WRI |
+| # | Base | Descrição | Situação |
+|:-:|:----:|-----------|----------|
+| 1 | **Margens de preferência** | NCMs cobertas por margem de preferência em cada Resolução CICS e CIIA-PAC | Disponível |
+| 2 | **NCM** | Tabelas que facilitam o uso da Nomenclatura Comum do MERCOSUL | Disponível |
+| 3 | **CATMAT** | Catálogo de materiais utilizado no ComprasGov | Disponível; histórico semanal em breve |
+| 4 | **Mapeamento CATMAT → NCM** | Mapeamento do catálogo de materiais para a NCM, feito manualmente e expandido por busca semântica com inteligência artificial | Disponível |
+| 5 | **NF-e do Executivo Federal** | Notas Fiscais Eletrônicas (NF-e) emitidas para o Executivo Federal durante a aquisição de bens, em uma tabela de notas fiscais, uma dos itens de cada nota e uma dos eventos | Disponível; camada tratada em breve |
+| 6 | **ComprasGov** | Microdados de compras, itens e resultados | Disponível, com o alerta abaixo |
+
+::: {.callout-warning}
+## ComprasGov: dados de origem descontinuados
+
+Os dados de origem do ComprasGov foram descontinuados. As tabelas disponíveis
+vêm do pipeline atual, e um novo pipeline será produzido para os dados novos.
+:::
 
 ### _Pipelines_ transparentes
 
-O repositório Colibri conterá os scripts que extraem os dados de cada fonte.
+O repositório Colibri contém os scripts que extraem os dados de cada fonte.
 Eles podem ser executados pelos usuários que possuírem as credenciais de
 acesso exigidas por cada fonte que não for aberta.
 
 ### Armazenamento em S3
 
-Todos os dados extraídos, modelados e disponibilizados serão salvos em uma
+Todos os dados extraídos, modelados e disponibilizados são salvos em uma
 plataforma tipo S3 (_Simple Storage Service_), tal como Cloudflare, AWS, GCS
-etc. Diversos _buckets_ serão criados com o objetivo de organizar o
-desenvolvimento dos pipelines e garantir a governança dos dados. _Buckets_
-previstos:
+etc. Diversos _buckets_ organizam o desenvolvimento dos pipelines e garantem a
+governança dos dados:
 
-1. `raw`: para acúmulo dos dados brutos de cada fonte
-2. `dev`: para modelagem dos dados (ambiente de desenvolvimento)
-3. `prod`: para disponibilização dos dados modelados (ambiente de produção)
+1. `colibri-arquivos`: para acúmulo dos arquivos brutos de cada fonte
+2. `colibri-dev`: para modelagem dos dados (ambiente de desenvolvimento)
+3. `colibri-prod`: para disponibilização dos dados modelados (ambiente de
+   produção)
 
 ### _Lakehouse_
 
 O bucket de produção é um _lakehouse_, mais especificamente um
 [DuckLake](https://ducklake.select/).
 
-Isso significa que as tabelas criadas serão salvas em formato parquet,
+Isso significa que as tabelas criadas são salvas em formato parquet,
 portanto compactadas para economia de espaço e de acesso rápido para
 consultas de cientistas de dados.
 
@@ -92,7 +89,7 @@ de consultas SQL para seu computador, a fim de lê-las no ambiente de sua
 predileção. Alguns usuários de linguagens de programação como R ou Python
 também podem preferir a conexão direta ao ducklake utilizando bibliotecas
 específicas de cada linguagem, como `DBI` e `duckdb`, no caso do R, ou
-`duckdb` e `pyducklake` no Python.
+`duckdb` no Python.
 
 ### Interface gráfica
 
@@ -115,21 +112,21 @@ painéis: QlikSense.
 ### "Tela Preta" (CLI)
 
 Uma interface de linha de comando (ou CLI: _command line interface_)
-possibilitará ao usuário do Colibri acessar funcionalidades como, por
+possibilita ao usuário do Colibri acessar funcionalidades como, por
 exemplo:
 
-- `colibri lake tabelas`: Exibir catálogo.
+- `colibri lake tables`: Exibir catálogo.
 - `colibri docs`: Exibir documentação dos modelos dbt, com explicações sobre
   cada tabela e suas colunas.
-- `colibri lake query "SELECT * FROM lake.main_marts.mrt_pncp_comprasgov_compras LIMIT 10"`:
+- `colibri lake query "SELECT * FROM lake.main_marts.mrt_margem__ncms_cics LIMIT 10"`:
   Retorna o resultado de uma consulta em SQL
-- `colibri sincronizar`: Sincroniza o catálogo baixado com o disponível
-  online
+- `colibri lake download <tabela>`: Exporta uma tabela para Parquet local
 
 Alguns comandos são exclusivos para desenvolvedores:
 
 - `colibri pipeline run`: Executar as pipelines manualmente
-- `colibri bucket list prod`: Lista os arquivos em um bucket
+- `colibri bucket list colibri-prod`: Lista os arquivos em um bucket
+- `colibri sincronizar`: Baixa os manifestos e o catálogo do bucket
 
 ::: {.callout-note}
 Os nomes exatos de comandos e subcomandos evoluem com a CLI. Veja o
@@ -160,10 +157,10 @@ experiência do usuário. Os projetos em questão são:
   **Parceiro:** [WRI](https://www.wri.org/)
   **Executor:** [Instituto É+](https://emaisenergia.org/)
 
-## Após o MVP
+## Limites atuais
 
-Algumas funcionalidades importantes estão fora do escopo do MVP, porque
-atrasariam seu desenvolvimento.
+Algumas funcionalidades importantes estão fora do escopo, porque atrasariam o
+desenvolvimento.
 
 No âmbito da **engenharia de dados**, não pretendemos lidar com dados
 sigilosos no momento, por demandarem criptografia do lado do cliente, que
@@ -177,11 +174,10 @@ terá de ser deixada de fora do _lakehouse_. Os usuários que tiverem acesso à
 RAIS identificada, no entanto, poderão utilizar as tabelas do lakehouse e
 cruzá-las com a RAIS localmente em seus computadores.
 
-No âmbito da **ciência de dados**, a forma de acesso que está sendo
-priorizada no MVP é a da consulta em SQL. Prevemos que uma biblioteca em
-[R](https://www.r-project.org/) ou [Python](https://www.python.org/) poderá
-ampliar o uso das tabelas modeladas no _lakehouse_, mas a prova de conceito
-do MVP irá determinar o quanto esse desenvolvimento é pertinente.
+No âmbito da **ciência de dados**, a forma de acesso priorizada é a consulta
+em SQL. Uma biblioteca em [R](https://www.r-project.org/) ou
+[Python](https://www.python.org/) poderia ampliar o uso das tabelas modeladas
+no _lakehouse_, mas ainda não faz parte do escopo.
 
 Além disso, uma plataforma em Databricks está sendo
 [desenvolvida em parceria com a UnB](https://ted.transferegov.sistema.gov.br/ted/plano-acao/detalhe/5748/plano-trabalho/metas-etapas)
