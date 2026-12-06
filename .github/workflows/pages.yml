@@ -41,6 +41,11 @@ jobs:
             [ "$nome" = index.html ] && continue
             printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=documentacao/%s"><link rel="canonical" href="documentacao/%s"><a href="documentacao/%s">Esta página mudou de endereço.</a>\n' "$nome" "$nome" "$nome" > "_site/$nome"
           done
+          # o capítulo 3 mudou de nome (de 03-mvp-colibri para 03-o-que-o-colibri-oferece)
+          novo=03-o-que-o-colibri-oferece.html
+          printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=documentacao/%s"><link rel="canonical" href="documentacao/%s"><a href="documentacao/%s">Esta página mudou de endereço.</a>\n' "$novo" "$novo" "$novo" > _site/03-mvp-colibri.html
+          mkdir -p _site/documentacao
+          printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=%s"><link rel="canonical" href="%s"><a href="%s">Esta página mudou de endereço.</a>\n' "$novo" "$novo" "$novo" > _site/documentacao/03-mvp-colibri.html
       - name: Avisar sobre pendências marcadas na página
         run: |
           if grep -n 'class="pendente"' _site/index.html; then
