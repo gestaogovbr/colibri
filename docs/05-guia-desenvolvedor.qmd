@@ -17,6 +17,9 @@ dados (ex.: `pncp_comprasgov/`, `ncm/`, `catmats/`, `nfe_cgu/`,
 | `intermediate/` | `view` | `intermediate` | `int_<fonte>__<entidade>.sql` |
 | `marts/` | `view` | `marts` | `mrt_<fonte>__<entidade>.sql` |
 
+Os marts de `pncp_comprasgov` são uma exceção histórica: seguem
+`mrt_pncp_comprasgov_<entidade>.sql`, com um só sublinhado antes da entidade.
+
 Esses padrões são definidos globalmente em `dbt/dbt_project.yml` e podem ser
 sobrescritos por modelo, via bloco `{{ config(...) }}` no início do arquivo
 SQL — por exemplo, os modelos de staging do comprasGOV usam
@@ -26,7 +29,8 @@ SQL — por exemplo, os modelos de staging do comprasGOV usam
 
 Use `contract={'enforced': true}` no `config()` de um modelo quando quiser
 que o dbt valide o schema (tipos e ordem de colunas) em tempo de build —
-hoje isso só é usado nos modelos de `tradutor_catmat_ncm`, como referência.
+hoje isso é usado nos modelos de `tradutor_catmat_ncm` e de `margem_preferencia`
+(`stg_margem__eventos` e `int_margem__ncm_prefixos`), que servem de referência.
 
 Testes de dados usam a sintaxe `data_tests` (não a antiga `tests`) nos
 arquivos `_<fonte>__models.yml`:
@@ -50,8 +54,8 @@ data_tests:
       column_name: ncm || '-' || tipo_margem
 ```
 
-Ao usar argumentos em testes genéricos (como `accepted_values`), lembre-se
-de que este projeto roda em `dbt-fusion`, que exige os argumentos aninhados
+Ao usar argumentos em testes genéricos (como `accepted_values`), siga a
+sintaxe do dbt-core 1.10, usada em todo o projeto, com os argumentos aninhados
 sob `arguments:`:
 
 ```yaml
@@ -61,14 +65,16 @@ data_tests:
         values: ['humano', 'ia']
 ```
 
-Hoje, `data_tests` só está presente nos modelos de `tradutor_catmat_ncm`
-— ao adicionar ou revisar um modelo em outra fonte, é uma boa oportunidade
-para acrescentar testes de `not_null`/`unique` nas colunas-chave.
+Hoje há `data_tests` nos modelos de `margem_preferencia`, `ncm`,
+`pncp_comprasgov` e `tradutor_catmat_ncm`. Ao adicionar ou revisar um modelo
+de outra fonte (como `catmats` e `nfe_cgu`), é uma boa oportunidade para
+acrescentar testes de `not_null`/`unique` nas colunas-chave.
 
 ## O padrão SCD2 (histórico versionado)
 
-Os modelos incrementais do comprasGOV (`compras`, `itens`, `resultados`)
-seguem um padrão *slowly changing dimension* tipo 2:
+Os modelos `int_` do comprasGOV (`compras`, `itens`, `resultados`),
+construídos sobre os `stg_` incrementais (estratégia `append`), seguem um
+padrão *slowly changing dimension* tipo 2:
 
 1. Deduplicar registros do mesmo período usando `ROW_NUMBER()` particionado
    pela chave natural, preferindo a linha mais completa (via uma macro tipo
@@ -96,8 +102,8 @@ complete as descrições e testes manualmente.
 
 ## Adicionar uma pipeline de ingestão nova
 
-Cada fonte de dados tem um pacote próprio em `ingestion/<fonte>/`, com dois
-arquivos:
+Cada fonte de dados tem um pacote próprio em `ingestion/<fonte>/`, em geral
+com dois arquivos:
 
 - **`extract.py`**: baixa/parseia os dados brutos da fonte. Usa um
   manifesto CSV (ex.: `ncm_manifesto.csv`) com o hash SHA-256 do conteúdo
@@ -112,13 +118,18 @@ arquivos:
   (dbt roda antes do reupload) garante que o estado do bucket só avança se
   o `dbt run` tiver sucesso.
 
+Nem toda fonte tem extração: `margem_preferencia` e `tradutor_catmat_ncm` só
+têm `pipeline.py`, porque os modelos dbt leem as planilhas direto do bucket
+`colibri-arquivos`.
+
 Para que uma fonte nova apareça em `colibri pipeline run --apenas <fonte>`,
 registre-a em três pontos de `cli.py` (raiz do repo):
 
 1. Nas opções (`choices`) do parâmetro `--apenas` do comando
    `pipeline run`.
 2. No dicionário `pipelines = {...}` que mapeia o nome da fonte ao módulo
-   `ingestion.<fonte>.pipeline`.
+   `ingestion.<fonte>.pipeline`, e no `import` correspondente, logo acima dele,
+   dentro de `run()`.
 3. Em `_MANIFESTOS`, se a fonte gerar um manifesto que precise ser
    sincronizado por `colibri sincronizar`.
 
@@ -128,6 +139,12 @@ Helpers compartilhados entre pipelines vivem em `utils/` (raiz do repo, não
 `csv_para_parquet.py`, `ducklake.py`, entre outros.
 
 ## Validação local do PNCP ComprasGOV
+
+::: {.callout-warning}
+Os dados de origem do ComprasGOV foram descontinuados, e um novo pipeline será
+produzido para os dados novos. Esta seção descreve o pipeline atual e será
+revista quando o novo entrar no lugar dele.
+:::
 
 O pipeline PNCP ComprasGOV executa este fluxo:
 
@@ -163,14 +180,17 @@ A validação é bem-sucedida quando:
 - o manifesto registra quantidade de linhas e colunas, tamanho e hash de cada
   arquivo;
 - uma segunda execução ignora os arquivos cujo hash não mudou;
-- as tabelas `compras`, `itens` e `resultados` aparecem no catálogo;
+- as tabelas `int_pncp_comprasgov__compras`, `int_pncp_comprasgov__itens` e
+  `int_pncp_comprasgov__resultados`, e os marts `mrt_pncp_comprasgov_*`,
+  aparecem no catálogo;
 - uma falha do dbt não publica um manifesto com estado posterior ao dos dados
   efetivamente processados.
 
 ## Checklist antes de abrir um PR
 
 O [template de PR](https://github.com/gestaogovbr/colibri/blob/main/.github/PULL_REQUEST_TEMPLATE.md)
-exige rodar os testes automatizados, na raiz do repositório:
+exige rodar os testes automatizados, na raiz do repositório. O `pytest` e o
+`yamlfix` vêm das dependências de desenvolvimento (`pip install -e ".[dev]"`):
 
 ```bash
 ruff format .
@@ -181,7 +201,8 @@ cd dbt && ../env/bin/dbt test --project-dir . --profiles-dir . --target prod && 
 
 Note que o `dbt test` do checklist roda contra o **target `prod`**, usando o
 binário do dbt instalado no próprio ambiente virtual do projeto
-(`env/bin/dbt`) — não o `dbt` do PATH do sistema.
+(`env/bin/dbt`; no Windows, `env\Scripts\dbt`) — não o `dbt` do PATH do
+sistema.
 
 Para validar mudanças que reconstroem modelos (`dbt run`, `--full-refresh`),
 use o target `teste`, que roda numa cópia do lake; a configuração está no

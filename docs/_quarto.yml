@@ -17,7 +17,7 @@ book:
     - index.qmd
     - 01-observatorio-nao-precisa-lakehouse.qmd
     - 02-o-que-esperar-do-colibri.qmd
-    - 03-mvp-colibri.qmd
+    - 03-o-que-o-colibri-oferece.qmd
     - 04-guia-instalacao.qmd
     - 05-guia-desenvolvedor.qmd
     - 06-guia-analista.qmd
