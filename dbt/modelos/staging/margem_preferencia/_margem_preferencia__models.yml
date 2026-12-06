@@ -8,7 +8,7 @@ models:
   - name: stg_margem__resolucoes
     description: >
       Cadastro das resoluções CICS e CIIA-PAC, incluindo identificação, datas,
-      prazo de vacatio legio, sumários e URLs, lido das abas 'resolucoes_cics'
+      prazo de vacatio legis, sumários e URLs, lido das abas 'resolucoes_cics'
       e 'resolucoes_ciia_pac' da planilha de resoluções.
     columns:
       - name: id
