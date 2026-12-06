@@ -4,8 +4,7 @@
     tags=['staging', 'margem_preferencia']
 ) }}
 
-{% set arquivo = var('margem_arquivo_resolucoes_cadastro', var('margem_arquivo_resolucoes')) %}
-{% set path = 's3://' ~ var('bucket_arquivos') ~ '/raw/resolucoes_cics_e_ciia_pac/' ~ arquivo %}
+{% set path = 's3://' ~ var('bucket_arquivos') ~ '/raw/resolucoes_cics_e_ciia_pac/' ~ var('margem_arquivo_resolucoes') %}
 
 {% for aba in ['resolucoes_cics', 'resolucoes_ciia_pac'] %}
 
