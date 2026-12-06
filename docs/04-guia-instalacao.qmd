@@ -13,10 +13,11 @@ repositório, com variações para Windows (PowerShell) e Mac/Linux.
   [Instalar o ambiente em um S3 próprio](#instalar-o-ambiente-em-um-s3-próprio)).
 
 ::: {.callout-warning}
-O pipeline PNCP ComprasGOV transfere arquivos grandes e, em uma carga completa,
-exige conexão estável, espaço em disco e memória disponíveis. O projeto ainda
-não estabelece requisitos mínimos numéricos. Para uma primeira validação do
-ambiente, execute somente um pipeline por vez.
+Alguns pipelines transferem arquivos grandes — o do PNCP ComprasGOV, em uma
+carga completa, exige conexão estável, espaço em disco e memória disponíveis.
+O projeto ainda não estabelece requisitos mínimos numéricos. Para uma primeira
+validação do ambiente, execute somente um pipeline por vez, de preferência um
+leve, como o `ncm`.
 :::
 
 ## Passo a passo
@@ -70,6 +71,14 @@ Instala a CLI localmente, junto com as dependências Python do projeto.
 pip install -e .
 ```
 
+Quem vai desenvolver (rodar `pytest` e `yamlfix`, como pede o
+[checklist de PR](05-guia-desenvolvedor.qmd#checklist-antes-de-abrir-um-pr))
+instala também as dependências de desenvolvimento:
+
+```bash
+pip install -e ".[dev]"
+```
+
 Isso também instala o dbt do projeto: o **dbt-core** com o adaptador
 `dbt-duckdb`, dentro do `env`. Confira que é ele que responde:
 
@@ -104,7 +113,7 @@ cd ..
 Copie o template e preencha com suas credenciais:
 
 ```bash
-cp .segredos_template.yml .segredos.yml
+cp .segredos_template.yml .segredos.yml     # Windows: copy .segredos_template.yml .segredos.yml
 ```
 
 ### 6. Configurar o `profiles.yml` do dbt
@@ -205,7 +214,7 @@ oficiais pode apontar o projeto para um bucket S3-compatível próprio
    lake. O `meta.ducklake` local é criado automaticamente na primeira execução:
    ```bash
    colibri pipeline run --apenas ncm --bucket <NOME_DO_BUCKET_LAKE>
-   colibri pipeline run --apenas pncp-comprasgov --bucket <NOME_DO_BUCKET_LAKE>
+   colibri pipeline run --apenas catmats --bucket <NOME_DO_BUCKET_LAKE>
    ```
 
 ::: {.callout-important}
@@ -225,5 +234,5 @@ seu próprio bucket, sem depender da infraestrutura oficial do Colibri.
 | Segredo ausente | `.segredos.yml` inexistente ou nome incorreto | Copie o template e confira a configuração de `colibri-token-desenvolvedor`. |
 | Falha do dbt | `profiles.yml` ou dependências ausentes | Execute novamente `dbt deps` e confira a configuração do profile. |
 | Todos os testes do dbt falham em menos de 0,1 s, com menção a `AUTOMATIC_MIGRATION` | O `dbt` no `PATH` é o dbt Fusion, não o dbt-core do `env` | Confira `dbt --version` e `which dbt` (passo 3). Não force a migração do catálogo. |
-| Falta de espaço ou memória | Carga completa do ComprasGOV | Libere recursos e teste um pipeline por vez. |
+| Falta de espaço ou memória | Carga completa de um pipeline grande (como o do ComprasGOV) | Libere recursos e teste um pipeline por vez. |
 | Falha de rede | Downloads grandes ou conexão instável | Execute novamente; o manifesto permite ignorar arquivos já processados e com o mesmo hash. |
