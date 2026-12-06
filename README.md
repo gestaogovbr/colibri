@@ -5,7 +5,7 @@ Mini data lakehouse do Observatório de Contratações Públicas
 Este README é o caminho mais curto para **instalar o colibri e consultar os dados**.
 A documentação completa está no site — instalação passo a passo, guia do analista
 (SQL, R, Python, DuckDB UI) e guia do desenvolvedor:
-**https://gestaogovbr.github.io/colibri/**
+**https://gestaogovbr.github.io/colibri/documentacao/**
 
 # Instalação
 
@@ -99,7 +99,7 @@ O arquivo tem dois perfis:
 
 Enquanto o colibri está em fase de testes, as credenciais são concedidas pela equipe
 do projeto. Sem elas, é possível apontar o colibri para um bucket S3 próprio — veja
-[Instalar o ambiente em um S3 próprio](https://gestaogovbr.github.io/colibri/04-guia-instalacao.html#instalar-o-ambiente-em-um-s3-próprio).
+[Instalar o ambiente em um S3 próprio](https://gestaogovbr.github.io/colibri/documentacao/04-guia-instalacao.html#instalar-o-ambiente-em-um-s3-próprio).
 
 Pronto. Não há mais nada a baixar: os comandos `lake` buscam o catálogo do lake
 (`meta.ducklake`) no bucket a cada execução.
@@ -205,9 +205,9 @@ colibri docs [--target prod]            # documentação dos modelos dbt (exige 
 `colibri <comando> --help` mostra as opções. O passo a passo — instalação do dbt,
 ambiente de desenvolvimento, camadas, testes e checklist de PR — está no site:
 
-- [Guia de instalação](https://gestaogovbr.github.io/colibri/04-guia-instalacao.html) — passos 4 a 6: dbt e `profiles.yml`
-- [Guia do desenvolvedor](https://gestaogovbr.github.io/colibri/05-guia-desenvolvedor.html)
-- [Guia do analista](https://gestaogovbr.github.io/colibri/06-guia-analista.html) — conexão direta via R e Python
+- [Guia de instalação](https://gestaogovbr.github.io/colibri/documentacao/04-guia-instalacao.html) — passos 4 a 6: dbt e `profiles.yml`
+- [Guia do desenvolvedor](https://gestaogovbr.github.io/colibri/documentacao/05-guia-desenvolvedor.html)
+- [Guia do analista](https://gestaogovbr.github.io/colibri/documentacao/06-guia-analista.html) — conexão direta via R e Python
 
 # Arquitetura
 
