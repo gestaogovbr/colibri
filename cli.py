@@ -722,11 +722,11 @@ def _fazer_backup(
     if target:
         config = _config_target(target)
         con = _conectar_target(config)
-        onde = f"o catálogo local do target [bold]{target}[/bold] ({config.catalogo}; dados em {config.data_path})"
+        onde = f"no catálogo local do target [bold]{target}[/bold] ({config.catalogo}; dados em {config.data_path})"
     else:
         caminho_meta = f"s3://{bucket}/meta.ducklake"
         con = _conectar_lake(bucket, segredo)
-        onde = f"o bucket [bold]{bucket}[/bold]"
+        onde = f"no bucket [bold]{bucket}[/bold]"
 
     try:
         versao = versao if versao is not None else bk.versao_atual(con)
@@ -772,7 +772,7 @@ def _fazer_backup(
     for view in plano.views:
         tabela.add_row(view.view, "view", view.schema_origem, f"{schema}.{view.destino}", view.motivo)
     console.print(
-        f"{descricao} em {onde}, na versão [bold]{plano.versao}[/bold] do catálogo "
+        f"{descricao} {onde}, na versão [bold]{plano.versao}[/bold] do catálogo "
         f"([bold]{len(plano.itens)}[/bold] tabela(s), [bold]{len(plano.views)}[/bold] view(s)):"
     )
     console.print(tabela)
