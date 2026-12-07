@@ -55,7 +55,10 @@ colibri:
     # - Catálogo em arquivo próprio (meta_teste.ducklake): baixar o catálogo de teste
     #   não sobrescreve a cópia local do de produção (meta.ducklake).
     # - Use um token R2 com escrita SOMENTE no bucket de teste: um erro de configuração
-    #   vira 403 em vez de gravação em produção.
+    #   vira 403 em vez de gravação em produção. O token também precisa de LEITURA no
+    #   colibri-arquivos, de onde alguns modelos leem as planilhas de origem (ex.:
+    #   stg_margem__resolucoes, stg_tradutor_catmat_ncm__mapeamento_ia). Não dê escrita
+    #   nesse bucket: as planilhas só existem lá.
     # - http_retries baixo: com o token restrito, um acesso indevido ao bucket de
     #   produção falha logo, em vez de parecer travado durante os retries.
     # Uso (a partir da raiz do repositório):
