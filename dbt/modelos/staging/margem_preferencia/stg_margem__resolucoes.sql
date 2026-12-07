@@ -10,13 +10,16 @@
 
 SELECT
     trim(id) AS id,
+    trim(comissao) AS comissao,
+    CAST(numero AS INT) AS numero,
     trim(nome) AS nome,
     CAST(data AS DATE) AS data,
     CAST(publicacao AS DATE) AS publicacao,
     CAST(vacatio_legis_dias AS INTEGER) AS vacatio_legis_dias,
     CAST(vigencia_inicio AS DATE) AS vigencia_inicio,
     trim(sumario) AS sumario,
-    trim(url) AS url
+    trim(url) AS url,
+    CAST (qtd_prefixos_ncm AS INT) AS qtd_prefixos_ncm,
 
 FROM read_xlsx('{{ path }}', sheet='{{ aba }}')
 WHERE trim(id) != ''
