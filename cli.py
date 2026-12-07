@@ -13,6 +13,8 @@ from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 from rich.text import Text
 
+import utils.backup_lake as bk
+from utils.backup_lake import TAGS_PIPELINES
 from utils.carregar_segredo import carregar_segredo
 from utils.constantes import (
     CATALOGO_LOCAL,
@@ -606,6 +608,155 @@ def deletar_tabela(tabela: str, bucket: str, segredo: str):
     console.print(f"[{VERDE}]+[/] Tabela [bold]{schema_name}.{tabela}[/bold] removida do catálogo")
 
 
+def _opcoes_backup(func):
+    """Opções compartilhadas por `lake backup` e `pipeline backup`."""
+    opcoes = [
+        click.option("--bucket", default="colibri-prod", show_default=True, help="Bucket do lake"),
+        click.option(
+            "--segredo",
+            default=NOME_SEGREDO_DESENVOLVEDOR,
+            show_default=True,
+            help="Segredo com acesso de escrita ao bucket",
+        ),
+        click.option(
+            "--schema", default="backups", show_default=True, help="Schema do catálogo que recebe os backups"
+        ),
+        click.option(
+            "--sufixo",
+            default=None,
+            help="Sufixo do nome do backup: <tabela>__<sufixo> (padrão: a data de hoje, AAAA_MM_DD)",
+        ),
+        click.option(
+            "--versao",
+            type=int,
+            default=None,
+            help="Snapshot do catálogo a copiar (padrão: o mais recente). Todas as tabelas saem da mesma versão",
+        ),
+        click.option("--substituir", is_flag=True, help="Substitui backups que já existem com o mesmo nome"),
+        click.option("--dry-run", is_flag=True, help="Só mostra o que seria copiado, sem alterar nada"),
+        click.option("--sim", is_flag=True, help="Não pede confirmação"),
+    ]
+    for opcao in reversed(opcoes):
+        func = opcao(func)
+    return func
+
+
+def _fazer_backup(
+    tabelas: list[str],
+    *,
+    descricao: str,
+    bucket: str,
+    segredo: str,
+    schema: str,
+    sufixo: str | None,
+    versao: int | None,
+    substituir: bool,
+    dry_run: bool,
+    sim: bool,
+):
+    """Núcleo de `lake backup` e `pipeline backup`: copia as tabelas para o schema de backups."""
+    import utils.ducklake as dl
+
+    if segredo == NOME_SEGREDO_VISUALIZADOR and not dry_run:
+        console.print(
+            "[red]x[/red] Esse comando exige um segredo com acesso de escrita (o de visualizador é somente leitura)."
+        )
+        return
+
+    sufixo = sufixo or bk.sufixo_padrao(datetime.now(FUSO))
+    caminho_meta = f"s3://{bucket}/meta.ducklake"
+    con = _conectar_lake(bucket, segredo)
+
+    try:
+        plano = bk.planejar(con, tabelas, schema, sufixo, versao)
+    except Exception as e:
+        console.print(f"[red]x[/red] Erro ao consultar o catálogo: {e}")
+        con.close()
+        return
+
+    for nome in plano.ausentes:
+        console.print(f"[yellow]![/yellow] Não está no catálogo, será ignorada: [bold]{nome}[/bold]")
+    for nome in plano.views:
+        console.print(f"[yellow]![/yellow] View, sem dados próprios, será ignorada: [bold]{nome}[/bold]")
+    if not plano.itens:
+        console.print("[red]x[/red] Nenhuma tabela para copiar.")
+        con.close()
+        return
+    if plano.conflitos and not substituir:
+        console.print("[red]x[/red] Já existem backups com estes nomes (use --substituir ou outro --sufixo):")
+        for nome in plano.conflitos:
+            console.print(f"    {schema}.{nome}")
+        con.close()
+        return
+
+    tabela = _tabela_dados("Tabela", "Schema de origem", ("Backup", {"overflow": "fold"}))
+    for item in plano.itens:
+        tabela.add_row(item.tabela, item.schema_origem, f"{schema}.{item.destino}")
+    console.print(
+        f"{descricao} em [bold]{bucket}[/bold], na versão [bold]{plano.versao}[/bold] do catálogo "
+        f"([bold]{len(plano.itens)}[/bold] tabela(s)):"
+    )
+    console.print(tabela)
+
+    if dry_run:
+        console.print("[yellow]--dry-run: nada foi alterado.[/yellow]")
+        con.close()
+        return
+
+    if not sim:
+        resposta = click.prompt("Digite 'sim' para confirmar", default="", show_default=False)
+        if resposta.strip().lower() != "sim":
+            console.print("[yellow]Operação cancelada.[/yellow]")
+            con.close()
+            return
+
+    try:
+        bk.executar(con, plano, substituir=substituir)
+        linhas = bk.contar_linhas(con, plano)
+    except Exception as e:
+        console.print(f"[red]x[/red] {e}\nNenhum backup foi criado: a operação é uma única transação.")
+        con.close()
+        return
+
+    dl.fechar(con, caminho_meta, segredo)
+    for nome, n in linhas.items():
+        console.print(f"[{VERDE}]+[/] [bold]{schema}.{nome}[/bold] [dim]({n:,} linhas)[/dim]")
+
+
+@lake.command("backup")
+@click.argument("tabelas", nargs=-1, required=True)
+@_opcoes_backup
+def lake_backup(
+    tabelas: tuple[str, ...],
+    bucket: str,
+    segredo: str,
+    schema: str,
+    sufixo: str | None,
+    versao: int | None,
+    substituir: bool,
+    dry_run: bool,
+    sim: bool,
+):
+    """Faz backup de tabelas do catálogo
+
+    Copia cada TABELA para o schema de backups, com o nome <tabela>__<sufixo>. A cópia
+    é uma tabela comum, que sobrevive à expiração de snapshots. Views são ignoradas.
+    O comando baixa o catálogo do bucket e o envia de volta ao final.
+    """
+    _fazer_backup(
+        list(tabelas),
+        descricao="Copiar as tabelas abaixo",
+        bucket=bucket,
+        segredo=segredo,
+        schema=schema,
+        sufixo=sufixo,
+        versao=versao,
+        substituir=substituir,
+        dry_run=dry_run,
+        sim=sim,
+    )
+
+
 @lake.command("maintenance")
 @click.option(
     "--dias",
@@ -744,6 +895,46 @@ def run(apenas: str | None, bucket: str | None):
         modulo.main(bucket=bucket)
 
     console.print("[green]+[/green] Pipeline concluido.")
+
+
+@pipeline.command("backup")
+@click.option(
+    "--apenas",
+    type=click.Choice(list(TAGS_PIPELINES)),
+    default=None,
+    help="Fazer backup só de um pipeline (padrão: todos)",
+)
+@_opcoes_backup
+def pipeline_backup(
+    apenas: str | None,
+    bucket: str,
+    segredo: str,
+    schema: str,
+    sufixo: str | None,
+    versao: int | None,
+    substituir: bool,
+    dry_run: bool,
+    sim: bool,
+):
+    """Faz backup das tabelas de um pipeline
+
+    Copia as tabelas dos modelos dbt do pipeline (ou de todos) para o schema de backups,
+    todas da mesma versão do catálogo. Views são ignoradas.
+    """
+    nomes = [apenas] if apenas else list(TAGS_PIPELINES)
+    tabelas = [modelo for nome in nomes for modelo in bk.modelos_do_pipeline(nome)]
+    _fazer_backup(
+        tabelas,
+        descricao=f"Copiar as tabelas do pipeline [bold]{apenas or 'completo'}[/bold]",
+        bucket=bucket,
+        segredo=segredo,
+        schema=schema,
+        sufixo=sufixo,
+        versao=versao,
+        substituir=substituir,
+        dry_run=dry_run,
+        sim=sim,
+    )
 
 
 _MANIFESTOS = [
