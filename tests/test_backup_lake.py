@@ -276,9 +276,11 @@ def test_view_como_tabela_recusa_versao_antiga(lake):
 
 
 @pytest.fixture
-def cli_com_lake(lake, monkeypatch):
+def cli_com_lake(lake, monkeypatch, tmp_path):
     """Faz a CLI usar o catálogo local e registra as chamadas a `fechar` (o envio ao bucket)."""
     fechadas = []
+    (tmp_path / "cwd").mkdir()
+    monkeypatch.chdir(tmp_path / "cwd")  # sem meta.ducklake: a CLI não pede confirmação de sobrescrita
     monkeypatch.setattr(cli_modulo, "_conectar_lake", lambda bucket, segredo: lake)
     monkeypatch.setattr(dl, "fechar", lambda con, caminho_meta, segredo: fechadas.append(caminho_meta))
     # a CLI fecha a conexão ao cancelar; o teste continua precisando dela depois
@@ -500,6 +502,34 @@ def test_cli_target_recusa_catalogo_remoto(target_local):
     r = CliRunner().invoke(cli_modulo.cli, ["lake", "backup", "x", "--target", "remoto", "--sim"])
     assert r.exit_code != 0
     assert "remoto" in r.output
+
+
+def test_cli_bucket_avisa_e_pergunta_antes_de_sobrescrever_o_catalogo_local(lake, cli_com_lake, tmp_path):
+    (tmp_path / "cwd" / "meta.ducklake").write_text("meu catálogo local")
+    args = ["lake", "backup", "stg_margem__resolucoes", "--bucket", "b", "--dry-run"]
+
+    r = CliRunner().invoke(cli_modulo.cli, args, input="n\n")
+    assert "Já existe um catálogo local" in r.output
+    assert "Operação cancelada" in r.output
+    assert "nada foi alterado" not in r.output  # nem chegou a baixar o catálogo
+
+    r = CliRunner().invoke(cli_modulo.cli, args, input="s\n")
+    assert r.exit_code == 0, r.output
+    assert "nada foi alterado" in r.output
+
+
+def test_cli_bucket_sim_avisa_mas_nao_pergunta(lake, cli_com_lake, tmp_path):
+    (tmp_path / "cwd" / "meta.ducklake").write_text("meu catálogo local")
+    r = CliRunner().invoke(cli_modulo.cli, ["lake", "backup", "stg_margem__resolucoes", "--bucket", "b", "--sim"])
+    assert r.exit_code == 0, r.output
+    assert "Já existe um catálogo local" in r.output
+    assert "Sobrescrever" not in r.output
+
+
+def test_cli_sem_catalogo_local_nao_pergunta(lake, cli_com_lake):
+    r = CliRunner().invoke(cli_modulo.cli, ["lake", "backup", "stg_margem__resolucoes", "--bucket", "b", "--dry-run"])
+    assert r.exit_code == 0, r.output
+    assert "Já existe um catálogo local" not in r.output
 
 
 def test_cli_ajuda_dos_dois_comandos():

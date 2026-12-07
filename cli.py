@@ -725,6 +725,16 @@ def _fazer_backup(
         onde = f"no catálogo local do target [bold]{target}[/bold] ({config.catalogo}; dados em {config.data_path})"
     else:
         caminho_meta = f"s3://{bucket}/meta.ducklake"
+        if os.path.exists(CATALOGO_LOCAL):
+            local = os.path.abspath(CATALOGO_LOCAL)
+            console.print(
+                f"[yellow]![/yellow] Já existe um catálogo local em [bold]{local}[/bold]. Com --bucket, o catálogo do "
+                f"bucket é baixado por cima dele, e o que há só no arquivo local se perde (inclusive com --dry-run)."
+            )
+            console.print("  Para usar o catálogo local como está, use --target; ou rode o comando de outra pasta.")
+            if not sim and not _confirma("Sobrescrever o catálogo local com o do bucket? [s/N]"):
+                console.print("[yellow]Operação cancelada.[/yellow]")
+                return
         con = _conectar_lake(bucket, segredo)
         onde = f"no bucket [bold]{bucket}[/bold]"
 
