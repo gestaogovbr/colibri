@@ -5,6 +5,8 @@
 - Uma view vira uma view no schema de backup, com as tabelas das quais ela depende
   copiadas junto, e a definição reescrita para ler as cópias. Views que dependem de
   outras views são tratadas de forma recursiva.
+- Alternativamente (`views_como_tabela`), uma view pedida vira uma tabela com o resultado
+  atual da consulta, sem copiar as tabelas de que depende.
 
 Todas as tabelas de um mesmo backup são lidas da mesma versão (snapshot) do catálogo e
 gravadas numa única transação: ou entram todas, ou nenhuma. As views são recriadas com
@@ -48,6 +50,7 @@ class ItemBackup:
     schema_origem: str
     destino: str
     motivo: str = "pedida"
+    de_view: bool = False  # a origem é uma view, gravada como tabela (resultado atual da consulta)
 
 
 @dataclass(frozen=True)
@@ -173,8 +176,22 @@ def _nos_de_tabela(arvore: dict) -> tuple[list[dict], list[dict]]:
     return reais, funcoes
 
 
-def planejar(con, nomes: list[str], schema_backup: str, sufixo: str, versao: int | None = None) -> Plano:
-    """Resolve as tabelas e views pedidas, as dependências das views e os backups já existentes."""
+def planejar(
+    con,
+    nomes: list[str],
+    schema_backup: str,
+    sufixo: str,
+    versao: int | None = None,
+    views_como_tabela: bool = False,
+) -> Plano:
+    """Resolve as tabelas e views pedidas, as dependências das views e os backups já existentes.
+
+    Com `views_como_tabela`, as views pedidas viram tabelas com o resultado atual da consulta
+    e suas dependências não são copiadas. Como uma view não tem versões, isso não combina com
+    uma `versao` anterior à atual.
+    """
+    if views_como_tabela and versao is not None and versao != versao_atual(con):
+        raise ValueError("Views gravadas como tabela refletem a versão atual do catálogo: não use --versao")
     por_chave, por_nome = _objetos(con, schema_backup)
     existentes = {
         nome
@@ -193,6 +210,7 @@ def planejar(con, nomes: list[str], schema_backup: str, sufixo: str, versao: int
         tuple[str, str], tuple[str, str]
     ] = {}  # chave -> (colunas, consulta reescrita), em ordem de dependência
     visitados: set[tuple[str, str]] = set()
+    materializadas: set[tuple[str, str]] = set()
 
     def visitar(schema: str, nome: str, por: str | None):
         chave = (schema, nome)
@@ -204,6 +222,10 @@ def planejar(con, nomes: list[str], schema_backup: str, sufixo: str, versao: int
 
         if por_chave[chave] != "VIEW":
             tabelas.append(chave)
+            return
+        if views_como_tabela:  # só as pedidas chegam aqui: nada é percorrido nas dependências
+            tabelas.append(chave)
+            materializadas.add(chave)
             return
 
         colunas, consulta = _definicao_view(con, schema, nome)
@@ -243,7 +265,7 @@ def planejar(con, nomes: list[str], schema_backup: str, sufixo: str, versao: int
             return "pedida"
         return "dependência de " + ", ".join(dict.fromkeys(usadas_por[chave]))
 
-    itens = [ItemBackup(t, s, nome_backup(t, sufixo), motivo((s, t))) for s, t in tabelas]
+    itens = [ItemBackup(t, s, nome_backup(t, sufixo), motivo((s, t)), (s, t) in materializadas) for s, t in tabelas]
     lista_views = [
         ViewBackup(v, s, nome_backup(v, sufixo), colunas, consulta, motivo((s, v)))
         for (s, v), (colunas, consulta) in views.items()
@@ -275,9 +297,10 @@ def executar(con, plano: Plano, substituir: bool = False) -> None:
     try:
         con.execute(f'CREATE SCHEMA IF NOT EXISTS {CATALOGO}."{plano.schema_backup}"')
         for item in plano.itens:
+            versao = "" if item.de_view else f" AT (VERSION => {plano.versao})"  # view não tem versões
             con.execute(
                 f'{criar_tabela} {CATALOGO}."{plano.schema_backup}"."{item.destino}" AS '
-                f'SELECT * FROM {CATALOGO}."{item.schema_origem}"."{item.tabela}" AT (VERSION => {plano.versao})'
+                f'SELECT * FROM {CATALOGO}."{item.schema_origem}"."{item.tabela}"{versao}'
             )
         for view in plano.views:  # já em ordem de dependência
             colunas = f" {view.colunas}" if view.colunas else ""

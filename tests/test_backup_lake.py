@@ -231,6 +231,30 @@ def test_conflito_inclui_views(lake):
     assert _linhas(lake, "lake.backups.uma_view__v1") == 5
 
 
+def test_view_como_tabela_nao_copia_as_dependencias(lake):
+    plano = bk.planejar(lake, ["mrt_juncao"], "backups", "v1", views_como_tabela=True)
+    assert plano.views == []
+    assert [(i.tabela, i.de_view) for i in plano.itens] == [("mrt_juncao", True)]
+    bk.executar(lake, plano)
+    tipos = dict(
+        lake.execute(
+            "SELECT table_name, table_type FROM information_schema.tables "
+            "WHERE table_catalog = 'lake' AND table_schema = 'backups'"
+        ).fetchall()
+    )
+    assert tipos == {"mrt_juncao__v1": "BASE TABLE"}
+    assert (
+        lake.execute("SELECT * FROM lake.backups.mrt_juncao__v1 ORDER BY id").fetchall()
+        == lake.execute("SELECT * FROM lake.main_marts.mrt_juncao ORDER BY id").fetchall()
+    )
+
+
+def test_view_como_tabela_recusa_versao_antiga(lake):
+    antiga = bk.versao_atual(lake) - 1
+    with pytest.raises(ValueError, match="--versao"):
+        bk.planejar(lake, ["uma_view"], "backups", "v1", antiga, views_como_tabela=True)
+
+
 # --- comandos da CLI -----------------------------------------------------------
 
 
@@ -348,6 +372,40 @@ def test_cli_backup_de_view_mostra_tipo_e_motivo(lake, cli_com_lake):
     assert r.exit_code == 0, r.output
     assert "view" in r.output and "dependência de" in r.output
     assert "1 view(s)" in r.output
+
+
+def test_cli_backup_de_view_avisa_das_dependencias_e_oferece_tabela(lake, cli_com_lake):
+    r = CliRunner().invoke(cli_modulo.cli, ["lake", "backup", "mrt_juncao", "--bucket", "b", "--dry-run"])
+    assert "todas as tabelas de que ela depende" in r.output
+    assert "2 tabela(s) além das pedidas" in " ".join(r.output.split())
+    assert "--views-como-tabela" in r.output
+
+
+def test_cli_pergunta_se_grava_a_view_como_tabela(lake, cli_com_lake):
+    args = ["lake", "backup", "mrt_juncao", "--bucket", "b", "--sufixo", "t1"]
+    r = CliRunner().invoke(cli_modulo.cli, args, input="s\nsim\n")
+    assert r.exit_code == 0, r.output
+    assert "view → tabela" in r.output
+    tipos = dict(
+        lake.execute(
+            "SELECT table_name, table_type FROM information_schema.tables "
+            "WHERE table_catalog = 'lake' AND table_schema = 'backups'"
+        ).fetchall()
+    )
+    assert tipos == {"mrt_juncao__t1": "BASE TABLE"}
+
+
+def test_cli_flag_views_como_tabela_nao_avisa(lake, cli_com_lake):
+    args = ["lake", "backup", "mrt_juncao", "--bucket", "b", "--views-como-tabela", "--sim"]
+    r = CliRunner().invoke(cli_modulo.cli, args)
+    assert r.exit_code == 0, r.output
+    assert "todas as tabelas de que ela depende" not in r.output
+    assert (
+        _linhas(
+            lake, f"lake.backups.mrt_juncao__{bk.sufixo_padrao(__import__('datetime').datetime.now(cli_modulo.FUSO))}"
+        )
+        > 0
+    )
 
 
 def test_cli_ajuda_dos_dois_comandos():

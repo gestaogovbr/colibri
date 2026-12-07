@@ -633,12 +633,23 @@ def _opcoes_backup(func):
             help="Snapshot do catálogo a copiar (padrão: o mais recente). Todas as tabelas saem da mesma versão",
         ),
         click.option("--substituir", is_flag=True, help="Substitui backups que já existem com o mesmo nome"),
+        click.option(
+            "--views-como-tabela",
+            is_flag=True,
+            help="Grava cada view como uma tabela com o resultado atual, sem copiar as tabelas de que ela depende",
+        ),
         click.option("--dry-run", is_flag=True, help="Só mostra o que seria copiado, sem alterar nada"),
         click.option("--sim", is_flag=True, help="Não pede confirmação"),
     ]
     for opcao in reversed(opcoes):
         func = opcao(func)
     return func
+
+
+def _confirma(pergunta: str) -> bool:
+    """Pergunta s/N; só 's', 'sim', 'y' ou 'yes' contam como sim."""
+    resposta = click.prompt(pergunta, default="n", show_default=False)
+    return resposta.strip().lower() in ("s", "sim", "y", "yes")
 
 
 def _fazer_backup(
@@ -651,6 +662,7 @@ def _fazer_backup(
     sufixo: str | None,
     versao: int | None,
     substituir: bool,
+    views_como_tabela: bool,
     dry_run: bool,
     sim: bool,
 ):
@@ -668,7 +680,20 @@ def _fazer_backup(
     con = _conectar_lake(bucket, segredo)
 
     try:
-        plano = bk.planejar(con, tabelas, schema, sufixo, versao)
+        plano = bk.planejar(con, tabelas, schema, sufixo, versao, views_como_tabela)
+        if plano.views:
+            dependencias = [i for i in plano.itens if i.motivo != "pedida"]
+            console.print(
+                f"[yellow]![/yellow] O backup de view cria uma cópia de [bold]todas as tabelas de que ela "
+                f"depende[/bold]: {len(dependencias)} tabela(s) além das pedidas, que podem ocupar bastante espaço."
+            )
+            console.print(
+                "  Alternativa: gravar a view como uma [bold]tabela[/bold] com o resultado atual da consulta "
+                "(--views-como-tabela), sem copiar as dependências."
+            )
+            if not (sim or dry_run) and _confirma("Gravar as views como tabelas em vez disso? [s/N]"):
+                views_como_tabela = True
+                plano = bk.planejar(con, tabelas, schema, sufixo, versao, views_como_tabela)
     except Exception as e:
         console.print(f"[red]x[/red] Erro ao consultar o catálogo: {e}")
         con.close()
@@ -691,7 +716,8 @@ def _fazer_backup(
 
     tabela = _tabela_dados("Objeto", "Tipo", "Origem", ("Backup", {"overflow": "fold"}), "Motivo")
     for item in plano.itens:
-        tabela.add_row(item.tabela, "tabela", item.schema_origem, f"{schema}.{item.destino}", item.motivo)
+        tipo = "view → tabela" if item.de_view else "tabela"
+        tabela.add_row(item.tabela, tipo, item.schema_origem, f"{schema}.{item.destino}", item.motivo)
     for view in plano.views:
         tabela.add_row(view.view, "view", view.schema_origem, f"{schema}.{view.destino}", view.motivo)
     console.print(
@@ -736,6 +762,7 @@ def lake_backup(
     sufixo: str | None,
     versao: int | None,
     substituir: bool,
+    views_como_tabela: bool,
     dry_run: bool,
     sim: bool,
 ):
@@ -744,6 +771,8 @@ def lake_backup(
     Copia cada TABELA para o schema de backups, com o nome <tabela>__<sufixo>. A cópia
     é uma tabela comum, que sobrevive à expiração de snapshots. Uma view é recriada como
     view no mesmo schema, lendo as cópias das tabelas de que depende, que entram junto.
+    Isso copia todas as tabelas de que a view depende; com --views-como-tabela, a view é
+    gravada como uma tabela com o resultado atual da consulta, sem copiar as dependências.
 
     O comando sempre escreve no bucket, por isso --bucket é obrigatório: ele baixa o
     catálogo do bucket e o envia de volta ao final.
@@ -757,6 +786,7 @@ def lake_backup(
         sufixo=sufixo,
         versao=versao,
         substituir=substituir,
+        views_como_tabela=views_como_tabela,
         dry_run=dry_run,
         sim=sim,
     )
@@ -918,6 +948,7 @@ def pipeline_backup(
     sufixo: str | None,
     versao: int | None,
     substituir: bool,
+    views_como_tabela: bool,
     dry_run: bool,
     sim: bool,
 ):
@@ -926,6 +957,7 @@ def pipeline_backup(
     Copia as tabelas dos modelos dbt do pipeline para o schema de backups, todas da mesma
     versão do catálogo. As views do pipeline são recriadas como views, e as tabelas de que
     dependem (inclusive de outros pipelines) entram junto. O --bucket é obrigatório.
+    Com --views-como-tabela, as views viram tabelas com o resultado atual, sem as dependências.
 
     Não há opção para todos os pipelines: para preservar o lake inteiro, o caminho é
     manter o snapshot do catálogo (veja `colibri lake maintenance` e a issue #147).
@@ -939,6 +971,7 @@ def pipeline_backup(
         sufixo=sufixo,
         versao=versao,
         substituir=substituir,
+        views_como_tabela=views_como_tabela,
         dry_run=dry_run,
         sim=sim,
     )
