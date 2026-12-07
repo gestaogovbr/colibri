@@ -6,7 +6,7 @@ vars:
   timezone: America/Sao_Paulo
   bucket_lake: colibri-prod
   bucket_arquivos: colibri-arquivos
-  margem_arquivo_resolucoes: 2026-12-06 resolucoes_cics_e_ciia_pac.xlsx
+  margem_arquivo_resolucoes: 2026-12-06 resolucoes_cics_e_ciiapac.xlsx
 model-paths: [modelos]
 models:
   colibri:

@@ -7,10 +7,7 @@
 
 {% set resolucoes_cics = ['cics_1', 'cics_3', 'cics_4', 'cics_7', 'cics_8', 'cics_9'] %}
 
-{% set resolucoes_ciiapac = [
-    {'id': 'ciiapac_3', 'aba': 'res_ciia_pac_3'},
-    {'id': 'ciiapac_4', 'aba': 'res_ciia_pac_4'},
-] %}
+{% set resolucoes_ciiapac = ['ciiapac_3', 'ciiapac_4'] %}
 
 -- cada resolução CICS desabilita 100% da anterior na lista (padrão observado no histórico)
 WITH base AS (
@@ -23,8 +20,8 @@ WITH base AS (
 
     UNION ALL
 
-    {% for r in resolucoes_ciiapac %}
-        {{ margem_eventos_ciiapac(r.id, r.aba) }}
+    {% for resolucao in resolucoes_ciiapac %}
+        {{ margem_eventos_ciiapac(resolucao) }}
         {{ "UNION ALL" if not loop.last }}
     {% endfor %}
 
