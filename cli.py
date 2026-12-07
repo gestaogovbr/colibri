@@ -901,12 +901,12 @@ def run(apenas: str | None, bucket: str | None):
 @click.option(
     "--apenas",
     type=click.Choice(list(TAGS_PIPELINES)),
-    default=None,
-    help="Fazer backup só de um pipeline (padrão: todos)",
+    required=True,
+    help="Pipeline a copiar (obrigatório)",
 )
 @_opcoes_backup
 def pipeline_backup(
-    apenas: str | None,
+    apenas: str,
     bucket: str,
     segredo: str,
     schema: str,
@@ -918,14 +918,15 @@ def pipeline_backup(
 ):
     """Faz backup das tabelas de um pipeline
 
-    Copia as tabelas dos modelos dbt do pipeline (ou de todos) para o schema de backups,
-    todas da mesma versão do catálogo. Views são ignoradas.
+    Copia as tabelas dos modelos dbt do pipeline para o schema de backups, todas da mesma
+    versão do catálogo. Views são ignoradas.
+
+    Não há opção para todos os pipelines: para preservar o lake inteiro, o caminho é
+    manter o snapshot do catálogo (veja `colibri lake maintenance` e a issue #147).
     """
-    nomes = [apenas] if apenas else list(TAGS_PIPELINES)
-    tabelas = [modelo for nome in nomes for modelo in bk.modelos_do_pipeline(nome)]
     _fazer_backup(
-        tabelas,
-        descricao=f"Copiar as tabelas do pipeline [bold]{apenas or 'completo'}[/bold]",
+        bk.modelos_do_pipeline(apenas),
+        descricao=f"Copiar as tabelas do pipeline [bold]{apenas}[/bold]",
         bucket=bucket,
         segredo=segredo,
         schema=schema,

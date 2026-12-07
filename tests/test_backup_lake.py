@@ -201,6 +201,14 @@ def test_cli_pipeline_backup_so_um_pipeline(lake, cli_com_lake):
     assert "Não está no catálogo" in r.output
 
 
+def test_cli_pipeline_backup_exige_um_pipeline(cli_com_lake):
+    """Não existe backup de todos os pipelines de uma vez: o pipeline é obrigatório."""
+    r = CliRunner().invoke(cli_modulo.cli, ["pipeline", "backup", "--sim"])
+    assert r.exit_code != 0
+    assert "--apenas" in r.output
+    assert cli_com_lake == []
+
+
 def test_cli_ajuda_dos_dois_comandos():
     for args in (["lake", "backup", "--help"], ["pipeline", "backup", "--help"]):
         r = CliRunner().invoke(cli_modulo.cli, args)
