@@ -989,15 +989,10 @@ def run(apenas: str | None, bucket: str | None):
 
 
 @pipeline.command("backup")
-@click.option(
-    "--apenas",
-    type=click.Choice(list(TAGS_PIPELINES)),
-    required=True,
-    help="Pipeline a copiar (obrigatório)",
-)
+@click.argument("pipeline", type=click.Choice(list(TAGS_PIPELINES)))
 @_opcoes_backup
 def pipeline_backup(
-    apenas: str,
+    pipeline: str,
     bucket: str | None,
     target: str | None,
     segredo: str,
@@ -1011,18 +1006,21 @@ def pipeline_backup(
 ):
     """Faz backup das tabelas de um pipeline
 
-    Copia as tabelas dos modelos dbt do pipeline para o schema de backups, todas da mesma
-    versão do catálogo. As views do pipeline são recriadas como views, e as tabelas de que
-    dependem (inclusive de outros pipelines) entram junto. Informe --bucket ou --target
-    (catálogo local de um target do dbt, para testar sem tocar no bucket).
-    Com --views-como-tabela, as views viram tabelas com o resultado atual, sem as dependências.
+    PIPELINE é o pipeline a copiar (obrigatório). Copia as tabelas dos modelos dbt do
+    pipeline para o schema de backups, todas da mesma versão do catálogo. As views do
+    pipeline são recriadas como views, e as tabelas de que dependem (inclusive de outros
+    pipelines) entram junto; com --views-como-tabela, viram tabelas com o resultado
+    atual, sem as dependências.
+
+    Informe --bucket ou --target (catálogo local de um target do dbt, para testar sem
+    tocar no bucket).
 
     Não há opção para todos os pipelines: para preservar o lake inteiro, o caminho é
     manter o snapshot do catálogo (veja `colibri lake maintenance` e a issue #147).
     """
     _fazer_backup(
-        bk.modelos_do_pipeline(apenas),
-        descricao=f"Copiar as tabelas do pipeline [bold]{apenas}[/bold]",
+        bk.modelos_do_pipeline(pipeline),
+        descricao=f"Copiar as tabelas do pipeline [bold]{pipeline}[/bold]",
         bucket=bucket,
         target=target,
         segredo=segredo,

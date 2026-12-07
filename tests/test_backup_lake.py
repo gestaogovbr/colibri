@@ -341,7 +341,7 @@ def test_cli_lake_backup_recusa_backup_existente(lake, cli_com_lake):
 def test_cli_pipeline_backup_so_um_pipeline(lake, cli_com_lake):
     r = CliRunner().invoke(
         cli_modulo.cli,
-        ["pipeline", "backup", "--apenas", "margem-preferencia", "--bucket", "b", "--sufixo", "t1", "--sim"],
+        ["pipeline", "backup", "margem-preferencia", "--bucket", "b", "--sufixo", "t1", "--sim"],
     )
     assert r.exit_code == 0, r.output
     # só as tabelas do pipeline que existem no catálogo de teste; as demais são avisadas como ausentes
@@ -354,13 +354,13 @@ def test_cli_pipeline_backup_exige_um_pipeline(cli_com_lake):
     """Não existe backup de todos os pipelines de uma vez: o pipeline é obrigatório."""
     r = CliRunner().invoke(cli_modulo.cli, ["pipeline", "backup", "--bucket", "b", "--sim"])
     assert r.exit_code != 0
-    assert "--apenas" in r.output
+    assert "Missing argument" in r.output
     assert cli_com_lake == []
 
 
 def test_cli_exige_o_bucket_nos_dois_comandos(cli_com_lake):
     """O comando sempre escreve: o bucket nunca é assumido."""
-    for args in (["lake", "backup", "stg_margem__resolucoes"], ["pipeline", "backup", "--apenas", "ncm"]):
+    for args in (["lake", "backup", "stg_margem__resolucoes"], ["pipeline", "backup", "ncm"]):
         r = CliRunner().invoke(cli_modulo.cli, [*args, "--sim"])
         assert r.exit_code != 0
         assert "--bucket" in r.output
