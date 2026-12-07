@@ -20,6 +20,7 @@ import json
 import os
 import sys
 import tomllib
+from dataclasses import dataclass
 from pathlib import Path
 from string import Template
 
@@ -35,13 +36,14 @@ PASTA_PROFILES = os.path.join(RAIZ_PROJETO, "dbt")
 ARQUIVO_ULTIMO_TARGET = os.path.join(RAIZ_PROJETO, "dados", ".ultimo_target_lake")
 PYPROJECT = os.path.join(RAIZ_PROJETO, "pyproject.toml")
 
+PROFILE_PADRAO = "colibri"
 ORIGEM_INFORMADO = "informado"
 ORIGEM_ULTIMO = "ultimo"
 ORIGEM_PADRAO = "padrao"
 
 # --- SQL executado ao abrir ----------------------------------------------------
 # Placeholders: type, key_id, secret, endpoint, region, url_style, use_ssl,
-# catalogo, alias, data_path, override_data_path.
+# catalogo, alias, data_path, override_data_path, somente_leitura.
 SQL = """
     INSTALL httpfs; LOAD httpfs;
     INSTALL ducklake; LOAD ducklake;
@@ -58,8 +60,7 @@ SQL = """
 
     ATTACH 'ducklake:${catalogo}' AS ${alias} (
         DATA_PATH '${data_path}',
-        OVERRIDE_DATA_PATH ${override_data_path},
-        READ_ONLY
+        OVERRIDE_DATA_PATH ${override_data_path}${somente_leitura}
     );
 """
 
@@ -203,21 +204,22 @@ def _mostrar_confirmacao(
         click.secho(regua, dim=True)
 
 
-@click.command()
-@click.argument("target", required=False)
-@click.option("--profile", default="colibri", show_default=True, help="Profile do profiles.yml")
-@click.option(
-    "--pasta-profiles",
-    default=PASTA_PROFILES,
-    show_default=True,
-    help="Pasta do profiles.yml (caminhos relativos do attach são resolvidos a partir dela)",
-)
-def main(target: str | None, profile: str, pasta_profiles: str) -> None:
-    """Abre a UI do DuckDB com o catálogo DuckLake de um target do dbt.
+@dataclass(frozen=True)
+class ConfigTarget:
+    """O que o lake precisa de um target do profiles.yml: catálogo, data path e segredo de acesso."""
 
-    TARGET é o target do dbt/profiles.yml (ex.: teste, dev, prod). Se omitido,
-    usa o último target utilizado ou, na falta dele, o target padrão do profile.
-    """
+    target: str
+    origem: str  # ORIGEM_*
+    catalogo: str
+    alias: str
+    data_path: str
+    override_data_path: bool
+    segredo: dict
+    varios_itens: bool  # attach ou secrets têm mais de um item; só o primeiro é usado
+
+
+def carregar_config_target(pasta_profiles: str, profile: str, target: str | None) -> ConfigTarget:
+    """Lê e valida o target do profiles.yml. Levanta ClickException se faltar algo."""
     target, origem, saida = _ler_target(pasta_profiles, profile, target)
 
     anexos = saida.get("attach") or []
@@ -237,30 +239,24 @@ def main(target: str | None, profile: str, pasta_profiles: str) -> None:
         raise click.ClickException(f"secrets[0] do target '{target}' não tem: {', '.join(faltam)}")
 
     catalogo = _caminho_catalogo(anexo["path"], pasta_profiles)
-    alias = anexo.get("alias", "lake")
-    data_path = opcoes["data_path"]
-
     if "://" not in catalogo and not os.path.isfile(catalogo):
         raise click.ClickException(f"Catálogo não encontrado: {catalogo}")
 
-    _mostrar_confirmacao(
-        [
-            ("target", f"{target}  (profile {profile})"),
-            ("catalogo", catalogo),
-            ("alias", alias),
-            ("data_path", data_path),
-            ("endpoint", segredo["endpoint"]),
-            ("DuckDB", f"v{duckdb.__version__}"),
-        ],
+    return ConfigTarget(
         target=target,
         origem=origem,
+        catalogo=catalogo,
+        alias=anexo.get("alias", "lake"),
+        data_path=opcoes["data_path"],
+        override_data_path=bool(opcoes.get("override_data_path", False)),
+        segredo=segredo,
         varios_itens=len(anexos) > 1 or len(segredos) > 1,
-        aviso_versao=_verificar_versao_duckdb(),
     )
-    resposta = click.prompt("Confirma? [s/N]", default="n", show_default=False)
-    if resposta.strip().lower() not in ("s", "sim", "y", "yes"):
-        raise click.Abort()
 
+
+def abrir_conexao(config: ConfigTarget, somente_leitura: bool = True) -> duckdb.DuckDBPyConnection:
+    """Conexão DuckDB com o catálogo do target anexado, sem baixar nem enviar nada ao bucket."""
+    segredo = config.segredo
     sql = Template(SQL).substitute(
         type=_literal(segredo.get("type", "s3")),
         key_id=_literal(segredo["key_id"]),
@@ -269,17 +265,58 @@ def main(target: str | None, profile: str, pasta_profiles: str) -> None:
         region=_literal(segredo.get("region", "auto")),
         url_style=_literal(segredo.get("url_style", "path")),
         use_ssl=str(bool(segredo.get("use_ssl", True))).upper(),
-        catalogo=_literal(catalogo),
-        alias=alias,
-        data_path=_literal(data_path),
-        override_data_path=str(bool(opcoes.get("override_data_path", False))).upper(),
+        catalogo=_literal(config.catalogo),
+        alias=config.alias,
+        data_path=_literal(config.data_path),
+        override_data_path=str(config.override_data_path).upper(),
+        somente_leitura=",\n        READ_ONLY" if somente_leitura else "",
     )
-
     con = duckdb.connect()
     try:
         con.execute(sql)
     except duckdb.Error as e:
+        con.close()
         raise click.ClickException(f"Falha ao anexar o catálogo: {e}") from e
+    return con
+
+
+@click.command()
+@click.argument("target", required=False)
+@click.option("--profile", default=PROFILE_PADRAO, show_default=True, help="Profile do profiles.yml")
+@click.option(
+    "--pasta-profiles",
+    default=PASTA_PROFILES,
+    show_default=True,
+    help="Pasta do profiles.yml (caminhos relativos do attach são resolvidos a partir dela)",
+)
+def main(target: str | None, profile: str, pasta_profiles: str) -> None:
+    """Abre a UI do DuckDB com o catálogo DuckLake de um target do dbt.
+
+    TARGET é o target do dbt/profiles.yml (ex.: teste, dev, prod). Se omitido,
+    usa o último target utilizado ou, na falta dele, o target padrão do profile.
+    """
+    config = carregar_config_target(pasta_profiles, profile, target)
+    target, alias, catalogo, data_path = config.target, config.alias, config.catalogo, config.data_path
+
+    _mostrar_confirmacao(
+        [
+            ("target", f"{target}  (profile {profile})"),
+            ("catalogo", catalogo),
+            ("alias", alias),
+            ("data_path", data_path),
+            ("endpoint", config.segredo["endpoint"]),
+            ("DuckDB", f"v{duckdb.__version__}"),
+        ],
+        target=target,
+        origem=config.origem,
+        varios_itens=config.varios_itens,
+        aviso_versao=_verificar_versao_duckdb(),
+    )
+    resposta = click.prompt("Confirma? [s/N]", default="n", show_default=False)
+    if resposta.strip().lower() not in ("s", "sim", "y", "yes"):
+        raise click.Abort()
+
+    con = abrir_conexao(config, somente_leitura=True)
     con.sql("CALL start_ui()")
     _salvar_ultimo_target(profile, target)
 

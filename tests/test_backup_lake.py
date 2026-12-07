@@ -371,7 +371,7 @@ def test_cli_backup_de_view_mostra_tipo_e_motivo(lake, cli_com_lake):
     r = CliRunner().invoke(cli_modulo.cli, ["lake", "backup", "uma_view", "--bucket", "b", "--dry-run"])
     assert r.exit_code == 0, r.output
     assert "view" in r.output and "dependência de" in r.output
-    assert "1 view(s)" in r.output
+    assert "1 view(s)" in " ".join(r.output.split())
 
 
 def test_cli_backup_de_view_avisa_das_dependencias_e_oferece_tabela(lake, cli_com_lake):
@@ -406,6 +406,85 @@ def test_cli_flag_views_como_tabela_nao_avisa(lake, cli_com_lake):
         )
         > 0
     )
+
+
+@pytest.fixture
+def target_local(tmp_path, monkeypatch):
+    """Um target do dbt com catálogo local (dados em disco) e um profiles.yml de mentira."""
+    import utils.abrir_lake_local as local
+
+    con = duckdb.connect()
+    try:
+        con.execute("INSTALL ducklake")
+        con.execute("LOAD ducklake")
+        con.execute("INSTALL httpfs")
+        con.execute("LOAD httpfs")
+    except duckdb.Error:
+        pytest.skip("extensões indisponíveis")
+    pasta = tmp_path / "dbt"
+    pasta.mkdir()
+    con.execute(f"ATTACH 'ducklake:{tmp_path}/meta.ducklake' AS lake (DATA_PATH '{tmp_path}/dados/')")
+    con.execute("CREATE SCHEMA lake.main_staging")
+    con.execute("CREATE TABLE lake.main_staging.stg_margem__resolucoes AS SELECT * FROM range(3) t(id)")
+    con.close()
+    (pasta / "profiles.yml").write_text(
+        f"""
+colibri:
+  target: teste
+  outputs:
+    teste:
+      attach:
+        - path: "ducklake:../meta.ducklake"
+          alias: lake
+          options: {{data_path: "{tmp_path}/dados/", override_data_path: true}}
+      secrets:
+        - {{type: s3, key_id: x, secret: y, endpoint: localhost:1}}
+    remoto:
+      attach:
+        - path: "ducklake:s3://algum-bucket/meta.ducklake"
+          alias: lake
+          options: {{data_path: "s3://algum-bucket/lake/"}}
+      secrets:
+        - {{type: s3, key_id: x, secret: y, endpoint: localhost:1}}
+""",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(local, "PASTA_PROFILES", str(pasta))
+
+    def sem_bucket(*args, **kwargs):
+        raise AssertionError("não deve falar com o bucket")
+
+    monkeypatch.setattr(cli_modulo, "_conectar_lake", sem_bucket)
+    monkeypatch.setattr(dl, "fechar", sem_bucket)
+    return tmp_path
+
+
+def test_cli_target_faz_backup_no_catalogo_local_sem_bucket(target_local):
+    args = ["lake", "backup", "stg_margem__resolucoes", "--target", "teste", "--sufixo", "t1", "--sim"]
+    r = CliRunner().invoke(cli_modulo.cli, args)
+    assert r.exit_code == 0, r.output
+    assert "nada foi enviado ao bucket" in " ".join(r.output.split())
+
+    con = duckdb.connect()
+    con.execute("LOAD ducklake")
+    con.execute(f"ATTACH 'ducklake:{target_local}/meta.ducklake' AS lake (DATA_PATH '{target_local}/dados/')")
+    assert _linhas(con, "lake.backups.stg_margem__resolucoes__t1") == 3
+    con.close()
+
+
+def test_cli_exige_bucket_ou_target_e_nao_os_dois(cli_com_lake):
+    base = ["lake", "backup", "stg_margem__resolucoes", "--sim"]
+    for extra in ([], ["--bucket", "b", "--target", "teste"]):
+        r = CliRunner().invoke(cli_modulo.cli, [*base, *extra])
+        assert r.exit_code != 0
+        assert "--bucket" in r.output and "--target" in r.output
+    assert cli_com_lake == []
+
+
+def test_cli_target_recusa_catalogo_remoto(target_local):
+    r = CliRunner().invoke(cli_modulo.cli, ["lake", "backup", "x", "--target", "remoto", "--sim"])
+    assert r.exit_code != 0
+    assert "remoto" in r.output
 
 
 def test_cli_ajuda_dos_dois_comandos():
