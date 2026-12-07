@@ -61,6 +61,22 @@ def test_nome_e_sufixo():
     assert bk.sufixo_padrao(datetime(2026, 12, 6, 15, 0), 219) == "2026_12_06_v219"
 
 
+def test_ordem_camada_mostra_stg_int_mrt():
+    nomes = ["mrt_b", "outro", "int_z", "stg_b", "mrt_a", "stg_a", "int_a"]
+    assert sorted(nomes, key=bk.ordem_camada) == ["stg_a", "stg_b", "int_a", "int_z", "mrt_a", "mrt_b", "outro"]
+
+
+def test_cli_lista_stg_antes_de_int_e_mrt(lake, cli_com_lake):
+    lake.execute("CREATE TABLE lake.main_staging.stg_a AS SELECT 1 AS id")
+    lake.execute("CREATE VIEW lake.main_marts.int_b AS SELECT * FROM lake.main_staging.stg_a")
+    lake.execute("CREATE VIEW lake.main_marts.mrt_c AS SELECT * FROM lake.main_marts.int_b")
+    r = CliRunner().invoke(cli_modulo.cli, ["lake", "backup", "mrt_c", "--bucket", "b", "--dry-run"])
+    assert r.exit_code == 0, r.output
+    primeira_coluna = [linha.split("│")[1].strip() for linha in r.output.splitlines() if linha.startswith("│")]
+    primeiras = [c for c in primeira_coluna if c and c != "Objeto"]
+    assert primeiras == ["stg_a", "int_b", "mrt_c"]
+
+
 def test_modelos_do_pipeline_usa_as_tags_dos_modelos():
     modelos = bk.modelos_do_pipeline("margem-preferencia")
     assert "stg_margem__resolucoes" in modelos

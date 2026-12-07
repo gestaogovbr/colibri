@@ -83,6 +83,17 @@ def sufixo_padrao(agora: datetime, versao: int) -> str:
     return f"{agora.strftime('%Y_%m_%d')}_v{versao}"
 
 
+_CAMADAS = ("stg_", "int_", "mrt_")
+
+
+def ordem_camada(nome: str) -> tuple[int, str]:
+    """Chave de ordenação para exibir stg, depois int, depois mrt (e o resto), cada grupo em ordem alfabética."""
+    for posicao, prefixo in enumerate(_CAMADAS):
+        if nome.startswith(prefixo):
+            return posicao, nome
+    return len(_CAMADAS), nome
+
+
 def nome_backup(tabela: str, sufixo: str) -> str:
     return f"{tabela}__{sufixo}"
 

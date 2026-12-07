@@ -766,11 +766,19 @@ def _fazer_backup(
         return
 
     tabela = _tabela_dados("Objeto", "Tipo", "Origem", ("Backup", {"overflow": "fold"}), "Motivo")
-    for item in plano.itens:
-        tipo = "view → tabela" if item.de_view else "tabela"
-        tabela.add_row(item.tabela, tipo, item.schema_origem, f"{schema}.{item.destino}", item.motivo)
-    for view in plano.views:
-        tabela.add_row(view.view, "view", view.schema_origem, f"{schema}.{view.destino}", view.motivo)
+    linhas = [
+        (
+            item.tabela,
+            "view → tabela" if item.de_view else "tabela",
+            item.schema_origem,
+            f"{schema}.{item.destino}",
+            item.motivo,
+        )
+        for item in plano.itens
+    ] + [(view.view, "view", view.schema_origem, f"{schema}.{view.destino}", view.motivo) for view in plano.views]
+    # só a exibição segue stg, int, mrt; a execução segue a ordem do plano (dependências primeiro)
+    for linha in sorted(linhas, key=lambda linha: bk.ordem_camada(linha[0])):
+        tabela.add_row(*linha)
     console.print(
         f"{descricao} {onde}, na versão [bold]{plano.versao}[/bold] do catálogo "
         f"([bold]{len(plano.itens)}[/bold] tabela(s), [bold]{len(plano.views)}[/bold] view(s)):"
