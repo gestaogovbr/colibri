@@ -13,6 +13,8 @@ from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 from rich.text import Text
 
+import utils.backup_lake as bk
+from utils.backup_lake import TAGS_PIPELINES
 from utils.carregar_segredo import carregar_segredo
 from utils.constantes import (
     CATALOGO_LOCAL,
@@ -358,6 +360,33 @@ def _conectar_lake(bucket: str, segredo: str):
     return dl.conectar(caminho_meta, data_path, segredo)
 
 
+def _config_target(target: str):
+    """Configuração do target do dbt para backup no catálogo local (nunca em um catálogo remoto)."""
+    import utils.abrir_lake_local as local
+
+    config = local.carregar_config_target(local.PASTA_PROFILES, local.PROFILE_PADRAO, target)
+    if "://" in config.catalogo:
+        raise click.ClickException(
+            f"O catálogo do target '{target}' é remoto ({config.catalogo}); --target só aceita catálogo local. "
+            "Para escrever no catálogo de um bucket, use --bucket."
+        )
+    if config.alias != "lake":
+        raise click.ClickException(
+            f"O backup espera o catálogo anexado como 'lake', mas o target usa '{config.alias}'."
+        )
+    aviso = local._verificar_versao_duckdb()
+    if aviso:
+        console.print(f"[yellow]![/yellow] {aviso}")
+    return config
+
+
+def _conectar_target(config):
+    """Conexão de leitura e escrita com o catálogo local do target, sem baixá-lo nem enviá-lo ao bucket."""
+    import utils.abrir_lake_local as local
+
+    return local.abrir_conexao(config, somente_leitura=False)
+
+
 def _resolver_tabela(con, tabela: str) -> str | None:
     """Resolve o schema de uma tabela ou view consultando o catálogo DuckLake."""
     row = con.execute(
@@ -606,6 +635,239 @@ def deletar_tabela(tabela: str, bucket: str, segredo: str):
     console.print(f"[{VERDE}]+[/] Tabela [bold]{schema_name}.{tabela}[/bold] removida do catálogo")
 
 
+def _opcoes_backup(func):
+    """Opções compartilhadas por `lake backup` e `pipeline backup`."""
+    opcoes = [
+        click.option(
+            "--bucket",
+            default=None,
+            help="Bucket do lake. O comando sempre escreve, então não há padrão: informe --bucket ou --target",
+        ),
+        click.option(
+            "--target",
+            default=None,
+            help="Target do dbt/profiles.yml: faz o backup no catálogo local do target, sem baixar nem enviar "
+            "o catálogo ao bucket (exclusivo com --bucket)",
+        ),
+        click.option(
+            "--segredo",
+            default=NOME_SEGREDO_DESENVOLVEDOR,
+            show_default=True,
+            help="Segredo com acesso de escrita ao bucket",
+        ),
+        click.option(
+            "--schema", default="backups", show_default=True, help="Schema do catálogo que recebe os backups"
+        ),
+        click.option(
+            "--sufixo",
+            default=None,
+            help="Sufixo do nome do backup: <tabela>__<sufixo> "
+            "(padrão: a data de hoje e a versão copiada do catálogo, AAAA_MM_DD_v<versão>)",
+        ),
+        click.option(
+            "--versao",
+            type=int,
+            default=None,
+            help="Snapshot do catálogo a copiar (padrão: o mais recente). Todas as tabelas saem da mesma versão",
+        ),
+        click.option("--substituir", is_flag=True, help="Substitui backups que já existem com o mesmo nome"),
+        click.option(
+            "--views-como-tabela",
+            is_flag=True,
+            help="Grava cada view como uma tabela com o resultado atual, sem copiar as tabelas de que ela depende",
+        ),
+        click.option("--dry-run", is_flag=True, help="Só mostra o que seria copiado, sem alterar nada"),
+        click.option("--sim", is_flag=True, help="Não pede confirmação"),
+    ]
+    for opcao in reversed(opcoes):
+        func = opcao(func)
+    return func
+
+
+def _confirma(pergunta: str) -> bool:
+    """Pergunta s/N; só 's', 'sim', 'y' ou 'yes' contam como sim."""
+    resposta = click.prompt(pergunta, default="n", show_default=False)
+    return resposta.strip().lower() in ("s", "sim", "y", "yes")
+
+
+def _fazer_backup(
+    tabelas: list[str],
+    *,
+    descricao: str,
+    bucket: str | None,
+    target: str | None,
+    segredo: str,
+    schema: str,
+    sufixo: str | None,
+    versao: int | None,
+    substituir: bool,
+    views_como_tabela: bool,
+    dry_run: bool,
+    sim: bool,
+):
+    """Núcleo de `lake backup` e `pipeline backup`: copia as tabelas para o schema de backups."""
+    import utils.ducklake as dl
+
+    if bool(bucket) == bool(target):
+        raise click.UsageError(
+            "Informe --bucket (catálogo do bucket) ou --target (catálogo local do target do dbt), um dos dois. "
+            "O comando sempre escreve, por isso não há padrão."
+        )
+    if not target and segredo == NOME_SEGREDO_VISUALIZADOR and not dry_run:
+        console.print(
+            "[red]x[/red] Esse comando exige um segredo com acesso de escrita (o de visualizador é somente leitura)."
+        )
+        return
+
+    if target:
+        config = _config_target(target)
+        con = _conectar_target(config)
+        onde = f"no catálogo local do target [bold]{target}[/bold] ({config.catalogo}; dados em {config.data_path})"
+    else:
+        caminho_meta = f"s3://{bucket}/meta.ducklake"
+        if os.path.exists(CATALOGO_LOCAL):
+            local = os.path.abspath(CATALOGO_LOCAL)
+            console.print(
+                f"[yellow]![/yellow] Já existe um catálogo local em [bold]{local}[/bold]. Com --bucket, o catálogo do "
+                f"bucket é baixado por cima dele, e o que há só no arquivo local se perde (inclusive com --dry-run)."
+            )
+            console.print("  Para usar o catálogo local como está, use --target; ou rode o comando de outra pasta.")
+            if not sim and not _confirma("Sobrescrever o catálogo local com o do bucket? [s/N]"):
+                console.print("[yellow]Operação cancelada.[/yellow]")
+                return
+        con = _conectar_lake(bucket, segredo)
+        onde = f"no bucket [bold]{bucket}[/bold]"
+
+    try:
+        versao = versao if versao is not None else bk.versao_atual(con)
+        sufixo = sufixo or bk.sufixo_padrao(datetime.now(FUSO), versao)
+        plano = bk.planejar(con, tabelas, schema, sufixo, versao, views_como_tabela)
+        if plano.views:
+            dependencias = [i for i in plano.itens if i.motivo != "pedida"]
+            console.print(
+                f"[yellow]![/yellow] O backup de view cria uma cópia de [bold]todas as tabelas de que ela "
+                f"depende[/bold]: {len(dependencias)} tabela(s) além das pedidas, que podem ocupar bastante espaço."
+            )
+            console.print(
+                "  Alternativa: gravar a view como uma [bold]tabela[/bold] com o resultado atual da consulta "
+                "(--views-como-tabela), sem copiar as dependências."
+            )
+            if not (sim or dry_run) and _confirma("Gravar as views como tabelas em vez disso? [s/N]"):
+                views_como_tabela = True
+                plano = bk.planejar(con, tabelas, schema, sufixo, versao, views_como_tabela)
+    except Exception as e:
+        console.print(f"[red]x[/red] Erro ao consultar o catálogo: {e}")
+        con.close()
+        return
+
+    for nome in plano.ausentes:
+        console.print(f"[yellow]![/yellow] Não está no catálogo, será ignorada: [bold]{nome}[/bold]")
+    for aviso in plano.externas:
+        console.print(f"[yellow]![/yellow] {aviso}")
+    if not plano.itens and not plano.views:
+        console.print("[red]x[/red] Nada para copiar.")
+        con.close()
+        return
+    if plano.conflitos and not substituir:
+        console.print("[red]x[/red] Já existem backups com estes nomes (use --substituir ou outro --sufixo):")
+        for nome in plano.conflitos:
+            console.print(f"    {schema}.{nome}")
+        con.close()
+        return
+
+    tabela = _tabela_dados("Objeto", "Tipo", "Origem", ("Backup", {"overflow": "fold"}), "Motivo")
+    linhas = [
+        (
+            item.tabela,
+            "view → tabela" if item.de_view else "tabela",
+            item.schema_origem,
+            f"{schema}.{item.destino}",
+            item.motivo,
+        )
+        for item in plano.itens
+    ] + [(view.view, "view", view.schema_origem, f"{schema}.{view.destino}", view.motivo) for view in plano.views]
+    # só a exibição segue stg, int, mrt; a execução segue a ordem do plano (dependências primeiro)
+    for linha in sorted(linhas, key=lambda linha: bk.ordem_camada(linha[0])):
+        tabela.add_row(*linha)
+    console.print(
+        f"{descricao} {onde}, na versão [bold]{plano.versao}[/bold] do catálogo "
+        f"([bold]{len(plano.itens)}[/bold] tabela(s), [bold]{len(plano.views)}[/bold] view(s)):"
+    )
+    console.print(tabela)
+
+    if dry_run:
+        console.print("[yellow]--dry-run: nada foi alterado.[/yellow]")
+        con.close()
+        return
+
+    if not sim:
+        resposta = click.prompt("Digite 'sim' para confirmar", default="", show_default=False)
+        if resposta.strip().lower() != "sim":
+            console.print("[yellow]Operação cancelada.[/yellow]")
+            con.close()
+            return
+
+    try:
+        bk.executar(con, plano, substituir=substituir)
+        linhas = bk.contar_linhas(con, plano)
+    except Exception as e:
+        console.print(f"[red]x[/red] {e}\nNenhum backup foi criado: a operação é uma única transação.")
+        con.close()
+        return
+
+    if target:
+        con.close()
+        console.print("[dim]Catálogo local atualizado; nada foi enviado ao bucket.[/dim]")
+    else:
+        dl.fechar(con, caminho_meta, segredo)
+    for nome, n in linhas.items():
+        console.print(f"[{VERDE}]+[/] [bold]{schema}.{nome}[/bold] [dim]({n:,} linhas)[/dim]")
+
+
+@lake.command("backup")
+@click.argument("tabelas", nargs=-1, required=True)
+@_opcoes_backup
+def lake_backup(
+    tabelas: tuple[str, ...],
+    bucket: str | None,
+    target: str | None,
+    segredo: str,
+    schema: str,
+    sufixo: str | None,
+    versao: int | None,
+    substituir: bool,
+    views_como_tabela: bool,
+    dry_run: bool,
+    sim: bool,
+):
+    """Faz backup de tabelas e views do catálogo
+
+    Copia cada TABELA para o schema de backups, com o nome <tabela>__<sufixo>. A cópia
+    é uma tabela comum, que sobrevive à expiração de snapshots. Uma view é recriada como
+    view no mesmo schema, lendo as cópias das tabelas de que depende, que entram junto.
+    Isso copia todas as tabelas de que a view depende; com --views-como-tabela, a view é
+    gravada como uma tabela com o resultado atual da consulta, sem copiar as dependências.
+
+    O comando sempre escreve, por isso não há bucket padrão: informe --bucket (baixa o
+    catálogo do bucket e o envia de volta ao final) ou --target (usa o catálogo local do
+    target do dbt, sem baixar nem enviar nada ao bucket; bom para testar antes de produção).
+    """
+    _fazer_backup(
+        list(tabelas),
+        descricao="Copiar os objetos abaixo",
+        bucket=bucket,
+        target=target,
+        segredo=segredo,
+        schema=schema,
+        sufixo=sufixo,
+        versao=versao,
+        substituir=substituir,
+        views_como_tabela=views_como_tabela,
+        dry_run=dry_run,
+        sim=sim,
+    )
+
+
 @lake.command("maintenance")
 @click.option(
     "--dias",
@@ -744,6 +1006,52 @@ def run(apenas: str | None, bucket: str | None):
         modulo.main(bucket=bucket)
 
     console.print("[green]+[/green] Pipeline concluido.")
+
+
+@pipeline.command("backup")
+@click.argument("pipeline", type=click.Choice(list(TAGS_PIPELINES)))
+@_opcoes_backup
+def pipeline_backup(
+    pipeline: str,
+    bucket: str | None,
+    target: str | None,
+    segredo: str,
+    schema: str,
+    sufixo: str | None,
+    versao: int | None,
+    substituir: bool,
+    views_como_tabela: bool,
+    dry_run: bool,
+    sim: bool,
+):
+    """Faz backup das tabelas de um pipeline
+
+    PIPELINE é o pipeline a copiar (obrigatório). Copia as tabelas dos modelos dbt do
+    pipeline para o schema de backups, todas da mesma versão do catálogo. As views do
+    pipeline são recriadas como views, e as tabelas de que dependem (inclusive de outros
+    pipelines) entram junto; com --views-como-tabela, viram tabelas com o resultado
+    atual, sem as dependências.
+
+    Informe --bucket ou --target (catálogo local de um target do dbt, para testar sem
+    tocar no bucket).
+
+    Não há opção para todos os pipelines: para preservar o lake inteiro, o caminho é
+    manter o snapshot do catálogo (veja `colibri lake maintenance` e a issue #147).
+    """
+    _fazer_backup(
+        bk.modelos_do_pipeline(pipeline),
+        descricao=f"Copiar as tabelas do pipeline [bold]{pipeline}[/bold]",
+        bucket=bucket,
+        target=target,
+        segredo=segredo,
+        schema=schema,
+        sufixo=sufixo,
+        versao=versao,
+        substituir=substituir,
+        views_como_tabela=views_como_tabela,
+        dry_run=dry_run,
+        sim=sim,
+    )
 
 
 _MANIFESTOS = [
