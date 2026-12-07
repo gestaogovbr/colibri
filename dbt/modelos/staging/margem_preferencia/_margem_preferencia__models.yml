@@ -7,38 +7,106 @@ version: 2
 models:
   - name: stg_margem__resolucoes
     description: >
-      Cadastro das resoluções CICS e CIIA-PAC, incluindo identificação, datas,
-      prazo de vacatio legis, sumários e URLs, lido das abas 'resolucoes_cics'
-      e 'resolucoes_ciia_pac' da planilha de resoluções.
+      Cadastro das resoluções da CICS (Comissão Interministerial de Contratações
+      Públicas para o Desenvolvimento Sustentável) e da CIIA-PAC (Comissão
+      Interministerial de Inovações e Aquisições do PAC), uma linha por
+      resolução. Lido das abas 'resolucoes_cics' e 'resolucoes_ciia_pac' da
+      planilha de resoluções (variável margem_arquivo_resolucoes em profiles.yml).
+      Inclui resoluções que não instituem margens (ex. regimentos internos), que
+      por isso não geram eventos em stg_margem__eventos. A vigencia_inicio deste
+      modelo é a data_evento de stg_margem__eventos.
     columns:
       - name: id
         data_type: varchar
-        description: Identificador da resolução (CICS ou CIIA-PAC), usado para relacionar
-          com stg_margem__eventos.resolucao (ex. 'cics_1', 'ciiapac_3').
-        data_tests: [not_null, unique, dbt_utils.at_least_one]
-      - name: vigencia_inicio
-        data_type: date
-        description: Data de início de vigência da resolução, já contabilizado o vacatio
-          legis, se houver (ex. 01/09/2024).
-        data_tests: [not_null]
+        description: Identificador da resolução, no formato '<comissão>_<número>'
+          (ex. 'cics_1', 'ciiapac_3'). Relaciona com stg_margem__eventos.resolucao.
+        data_tests:
+          - not_null
+          - unique
+          - dbt_utils.at_least_one
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: SIMILAR TO '(cics|ciiapac)_[0-9]+'
+      - name: comissao
+        data_type: varchar
+        description: Comissão que editou a resolução, em minúsculas, igual ao prefixo
+          do id ('cics' ou 'ciiapac').
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [cics, ciiapac]
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: = regexp_extract(id, '^[a-z]+')
+      - name: numero
+        data_type: integer
+        description: Número da resolução dentro da comissão, igual ao sufixo numérico
+          do id (ex. 10 para 'cics_10').
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: = CAST(regexp_extract(id, '[0-9]+$') AS INTEGER)
       - name: nome
         data_type: varchar
-        description: Nome completo da resolução.
+        description: Nome oficial da resolução, com número e data do ato (ex. 'Resolução
+          SEGES-CICS/MGI Nº 1, de 2 de julho de 2024').
+        data_tests: [not_null, unique]
       - name: data
         data_type: date
-        description: Data do ato.
+        description: Data de assinatura do ato, a que aparece no nome da resolução.
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: <= publicacao
       - name: publicacao
         data_type: date
-        description: Data de publicação da resolução.
+        description: Data de publicação da resolução no Diário Oficial da União.
+        data_tests: [not_null]
       - name: vacatio_legis_dias
         data_type: integer
-        description: Prazo em dias entre a publicação e o início da vigência.
+        description: Prazo em dias entre a publicação e o início da vigência (0 quando
+          a resolução entra em vigor na data de publicação).
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: '>= 0'
+      - name: vigencia_inicio
+        data_type: date
+        description: Data de início de vigência da resolução, igual à publicação mais
+          o vacatio legis (ex. publicação em 03/07/2024 com 60 dias de vacatio legis
+          entra em vigor em 01/09/2024).
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: = publicacao + vacatio_legis_dias
       - name: sumario
         data_type: varchar
-        description: Resumo do conteúdo da resolução.
+        description: Ementa da resolução, que resume seu conteúdo.
+        data_tests: [not_null]
       - name: url
         data_type: varchar
-        description: URL completa do documento, armazenada como texto.
+        description: Endereço do texto da resolução, no DOU ou em página do governo.
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: SIMILAR TO 'https?://.+'
+      - name: qtd_prefixos_ncm
+        data_type: integer
+        description: Quantidade de prefixos NCM da resolução, conforme informada na
+          planilha de origem (0 nas resoluções que não listam NCMs, como regimentos
+          internos). Não é, necessariamente, igual ao número de eventos da resolução
+          em stg_margem__eventos, que ignora algumas resoluções e expande prefixos.
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: '>= 0'
   - name: stg_margem__eventos
     description: >
       Eventos de habilitação/desabilitação de margens de preferência por prefixo NCM,
