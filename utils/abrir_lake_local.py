@@ -4,6 +4,10 @@ O catálogo (attach.path), o data path (attach.options) e os segredos de acesso
 ao bucket (secrets) são lidos do dbt/profiles.yml, para o target informado.
 Uso (com o Python do ambiente, que traz o DuckDB 1.4.5):
 
+    colibri lake ui-local <meu_target_dbt_local>
+
+ou, sem a CLI:
+
     python -m utils.abrir_lake_local <meu_target_dbt_local>
 
 Sem target, o script usa o último target utilizado com sucesso (guardado em

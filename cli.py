@@ -517,6 +517,22 @@ def ui(bucket: str, segredo: str):
     input("Pressione Enter para fechar o servidor e encerrar o script...")
 
 
+@lake.command(
+    "ui-local",
+    add_help_option=False,
+    context_settings={"ignore_unknown_options": True},
+    short_help="Abre DuckDB UI com o catálogo local de um target do dbt",
+)
+@click.argument("args", nargs=-1, type=click.UNPROCESSED)
+def ui_local(args: tuple[str, ...]):
+    """Abre DuckDB UI com o catálogo local de um target do dbt, sem baixar o catálogo do bucket"""
+    # Importação tardia: o módulo traz duckdb e yaml, que a maioria dos comandos não usa.
+    # Os argumentos (TARGET, --profile, --pasta-profiles e --help) são tratados pelo próprio comando.
+    from utils.abrir_lake_local import main
+
+    main.main(args=list(args), prog_name="colibri lake ui-local", standalone_mode=False)
+
+
 @lake.command("drop-table")
 @click.argument("tabela")
 @click.option("--bucket", default="colibri-prod", show_default=True, help="Bucket do lake")
