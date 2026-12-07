@@ -4,6 +4,9 @@ Usam um catálogo DuckLake local, num diretório temporário: não dependem de b
 nem de credenciais. São ignorados se a extensão `ducklake` não puder ser carregada.
 """
 
+import re
+from datetime import datetime
+
 import duckdb
 import pytest
 from click.testing import CliRunner
@@ -54,10 +57,8 @@ def _linhas(con, tabela: str) -> int:
 
 
 def test_nome_e_sufixo():
-    from datetime import datetime
-
     assert bk.nome_backup("stg_ncm", "2026_12_06") == "stg_ncm__2026_12_06"
-    assert bk.sufixo_padrao(datetime(2026, 12, 6, 15, 0)) == "2026_12_06"
+    assert bk.sufixo_padrao(datetime(2026, 12, 6, 15, 0), 219) == "2026_12_06_v219"
 
 
 def test_modelos_do_pipeline_usa_as_tags_dos_modelos():
@@ -396,16 +397,14 @@ def test_cli_pergunta_se_grava_a_view_como_tabela(lake, cli_com_lake):
 
 
 def test_cli_flag_views_como_tabela_nao_avisa(lake, cli_com_lake):
+    versao = bk.versao_atual(lake)  # o próprio backup cria um snapshot novo
     args = ["lake", "backup", "mrt_juncao", "--bucket", "b", "--views-como-tabela", "--sim"]
     r = CliRunner().invoke(cli_modulo.cli, args)
     assert r.exit_code == 0, r.output
     assert "todas as tabelas de que ela depende" not in r.output
-    assert (
-        _linhas(
-            lake, f"lake.backups.mrt_juncao__{bk.sufixo_padrao(__import__('datetime').datetime.now(cli_modulo.FUSO))}"
-        )
-        > 0
-    )
+    sufixo = bk.sufixo_padrao(datetime.now(cli_modulo.FUSO), versao)
+    assert _linhas(lake, f"lake.backups.mrt_juncao__{sufixo}") > 0
+    assert re.search(r"__\d{4}_\d{2}_\d{2}_v\d+", r.output)
 
 
 @pytest.fixture

@@ -78,9 +78,9 @@ class Plano:
     schema_backup: str
 
 
-def sufixo_padrao(agora: datetime) -> str:
-    """Sufixo de data dos backups, no formato AAAA_MM_DD."""
-    return agora.strftime("%Y_%m_%d")
+def sufixo_padrao(agora: datetime, versao: int) -> str:
+    """Sufixo dos backups: a data e a versão do catálogo copiada, no formato AAAA_MM_DD_v<versão>."""
+    return f"{agora.strftime('%Y_%m_%d')}_v{versao}"
 
 
 def nome_backup(tabela: str, sufixo: str) -> str:

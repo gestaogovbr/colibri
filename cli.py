@@ -661,7 +661,8 @@ def _opcoes_backup(func):
         click.option(
             "--sufixo",
             default=None,
-            help="Sufixo do nome do backup: <tabela>__<sufixo> (padrão: a data de hoje, AAAA_MM_DD)",
+            help="Sufixo do nome do backup: <tabela>__<sufixo> "
+            "(padrão: a data de hoje e a versão copiada do catálogo, AAAA_MM_DD_v<versão>)",
         ),
         click.option(
             "--versao",
@@ -718,7 +719,6 @@ def _fazer_backup(
         )
         return
 
-    sufixo = sufixo or bk.sufixo_padrao(datetime.now(FUSO))
     if target:
         config = _config_target(target)
         con = _conectar_target(config)
@@ -729,6 +729,8 @@ def _fazer_backup(
         onde = f"o bucket [bold]{bucket}[/bold]"
 
     try:
+        versao = versao if versao is not None else bk.versao_atual(con)
+        sufixo = sufixo or bk.sufixo_padrao(datetime.now(FUSO), versao)
         plano = bk.planejar(con, tabelas, schema, sufixo, versao, views_como_tabela)
         if plano.views:
             dependencias = [i for i in plano.itens if i.motivo != "pedida"]
