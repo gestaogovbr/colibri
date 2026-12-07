@@ -611,7 +611,7 @@ def deletar_tabela(tabela: str, bucket: str, segredo: str):
 def _opcoes_backup(func):
     """Opções compartilhadas por `lake backup` e `pipeline backup`."""
     opcoes = [
-        click.option("--bucket", default="colibri-prod", show_default=True, help="Bucket do lake"),
+        click.option("--bucket", required=True, help="Bucket do lake (obrigatório: o comando sempre escreve nele)"),
         click.option(
             "--segredo",
             default=NOME_SEGREDO_DESENVOLVEDOR,
@@ -676,10 +676,10 @@ def _fazer_backup(
 
     for nome in plano.ausentes:
         console.print(f"[yellow]![/yellow] Não está no catálogo, será ignorada: [bold]{nome}[/bold]")
-    for nome in plano.views:
-        console.print(f"[yellow]![/yellow] View, sem dados próprios, será ignorada: [bold]{nome}[/bold]")
-    if not plano.itens:
-        console.print("[red]x[/red] Nenhuma tabela para copiar.")
+    for aviso in plano.externas:
+        console.print(f"[yellow]![/yellow] {aviso}")
+    if not plano.itens and not plano.views:
+        console.print("[red]x[/red] Nada para copiar.")
         con.close()
         return
     if plano.conflitos and not substituir:
@@ -689,12 +689,14 @@ def _fazer_backup(
         con.close()
         return
 
-    tabela = _tabela_dados("Tabela", "Schema de origem", ("Backup", {"overflow": "fold"}))
+    tabela = _tabela_dados("Objeto", "Tipo", "Origem", ("Backup", {"overflow": "fold"}), "Motivo")
     for item in plano.itens:
-        tabela.add_row(item.tabela, item.schema_origem, f"{schema}.{item.destino}")
+        tabela.add_row(item.tabela, "tabela", item.schema_origem, f"{schema}.{item.destino}", item.motivo)
+    for view in plano.views:
+        tabela.add_row(view.view, "view", view.schema_origem, f"{schema}.{view.destino}", view.motivo)
     console.print(
         f"{descricao} em [bold]{bucket}[/bold], na versão [bold]{plano.versao}[/bold] do catálogo "
-        f"([bold]{len(plano.itens)}[/bold] tabela(s)):"
+        f"([bold]{len(plano.itens)}[/bold] tabela(s), [bold]{len(plano.views)}[/bold] view(s)):"
     )
     console.print(tabela)
 
@@ -737,15 +739,18 @@ def lake_backup(
     dry_run: bool,
     sim: bool,
 ):
-    """Faz backup de tabelas do catálogo
+    """Faz backup de tabelas e views do catálogo
 
     Copia cada TABELA para o schema de backups, com o nome <tabela>__<sufixo>. A cópia
-    é uma tabela comum, que sobrevive à expiração de snapshots. Views são ignoradas.
-    O comando baixa o catálogo do bucket e o envia de volta ao final.
+    é uma tabela comum, que sobrevive à expiração de snapshots. Uma view é recriada como
+    view no mesmo schema, lendo as cópias das tabelas de que depende, que entram junto.
+
+    O comando sempre escreve no bucket, por isso --bucket é obrigatório: ele baixa o
+    catálogo do bucket e o envia de volta ao final.
     """
     _fazer_backup(
         list(tabelas),
-        descricao="Copiar as tabelas abaixo",
+        descricao="Copiar os objetos abaixo",
         bucket=bucket,
         segredo=segredo,
         schema=schema,
@@ -919,7 +924,8 @@ def pipeline_backup(
     """Faz backup das tabelas de um pipeline
 
     Copia as tabelas dos modelos dbt do pipeline para o schema de backups, todas da mesma
-    versão do catálogo. Views são ignoradas.
+    versão do catálogo. As views do pipeline são recriadas como views, e as tabelas de que
+    dependem (inclusive de outros pipelines) entram junto. O --bucket é obrigatório.
 
     Não há opção para todos os pipelines: para preservar o lake inteiro, o caminho é
     manter o snapshot do catálogo (veja `colibri lake maintenance` e a issue #147).

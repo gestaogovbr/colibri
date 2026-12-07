@@ -26,6 +26,22 @@ def lake(tmp_path):
     con.execute("CREATE TABLE lake.main_staging.stg_margem__resolucoes AS SELECT * FROM range(3) t(id)")
     con.execute("CREATE TABLE lake.main_staging.stg_margem__eventos AS SELECT * FROM range(5) t(id)")
     con.execute("CREATE VIEW lake.main_staging.uma_view AS SELECT * FROM lake.main_staging.stg_margem__eventos")
+    con.execute("CREATE SCHEMA lake.main_marts")
+    con.execute(
+        """
+        CREATE VIEW lake.main_marts.mrt_juncao AS
+        WITH r AS (SELECT * FROM lake.main_staging.stg_margem__resolucoes)
+        SELECT r.id, e.id AS id_evento
+        FROM r JOIN lake.main_staging.stg_margem__eventos AS e USING (id)
+        """
+    )
+    con.execute(
+        "CREATE VIEW lake.main_marts.mrt_sobre_view (a, b) AS SELECT id, id_evento FROM lake.main_marts.mrt_juncao"
+    )
+    con.execute(
+        "CREATE VIEW lake.main_marts.mrt_qualificada AS "
+        "SELECT stg_margem__eventos.id FROM lake.main_staging.stg_margem__eventos"
+    )
     yield con
     con.close()
 
@@ -63,14 +79,19 @@ def test_pipeline_desconhecido():
         bk.modelos_do_pipeline("inexistente")
 
 
-def test_planejar_separa_tabelas_views_e_ausentes(lake):
+def test_planejar_separa_tabelas_ausentes_e_traz_as_dependencias_da_view(lake):
     plano = bk.planejar(lake, ["stg_margem__resolucoes", "uma_view", "nao_existe"], "backups", "x")
-    assert [i.tabela for i in plano.itens] == ["stg_margem__resolucoes"]
-    assert plano.itens[0].schema_origem == "main_staging"
-    assert plano.itens[0].destino == "stg_margem__resolucoes__x"
-    assert plano.views == ["uma_view"]
+    assert {i.tabela for i in plano.itens} == {"stg_margem__resolucoes", "stg_margem__eventos"}
+    resolucoes = next(i for i in plano.itens if i.tabela == "stg_margem__resolucoes")
+    assert resolucoes.schema_origem == "main_staging"
+    assert resolucoes.destino == "stg_margem__resolucoes__x"
+    assert resolucoes.motivo == "pedida"
+    eventos = next(i for i in plano.itens if i.tabela == "stg_margem__eventos")
+    assert eventos.motivo == "dependência de main_staging.uma_view"
+    assert [v.view for v in plano.views] == ["uma_view"]
     assert plano.ausentes == ["nao_existe"]
     assert plano.conflitos == []
+    assert plano.externas == []
 
 
 def test_planejar_ignora_repetidas(lake):
@@ -118,13 +139,96 @@ def test_conflito_e_substituir(lake):
 def test_falha_no_meio_nao_deixa_nada(lake):
     ok = bk.ItemBackup("stg_margem__resolucoes", "main_staging", "stg_margem__resolucoes__d1")
     quebrado = bk.ItemBackup("nao_existe", "main_staging", "nao_existe__d1")
-    plano = bk.Plano([ok, quebrado], [], [], [], bk.versao_atual(lake), "backups")
+    plano = bk.Plano([ok, quebrado], [], [], [], [], bk.versao_atual(lake), "backups")
     with pytest.raises(duckdb.Error):
         bk.executar(lake, plano)
     existentes = lake.execute(
         "SELECT table_schema FROM information_schema.tables WHERE table_catalog = 'lake'"
     ).fetchall()
     assert ("backups",) not in existentes
+
+
+# --- views ---------------------------------------------------------------------
+
+
+def _backup(lake, nomes, sufixo="v1"):
+    plano = bk.planejar(lake, nomes, "backups", sufixo)
+    bk.executar(lake, plano)
+    return plano
+
+
+def test_view_vira_view_e_leva_as_tabelas_de_que_depende(lake):
+    plano = _backup(lake, ["uma_view"])
+    tipos = dict(
+        lake.execute(
+            "SELECT table_name, table_type FROM information_schema.tables "
+            "WHERE table_catalog = 'lake' AND table_schema = 'backups'"
+        ).fetchall()
+    )
+    assert tipos == {"stg_margem__eventos__v1": "BASE TABLE", "uma_view__v1": "VIEW"}
+    assert _linhas(lake, "lake.backups.uma_view__v1") == 5
+    assert bk.contar_linhas(lake, plano) == {"stg_margem__eventos__v1": 5, "uma_view__v1": 5}
+
+
+def test_view_com_cte_e_join_le_as_copias(lake):
+    _backup(lake, ["mrt_juncao"])
+    original = lake.execute("SELECT * FROM lake.main_marts.mrt_juncao ORDER BY id").fetchall()
+    assert original
+    assert lake.execute("SELECT * FROM lake.backups.mrt_juncao__v1 ORDER BY id").fetchall() == original
+    # a view de backup não depende mais das tabelas originais
+    lake.execute("DELETE FROM lake.main_staging.stg_margem__eventos")
+    lake.execute("DELETE FROM lake.main_staging.stg_margem__resolucoes")
+    assert lake.execute("SELECT * FROM lake.backups.mrt_juncao__v1 ORDER BY id").fetchall() == original
+
+
+def test_view_sobre_view_recria_toda_a_cadeia_e_as_colunas(lake):
+    plano = _backup(lake, ["mrt_sobre_view"])
+    assert [v.view for v in plano.views] == ["mrt_juncao", "mrt_sobre_view"]  # dependência antes de quem depende
+    assert {i.tabela for i in plano.itens} == {"stg_margem__resolucoes", "stg_margem__eventos"}
+    cols = [c[0] for c in lake.execute("SELECT * FROM lake.backups.mrt_sobre_view__v1").description]
+    assert cols == ["a", "b"]
+    assert _linhas(lake, "lake.backups.mrt_sobre_view__v1") == _linhas(lake, "lake.main_marts.mrt_sobre_view")
+    assert {v.view: v.motivo for v in plano.views} == {
+        "mrt_juncao": "dependência de main_marts.mrt_sobre_view",
+        "mrt_sobre_view": "pedida",
+    }
+
+
+def test_view_com_coluna_qualificada_pelo_nome_da_tabela(lake):
+    _backup(lake, ["mrt_qualificada"])
+    assert _linhas(lake, "lake.backups.mrt_qualificada__v1") == 5
+
+
+def test_pedir_a_tabela_e_a_view_nao_duplica(lake):
+    plano = _backup(lake, ["stg_margem__eventos", "uma_view"])
+    assert [i.tabela for i in plano.itens] == ["stg_margem__eventos"]
+    assert plano.itens[0].motivo == "pedida"
+
+
+def test_view_que_le_arquivo_externo_avisa_e_mantem_a_leitura(lake, tmp_path):
+    csv = tmp_path / "x.csv"
+    csv.write_text("id\n1\n2\n", encoding="utf-8")
+    lake.execute(f"CREATE VIEW lake.main_marts.mrt_externa AS SELECT * FROM read_csv('{csv}')")
+    plano = _backup(lake, ["mrt_externa"])
+    assert plano.itens == []
+    assert plano.externas
+    assert _linhas(lake, "lake.backups.mrt_externa__v1") == 2
+
+
+def test_view_com_dependencia_ausente_e_erro(lake):
+    lake.execute("CREATE TABLE lake.main_staging.temporaria AS SELECT 1 AS id")
+    lake.execute("CREATE VIEW lake.main_marts.mrt_quebrada AS SELECT * FROM lake.main_staging.temporaria")
+    lake.execute("DROP TABLE lake.main_staging.temporaria")
+    with pytest.raises(Exception, match="temporaria"):
+        bk.planejar(lake, ["mrt_quebrada"], "backups", "v1")
+
+
+def test_conflito_inclui_views(lake):
+    _backup(lake, ["uma_view"])
+    plano = bk.planejar(lake, ["uma_view"], "backups", "v1")
+    assert set(plano.conflitos) == {"uma_view__v1", "stg_margem__eventos__v1"}
+    bk.executar(lake, plano, substituir=True)
+    assert _linhas(lake, "lake.backups.uma_view__v1") == 5
 
 
 # --- comandos da CLI -----------------------------------------------------------
@@ -142,7 +246,7 @@ def cli_com_lake(lake, monkeypatch):
 
 
 def test_cli_lake_backup_dry_run_nao_altera(lake, cli_com_lake):
-    r = CliRunner().invoke(cli_modulo.cli, ["lake", "backup", "stg_margem__resolucoes", "--dry-run"])
+    r = CliRunner().invoke(cli_modulo.cli, ["lake", "backup", "stg_margem__resolucoes", "--bucket", "b", "--dry-run"])
     assert r.exit_code == 0, r.output
     assert "nada foi alterado" in r.output
     assert "backups" not in [
@@ -153,17 +257,28 @@ def test_cli_lake_backup_dry_run_nao_altera(lake, cli_com_lake):
 
 def test_cli_lake_backup_cria_e_envia_o_catalogo(lake, cli_com_lake):
     r = CliRunner().invoke(
-        cli_modulo.cli, ["lake", "backup", "stg_margem__resolucoes", "stg_margem__eventos", "--sufixo", "t1", "--sim"]
+        cli_modulo.cli,
+        [
+            "lake",
+            "backup",
+            "stg_margem__resolucoes",
+            "stg_margem__eventos",
+            "--bucket",
+            "meu-bucket",
+            "--sufixo",
+            "t1",
+            "--sim",
+        ],
     )
     assert r.exit_code == 0, r.output
     assert _linhas(lake, "lake.backups.stg_margem__resolucoes__t1") == 3
     assert _linhas(lake, "lake.backups.stg_margem__eventos__t1") == 5
-    assert cli_com_lake == ["s3://colibri-prod/meta.ducklake"]
+    assert cli_com_lake == ["s3://meu-bucket/meta.ducklake"]
 
 
 def test_cli_lake_backup_pede_confirmacao(lake, cli_com_lake):
     r = CliRunner().invoke(
-        cli_modulo.cli, ["lake", "backup", "stg_margem__resolucoes", "--sufixo", "t1"], input="nao\n"
+        cli_modulo.cli, ["lake", "backup", "stg_margem__resolucoes", "--bucket", "b", "--sufixo", "t1"], input="nao\n"
     )
     assert "Operação cancelada" in r.output
     assert cli_com_lake == []
@@ -175,14 +290,23 @@ def test_cli_lake_backup_pede_confirmacao(lake, cli_com_lake):
 def test_cli_lake_backup_exige_segredo_de_escrita(cli_com_lake):
     r = CliRunner().invoke(
         cli_modulo.cli,
-        ["lake", "backup", "stg_margem__resolucoes", "--segredo", "colibri-token-visualizador", "--sim"],
+        [
+            "lake",
+            "backup",
+            "stg_margem__resolucoes",
+            "--bucket",
+            "b",
+            "--segredo",
+            "colibri-token-visualizador",
+            "--sim",
+        ],
     )
     assert "acesso de escrita" in r.output
     assert cli_com_lake == []
 
 
 def test_cli_lake_backup_recusa_backup_existente(lake, cli_com_lake):
-    args = ["lake", "backup", "stg_margem__resolucoes", "--sufixo", "t1", "--sim"]
+    args = ["lake", "backup", "stg_margem__resolucoes", "--bucket", "b", "--sufixo", "t1", "--sim"]
     assert CliRunner().invoke(cli_modulo.cli, args).exit_code == 0
     r = CliRunner().invoke(cli_modulo.cli, args)
     assert "Já existem backups" in r.output
@@ -192,7 +316,8 @@ def test_cli_lake_backup_recusa_backup_existente(lake, cli_com_lake):
 
 def test_cli_pipeline_backup_so_um_pipeline(lake, cli_com_lake):
     r = CliRunner().invoke(
-        cli_modulo.cli, ["pipeline", "backup", "--apenas", "margem-preferencia", "--sufixo", "t1", "--sim"]
+        cli_modulo.cli,
+        ["pipeline", "backup", "--apenas", "margem-preferencia", "--bucket", "b", "--sufixo", "t1", "--sim"],
     )
     assert r.exit_code == 0, r.output
     # só as tabelas do pipeline que existem no catálogo de teste; as demais são avisadas como ausentes
@@ -203,10 +328,26 @@ def test_cli_pipeline_backup_so_um_pipeline(lake, cli_com_lake):
 
 def test_cli_pipeline_backup_exige_um_pipeline(cli_com_lake):
     """Não existe backup de todos os pipelines de uma vez: o pipeline é obrigatório."""
-    r = CliRunner().invoke(cli_modulo.cli, ["pipeline", "backup", "--sim"])
+    r = CliRunner().invoke(cli_modulo.cli, ["pipeline", "backup", "--bucket", "b", "--sim"])
     assert r.exit_code != 0
     assert "--apenas" in r.output
     assert cli_com_lake == []
+
+
+def test_cli_exige_o_bucket_nos_dois_comandos(cli_com_lake):
+    """O comando sempre escreve: o bucket nunca é assumido."""
+    for args in (["lake", "backup", "stg_margem__resolucoes"], ["pipeline", "backup", "--apenas", "ncm"]):
+        r = CliRunner().invoke(cli_modulo.cli, [*args, "--sim"])
+        assert r.exit_code != 0
+        assert "--bucket" in r.output
+    assert cli_com_lake == []
+
+
+def test_cli_backup_de_view_mostra_tipo_e_motivo(lake, cli_com_lake):
+    r = CliRunner().invoke(cli_modulo.cli, ["lake", "backup", "uma_view", "--bucket", "b", "--dry-run"])
+    assert r.exit_code == 0, r.output
+    assert "view" in r.output and "dependência de" in r.output
+    assert "1 view(s)" in r.output
 
 
 def test_cli_ajuda_dos_dois_comandos():
