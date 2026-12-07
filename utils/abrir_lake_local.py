@@ -19,6 +19,7 @@ Os segredos entram no SQL pelos placeholders ${...}. Eles não são impressos.
 import json
 import os
 import sys
+import tomllib
 from pathlib import Path
 from string import Template
 
@@ -32,6 +33,7 @@ PASTA_PROFILES = os.path.join(RAIZ_PROJETO, "dbt")
 # O script não consegue alterar o ambiente do terminal que o chamou, então o
 # último target fica num arquivo (dados/ é ignorado pelo git).
 ARQUIVO_ULTIMO_TARGET = os.path.join(RAIZ_PROJETO, "dados", ".ultimo_target_lake")
+PYPROJECT = os.path.join(RAIZ_PROJETO, "pyproject.toml")
 
 ORIGEM_INFORMADO = "informado"
 ORIGEM_ULTIMO = "ultimo"
@@ -124,6 +126,31 @@ def _ler_target(pasta_profiles: str, profile: str, target: str | None) -> tuple[
     return target, origem, outputs[target]
 
 
+def _verificar_versao_duckdb(pyproject: str = PYPROJECT, versao: str | None = None) -> str | None:
+    """Compara a versão do DuckDB em uso com a exigida no pyproject.toml.
+
+    Devolve o texto do aviso quando a versão não é compatível, ou None quando é
+    compatível ou quando a exigência não pode ser lida. A verificação nunca
+    interrompe o script: quem decide é o usuário, na confirmação.
+    """
+    try:
+        from packaging.requirements import Requirement
+
+        with open(pyproject, "rb") as f:
+            dependencias = tomllib.load(f)["project"]["dependencies"]
+        exigencia = next(req for req in map(Requirement, dependencias) if req.name.lower() == "duckdb")
+    except (ImportError, OSError, KeyError, StopIteration, ValueError):
+        return None
+
+    versao = versao or duckdb.__version__
+    if exigencia.specifier.contains(versao, prereleases=True):
+        return None
+    return (
+        f"O DuckDB em uso (v{versao}) não é compatível com o pyproject.toml (duckdb{exigencia.specifier}).\n"
+        "Abrir o catálogo com outra versão pode migrar o formato do arquivo e impedir o dbt de lê-lo."
+    )
+
+
 def _caminho_catalogo(path_attach: str, pasta_profiles: str) -> str:
     """Tira o prefixo `ducklake:` e resolve caminhos relativos a partir da pasta do dbt."""
     caminho = path_attach.removeprefix("ducklake:")
@@ -132,7 +159,13 @@ def _caminho_catalogo(path_attach: str, pasta_profiles: str) -> str:
     return os.path.normpath(os.path.join(pasta_profiles, caminho))
 
 
-def _mostrar_confirmacao(linhas: list[tuple[str, str]], target: str, origem: str, varios_itens: bool) -> None:
+def _mostrar_confirmacao(
+    linhas: list[tuple[str, str]],
+    target: str,
+    origem: str,
+    varios_itens: bool,
+    aviso_versao: str | None = None,
+) -> None:
     """Imprime o resumo do que será aberto, destacando quando o target não foi informado."""
     largura = max(len(rotulo) for rotulo, _ in linhas)
     regua = "-" * 80
@@ -161,7 +194,12 @@ def _mostrar_confirmacao(linhas: list[tuple[str, str]], target: str, origem: str
         )
     if varios_itens:
         click.secho("  ! Só o primeiro item de attach e de secrets é usado.", fg="yellow")
-    if origem != ORIGEM_INFORMADO or varios_itens:
+    if aviso_versao:
+        primeira, *demais = aviso_versao.split("\n")
+        click.secho(f"  ! {primeira}", fg="red", bold=True)
+        for linha in demais:
+            click.secho(f"    {linha}", fg="red")
+    if origem != ORIGEM_INFORMADO or varios_itens or aviso_versao:
         click.secho(regua, dim=True)
 
 
@@ -217,6 +255,7 @@ def main(target: str | None, profile: str, pasta_profiles: str) -> None:
         target=target,
         origem=origem,
         varios_itens=len(anexos) > 1 or len(segredos) > 1,
+        aviso_versao=_verificar_versao_duckdb(),
     )
     resposta = click.prompt("Confirma? [s/N]", default="n", show_default=False)
     if resposta.strip().lower() not in ("s", "sim", "y", "yes"):
