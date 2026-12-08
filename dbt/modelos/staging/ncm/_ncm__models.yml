@@ -39,7 +39,7 @@ models:
     columns:
       - name: codigo
         description: Código NCM, com os pontos da fonte (ex. "0101.21.00").
-        # Uma única versão vigente por código: é o que int_ncm_prefixos assume ao
+        # Uma única versão vigente por código: é o que int_ncm__prefixos assume ao
         # cruzar a tabela consigo mesma filtrando is_current.
         data_tests:
           - not_null
@@ -88,7 +88,7 @@ models:
         description: Indica se esta é a versão mais recente carregada para o código.
           Não garante que ele ainda exista na NCM oficial.
         data_tests: [not_null]
-  - name: int_ncm_prefixos
+  - name: int_ncm__prefixos
     description: >
       Tabela de lookup prefixo→subitem: para cada código de prefixo NCM
       (capítulo 2 dígitos, posição 4, subposição 5/6, item 7), lista todos

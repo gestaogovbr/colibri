@@ -33,7 +33,7 @@ def main(bucket: str | None = None):
                 "dbt",
                 "run",
                 "--select",
-                "stg_ncm int_ncm int_ncm_prefixos",
+                "stg_ncm int_ncm int_ncm__prefixos",
                 "--project-dir",
                 str(DBT_DIR),
                 "--profiles-dir",
