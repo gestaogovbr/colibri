@@ -101,3 +101,28 @@ models:
         description: Indica se este intervalo está atualmente vigente (é o mais recente
           e data_fim é nula).
         data_tests: [not_null]
+  - name: int_margem__ncm_vigencia
+    description: >
+      Início do período contínuo mais recente em que cada código NCM teve margem,
+      uma linha por comissão e NCM.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [comissao, ncm]
+    columns:
+      - name: comissao
+        data_type: varchar
+        description: Comissão que editou as resoluções ('cics' ou 'ciiapac').
+        data_tests: [not_null]
+      - name: ncm
+        data_type: varchar
+        description: Código NCM completo (8 dígitos).
+        data_tests: [not_null]
+      - name: resolucao_inicial
+        data_type: varchar
+        description: Resolução que iniciou o período contínuo mais recente.
+        data_tests: [not_null]
+      - name: vigente_desde
+        data_type: date
+        description: Início de vigência da resolucao_inicial.
+        data_tests: [not_null]

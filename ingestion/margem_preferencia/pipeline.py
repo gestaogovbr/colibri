@@ -15,7 +15,7 @@ from utils.salvar_arquivo_no_bucket import salvar_arquivo_no_bucket
 
 MODELOS_DBT = (
     "stg_margem__resolucoes stg_margem__eventos int_margem__ncm_prefixos "
-    "mrt_margem__ncms_cics mrt_margem__ncms_ciiapac"
+    "int_margem__ncm_vigencia mrt_margem__ncms_cics mrt_margem__ncms_ciiapac"
 )
 
 

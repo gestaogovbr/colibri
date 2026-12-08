@@ -19,6 +19,15 @@ models:
         data_type: varchar
         description: Código NCM completo (8 dígitos) ao qual a margem se aplica.
         data_tests: [not_null, dbt_utils.at_least_one]
+      - name: resolucao_inicial
+        data_type: varchar
+        description: Resolução em que o NCM começou a ter margem no período contínuo
+          atual. A coluna resolucao indica a que define a margem vigente.
+        data_tests: [not_null]
+      - name: vigente_desde
+        data_type: date
+        description: Início de vigência da resolucao_inicial.
+        data_tests: [not_null]
       - name: prefixo_ncm
         data_type: varchar
         description: Prefixo listado na resolução, do qual a margem foi herdada.
@@ -28,14 +37,6 @@ models:
         description: Identificador da resolução CICS que instituiu a margem vigente
           (ex. 'cics_1').
         data_tests: [not_null]
-      - name: comissao
-        data_type: varchar
-        description: Comissão que editou a resolução (sempre 'cics' neste mart).
-        data_tests:
-          - not_null
-          - accepted_values:
-              arguments:
-                values: [cics]
       - name: data_inicio
         data_type: date
         description: Data de início de vigência da margem.
@@ -92,6 +93,15 @@ models:
         data_type: varchar
         description: Código NCM completo (8 dígitos) ao qual a margem se aplica.
         data_tests: [not_null, dbt_utils.at_least_one]
+      - name: resolucao_inicial
+        data_type: varchar
+        description: Resolução em que o NCM começou a ter margem no período contínuo
+          atual. A coluna resolucao indica a que define a margem vigente.
+        data_tests: [not_null]
+      - name: vigente_desde
+        data_type: date
+        description: Início de vigência da resolucao_inicial.
+        data_tests: [not_null]
       - name: prefixo_ncm
         data_type: varchar
         description: Prefixo listado na resolução, do qual a margem foi herdada.
@@ -101,14 +111,6 @@ models:
         description: Identificador da resolução CIIA-PAC que instituiu a margem vigente
           (ex. 'ciiapac_3').
         data_tests: [not_null]
-      - name: comissao
-        data_type: varchar
-        description: Comissão que editou a resolução (sempre 'ciiapac' neste mart).
-        data_tests:
-          - not_null
-          - accepted_values:
-              arguments:
-                values: [ciiapac]
       - name: data_inicio
         data_type: date
         description: Data de início de vigência da margem.
