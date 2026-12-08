@@ -11,10 +11,10 @@ models:
       resolução. Lido das abas 'resolucoes_cics' e 'resolucoes_ciiapac' da
       planilha de resoluções (variável margem_arquivo_resolucoes em profiles.yml).
       Inclui resoluções que não instituem margens (ex. regimentos internos), que
-      por isso não geram eventos em stg_margem__eventos. A vigencia_inicio deste
-      modelo é a data_evento de stg_margem__eventos.
+      por isso não geram eventos em stg_margem__eventos. A data_inicio deste modelo
+      é repetida na data_inicio de stg_margem__eventos.
     columns:
-      - name: id
+      - name: resolucao
         data_type: varchar
         description: Identificador da resolução, no formato '<comissão>_<número>'
           (ex. 'cics_1', 'ciiapac_3'). Relaciona com stg_margem__eventos.resolucao.
@@ -28,7 +28,7 @@ models:
       - name: comissao
         data_type: varchar
         description: Comissão que editou a resolução, em minúsculas, igual ao prefixo
-          do id ('cics' ou 'ciiapac').
+          do identificador em resolucao ('cics' ou 'ciiapac').
         data_tests:
           - not_null
           - accepted_values:
@@ -36,16 +36,16 @@ models:
                 values: [cics, ciiapac]
           - dbt_utils.expression_is_true:
               arguments:
-                expression: = regexp_extract(id, '^[a-z]+')
+                expression: = regexp_extract(resolucao, '^[a-z]+')
       - name: numero
         data_type: integer
         description: Número da resolução dentro da comissão, igual ao sufixo numérico
-          do id (ex. 10 para 'cics_10').
+          do identificador em resolucao (ex. 10 para 'cics_10').
         data_tests:
           - not_null
           - dbt_utils.expression_is_true:
               arguments:
-                expression: = CAST(regexp_extract(id, '[0-9]+$') AS INTEGER)
+                expression: = CAST(regexp_extract(resolucao, '[0-9]+$') AS INTEGER)
       - name: nome
         data_type: varchar
         description: Nome oficial da resolução, com número e data do ato (ex. 'Resolução
@@ -72,7 +72,7 @@ models:
           - dbt_utils.expression_is_true:
               arguments:
                 expression: '>= 0'
-      - name: vigencia_inicio
+      - name: data_inicio
         data_type: date
         description: Data de início de vigência da resolução, igual à publicação mais
           o vacatio legis (ex. publicação em 03/07/2024 com 60 dias de vacatio legis
@@ -128,20 +128,20 @@ models:
       - name: resolucao
         data_type: varchar
         description: Identificador da resolução (CICS ou CIIA-PAC) associada ao evento,
-          no mesmo formato de stg_margem__resolucoes.id (ex. 'cics_1', 'ciiapac_3').
+          no mesmo formato de stg_margem__resolucoes.resolucao (ex. 'cics_1', 'ciiapac_3').
         data_tests:
           - not_null
           - relationships:
               arguments:
                 to: ref('stg_margem__resolucoes')
-                field: id
+                field: resolucao
       - name: num_linha
         data_type: integer
         description: Número da linha dentro da resolução, conforme a planilha.
         data_tests: [not_null]
-      - name: data_evento
+      - name: data_inicio
         data_type: date
-        description: Data de vigência da resolução associada ao evento (vigencia_inicio
+        description: Início de vigência da resolução associada ao evento (data_inicio
           de stg_margem__resolucoes).
         data_tests: [not_null]
       - name: prefixo_ncm
@@ -185,7 +185,7 @@ models:
         description: Comprovante da margem de sustentabilidade (sempre nulo nesta
           fonte).
       - name: margem_sustentabilidade_pct
-        data_type: decimal(3,2)
+        data_type: double
         description: Percentual da margem de preferência de sustentabilidade, prevista
           em lei e ainda não ativada (sempre nulo nesta fonte).
       - name: grupo_de_produtos

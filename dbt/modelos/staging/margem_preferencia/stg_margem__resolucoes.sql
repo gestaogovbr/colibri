@@ -9,14 +9,14 @@
 {% for aba in ['resolucoes_cics', 'resolucoes_ciiapac'] %}
 
 SELECT
-    trim(id) AS id,
+    trim(id) AS resolucao,
     trim(comissao) AS comissao,
     CAST(numero AS INT) AS numero,
     trim(nome) AS nome,
     CAST(data AS DATE) AS data,
     CAST(publicacao AS DATE) AS publicacao,
     CAST(vacatio_legis_dias AS INTEGER) AS vacatio_legis_dias,
-    CAST(vigencia_inicio AS DATE) AS vigencia_inicio,
+    CAST(vigencia_inicio AS DATE) AS data_inicio,
     trim(sumario) AS sumario,
     trim(url) AS url,
     CAST (qtd_prefixos_ncm AS INT) AS qtd_prefixos_ncm,

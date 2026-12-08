@@ -10,7 +10,7 @@ WITH eventos AS (
         e.prefixo_ncm,
         e.resolucao,
         r.comissao,
-        e.data_evento                  AS data_inicio,
+        e.data_inicio,
         e.margem_normal_comprovante,
         e.margem_normal_pct,
         e.margem_adicional_comprovante,
@@ -22,7 +22,7 @@ WITH eventos AS (
         e.num_linha
     FROM {{ ref('stg_margem__eventos') }} e
     JOIN {{ ref('stg_margem__resolucoes') }} r
-        ON e.resolucao = r.id
+        ON e.resolucao = r.resolucao
 ),
 
 -- código repetido: vale a maior margem; resolucao e num_linha desempatam de forma determinística
