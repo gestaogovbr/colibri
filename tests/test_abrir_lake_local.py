@@ -1,7 +1,11 @@
-"""Testes da verificação de versão do DuckDB em utils.abrir_lake_local."""
+"""Testes de utils.abrir_lake_local."""
+
+from unittest.mock import MagicMock
 
 import pytest
+from click.testing import CliRunner
 
+import utils.abrir_lake_local as local
 from utils.abrir_lake_local import _verificar_versao_duckdb
 
 
@@ -38,3 +42,32 @@ def test_sem_duckdb_nas_dependencias_nao_avisa(tmp_path):
 
 def test_pyproject_ausente_nao_avisa(tmp_path):
     assert _verificar_versao_duckdb(str(tmp_path / "nao_existe.toml"), versao="2.0.0") is None
+
+
+@pytest.mark.parametrize(("opcoes", "somente_leitura"), [([], True), (["--escrita"], False)])
+def test_escrita_desliga_somente_leitura(monkeypatch, opcoes, somente_leitura):
+    config = local.ConfigTarget(
+        target="teste",
+        origem=local.ORIGEM_INFORMADO,
+        catalogo="meta_teste.ducklake",
+        alias="lake",
+        data_path="s3://bucket-teste/lake/",
+        override_data_path=True,
+        segredo={"endpoint": "exemplo.invalid"},
+        varios_itens=False,
+    )
+    recebido = {}
+
+    def abrir_conexao(_config, somente_leitura):
+        recebido["somente_leitura"] = somente_leitura
+        return MagicMock()
+
+    monkeypatch.setattr(local, "carregar_config_target", lambda *args: config)
+    monkeypatch.setattr(local, "abrir_conexao", abrir_conexao)
+    monkeypatch.setattr(local, "_salvar_ultimo_target", lambda *args: None)
+
+    resultado = CliRunner().invoke(local.main, ["teste", *opcoes], input="s\n\n")
+
+    assert resultado.exit_code == 0, resultado.output
+    assert recebido["somente_leitura"] is somente_leitura
+    assert ("Modo de ESCRITA" in resultado.output) is not somente_leitura

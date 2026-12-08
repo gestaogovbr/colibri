@@ -6,6 +6,8 @@ Uso (com o Python do ambiente, que traz o DuckDB 1.4.5):
 
     colibri lake ui-local <meu_target_dbt_local>
 
+O catálogo é anexado como somente leitura. Para alterá-lo, use --escrita.
+
 ou, sem a CLI:
 
     python -m utils.abrir_lake_local <meu_target_dbt_local>
@@ -166,6 +168,7 @@ def _mostrar_confirmacao(
     origem: str,
     varios_itens: bool,
     aviso_versao: str | None = None,
+    escrita: bool = False,
 ) -> None:
     """Imprime o resumo do que será aberto, destacando quando o target não foi informado."""
     largura = max(len(rotulo) for rotulo, _ in linhas)
@@ -195,12 +198,16 @@ def _mostrar_confirmacao(
         )
     if varios_itens:
         click.secho("  ! Só o primeiro item de attach e de secrets é usado.", fg="yellow")
+    if escrita:
+        click.secho(
+            "  ! Modo de ESCRITA: alterações mudam o catálogo local e podem gravar no data_path.", fg="red", bold=True
+        )
     if aviso_versao:
         primeira, *demais = aviso_versao.split("\n")
         click.secho(f"  ! {primeira}", fg="red", bold=True)
         for linha in demais:
             click.secho(f"    {linha}", fg="red")
-    if origem != ORIGEM_INFORMADO or varios_itens or aviso_versao:
+    if origem != ORIGEM_INFORMADO or varios_itens or escrita or aviso_versao:
         click.secho(regua, dim=True)
 
 
@@ -289,7 +296,8 @@ def abrir_conexao(config: ConfigTarget, somente_leitura: bool = True) -> duckdb.
     show_default=True,
     help="Pasta do profiles.yml (caminhos relativos do attach são resolvidos a partir dela)",
 )
-def main(target: str | None, profile: str, pasta_profiles: str) -> None:
+@click.option("--escrita", is_flag=True, help="Anexa o catálogo com permissão de escrita (padrão: somente leitura)")
+def main(target: str | None, profile: str, pasta_profiles: str, escrita: bool) -> None:
     """Abre a UI do DuckDB com o catálogo DuckLake de um target do dbt.
 
     TARGET é o target do dbt/profiles.yml (ex.: teste, dev, prod). Se omitido,
@@ -305,23 +313,26 @@ def main(target: str | None, profile: str, pasta_profiles: str) -> None:
             ("alias", alias),
             ("data_path", data_path),
             ("endpoint", config.segredo["endpoint"]),
+            ("modo", "leitura e escrita" if escrita else "somente leitura"),
             ("DuckDB", f"v{duckdb.__version__}"),
         ],
         target=target,
         origem=config.origem,
         varios_itens=config.varios_itens,
         aviso_versao=_verificar_versao_duckdb(),
+        escrita=escrita,
     )
     resposta = click.prompt("Confirma? [s/N]", default="n", show_default=False)
     if resposta.strip().lower() not in ("s", "sim", "y", "yes"):
         raise click.Abort()
 
-    con = abrir_conexao(config, somente_leitura=True)
+    con = abrir_conexao(config, somente_leitura=not escrita)
     con.sql("CALL start_ui()")
     _salvar_ultimo_target(profile, target)
 
     click.echo()
-    click.echo(f"UI aberta com o catálogo anexado como `{alias}` (somente leitura).")
+    modo = "leitura e escrita" if escrita else "somente leitura"
+    click.echo(f"UI aberta com o catálogo anexado como `{alias}` ({modo}).")
     click.echo(f"  target      : {target} (profile {profile})")
     click.echo(f"  catalogo    : {catalogo}")
     click.echo(f"  data_path   : {data_path}")
