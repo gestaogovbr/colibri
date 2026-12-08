@@ -1,9 +1,7 @@
 ---
 version: 2
 # Documentação e testes dos modelos staging do pipeline de margem de
-# preferência. Os domínios de tipo_evento_margem e tipo_margem são literais
-# fixos nos macros margem_eventos_cics/margem_eventos_ciiapac, então
-# accepted_values aqui pega regressão nesses macros.
+# preferência.
 models:
   - name: stg_margem__resolucoes
     description: >
@@ -109,44 +107,24 @@ models:
                 expression: '>= 0'
   - name: stg_margem__eventos
     description: >
-      Eventos de habilitação/desabilitação de margens de preferência por prefixo NCM,
-      extraídos das resoluções CICS e CIIA-PAC (pelas macros margem_eventos_cics e
-      margem_eventos_ciiapac). Cada linha é um evento pontual — os intervalos de
-      vigência contínuos são calculados a partir daqui em int_margem__ncm_prefixos.
-      Historicamente, uma resolução CICS desabilita os códigos NCM da resolução anterior
-      e institui uma nova lista, que tem sido incremental (com raras exceções).
-      Resoluções CIIA-PAC, por sua vez, não geram eventos de desabilitação.
+      Linhas das listas de NCMs das resoluções CICS e CIIA-PAC (macro margem_eventos),
+      uma por linha da planilha, sem deduplicação. Cada linha habilita uma margem
+      para
+      um prefixo NCM a partir da vigência da resolução. O fim da vigência e a escolha
+      entre linhas repetidas são calculados em int_margem__ncm_prefixos.
       Além do instrumento da margem de preferência, a CIIA-PAC também instituiu
       requisito de conteúdo local como instrumento de compra, nas Resoluções Nº 1
       e 5 até o momento (tais resoluções são ignoradas aqui).
     data_tests:
-      # Grão garantido pelo dedup do próprio modelo (ROW_NUMBER sobre estas três
-      # colunas, mantendo a margem de maior valor).
       - dbt_utils.unique_combination_of_columns:
           arguments:
-            combination_of_columns: [prefixo_ncm, data_evento, tipo_evento_margem]
+            combination_of_columns: [resolucao, num_linha]
     columns:
       - name: id_evento_margem
         data_type: bigint
         description: Identificador sequencial sintético do evento, gerado por ROW_NUMBER
           (não é uma chave natural nem estável entre execuções).
         data_tests: [not_null, unique]
-      - name: tipo_evento_margem
-        data_type: varchar
-        description: "Tipo do evento: 'habilita' (resolução passa a valer para o prefixo_ncm)\
-          \ ou 'desabilita' (resolução deixa de valer)."
-        data_tests:
-          - accepted_values:
-              arguments:
-                values: [habilita, desabilita]
-      - name: tipo_margem
-        data_type: varchar
-        description: "Tipo de margem de preferência do evento: 'conteudo_nacional'\
-          \ ou 'tecnologia_nacional'."
-        data_tests:
-          - accepted_values:
-              arguments:
-                values: [conteudo_nacional, tecnologia_nacional]
       - name: resolucao
         data_type: varchar
         description: Identificador da resolução (CICS ou CIIA-PAC) associada ao evento,
@@ -157,6 +135,10 @@ models:
               arguments:
                 to: ref('stg_margem__resolucoes')
                 field: id
+      - name: num_linha
+        data_type: integer
+        description: Número da linha dentro da resolução, conforme a planilha.
+        data_tests: [not_null]
       - name: data_evento
         data_type: date
         description: Data de vigência da resolução associada ao evento (vigencia_inicio
@@ -186,7 +168,7 @@ models:
           de preferência adicional (nulo quando o evento não prevê margem adicional).
         data_tests:
           # margem_adicional_comprovante e margem_adicional_pct são preenchidos juntos
-          # ou nulos juntos, pela lógica das macros margem_eventos_cics/margem_eventos_ciiapac.
+          # ou nulos juntos, como estão na planilha.
           - dbt_utils.expression_is_true:
               arguments:
                 expression: IS NULL = (margem_adicional_pct IS NULL)
@@ -198,10 +180,14 @@ models:
           - dbt_utils.expression_is_true:
               arguments:
                 expression: IS NULL OR margem_adicional_pct BETWEEN 0 AND 1
+      - name: margem_sustentabilidade_comprovante
+        data_type: varchar
+        description: Comprovante da margem de sustentabilidade (sempre nulo nesta
+          fonte).
       - name: margem_sustentabilidade_pct
         data_type: decimal(3,2)
-        description: Percentual da margem de preferência de sustentabilidade (sempre
-          nulo nesta fonte; preenchido em modelos posteriores quando aplicável).
+        description: Percentual da margem de preferência de sustentabilidade, prevista
+          em lei e ainda não ativada (sempre nulo nesta fonte).
       - name: grupo_de_produtos
         data_type: varchar
         description: Categoria a que o produto pertence, atribuída informalmente (não

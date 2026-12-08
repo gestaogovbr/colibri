@@ -1,8 +1,8 @@
 ---
 version: 2
 # Marts de margem de preferência: expandem os prefixos NCM vigentes para os
-# códigos NCM completos, via int_ncm__prefixos. Um NCM aparece
-# uma vez por tipo de margem — os dois tipos podem valer para o mesmo código.
+# códigos NCM completos, via int_ncm__prefixos. Um NCM aparece uma vez para cada
+# prefixo vigente que o abrange.
 models:
   - name: mrt_margem__ncms_cics
     description: >
@@ -13,12 +13,16 @@ models:
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
-            combination_of_columns: [ncm, tipo_margem]
+            combination_of_columns: [ncm, prefixo_ncm]
     columns:
       - name: ncm
         data_type: varchar
         description: Código NCM completo (8 dígitos) ao qual a margem se aplica.
         data_tests: [not_null, dbt_utils.at_least_one]
+      - name: prefixo_ncm
+        data_type: varchar
+        description: Prefixo listado na resolução, do qual a margem foi herdada.
+        data_tests: [not_null]
       - name: resolucao
         data_type: varchar
         description: Identificador da resolução CICS que instituiu a margem vigente
@@ -32,13 +36,6 @@ models:
           - accepted_values:
               arguments:
                 values: [cics]
-      - name: tipo_margem
-        data_type: varchar
-        description: Tipo de margem de preferência vigente.
-        data_tests:
-          - accepted_values:
-              arguments:
-                values: [conteudo_nacional, tecnologia_nacional]
       - name: data_inicio
         data_type: date
         description: Data de início de vigência da margem.
@@ -89,12 +86,16 @@ models:
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
-            combination_of_columns: [ncm, tipo_margem]
+            combination_of_columns: [ncm, prefixo_ncm]
     columns:
       - name: ncm
         data_type: varchar
         description: Código NCM completo (8 dígitos) ao qual a margem se aplica.
         data_tests: [not_null, dbt_utils.at_least_one]
+      - name: prefixo_ncm
+        data_type: varchar
+        description: Prefixo listado na resolução, do qual a margem foi herdada.
+        data_tests: [not_null]
       - name: resolucao
         data_type: varchar
         description: Identificador da resolução CIIA-PAC que instituiu a margem vigente
@@ -108,13 +109,6 @@ models:
           - accepted_values:
               arguments:
                 values: [ciiapac]
-      - name: tipo_margem
-        data_type: varchar
-        description: Tipo de margem de preferência vigente.
-        data_tests:
-          - accepted_values:
-              arguments:
-                values: [conteudo_nacional, tecnologia_nacional]
       - name: data_inicio
         data_type: date
         description: Data de início de vigência da margem.
