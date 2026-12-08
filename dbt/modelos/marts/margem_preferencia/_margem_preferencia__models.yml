@@ -5,11 +5,15 @@ version: 2
 # prefixo vigente que o abrange.
 models:
   - name: mrt_margem__ncms_cics
-    description: >
-      Margens de preferência atualmente vigentes por código NCM completo (8
-      dígitos), instituídas por resoluções CICS. Obtido a partir de
-      int_margem__ncm_prefixos, expandindo cada prefixo_ncm para todos os
-      códigos NCM que ele abrange e mantendo apenas os NCMs ainda ativos.
+    description: |
+      Margens de preferência de resoluções CICS sem data de fim, expandidas dos prefixos
+      para os códigos NCM de 8 dígitos. Uma linha por NCM e prefixo_ncm.
+      Atenção: um NCM pode ter VÁRIAS linhas, uma para cada prefixo que o abrange, com
+      margens diferentes. A regra de prevalência do prefixo mais específico ainda não é
+      aplicada. Não some nem escolha as linhas sem considerar essa regra.
+      Prefixos que não constam na NCM vigente são mantidos, com consta_na_ncm_vigente
+      falso. Uma resolução publicada e ainda não vigente também aparece aqui.
+      {{ doc("limite_legal_margem") }}
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -18,12 +22,14 @@ models:
       - name: ncm
         data_type: varchar
         description: Código NCM completo (8 dígitos) ao qual a margem se aplica. Quando
-          consta_na_ncm_vigente é falso, é o prefixo_ncm como está na resolução.
+          consta_na_ncm_vigente é falso, é o prefixo_ncm como está na resolução, que
+          pode ser um código extinto ou digitado errado.
         data_tests: [not_null, dbt_utils.at_least_one]
       - name: consta_na_ncm_vigente
         data_type: boolean
         description: Falso quando o prefixo listado na resolução não é encontrado
-          na tabela NCM (int_ncm_prefixos). A linha é mantida para a margem não desaparecer.
+          na tabela NCM oficial vigente (int_ncm_prefixos). A linha é mantida para
+          a margem não desaparecer, mas o código precisa ser conferido.
         data_tests: [not_null]
       - name: resolucao_inicial
         data_type: varchar
@@ -32,7 +38,8 @@ models:
         data_tests: [not_null]
       - name: vigente_desde
         data_type: date
-        description: Início de vigência da resolucao_inicial.
+        description: Início de vigência da resolucao_inicial. A coluna data_inicio
+          se refere à resolucao.
         data_tests: [not_null]
       - name: prefixo_ncm
         data_type: varchar
@@ -53,11 +60,10 @@ models:
           intervalos vigentes são incluídos).
       - name: margem_normal_comprovante
         data_type: varchar
-        description: Comprovante exigido para aplicação da margem de preferência normal.
+        description: '{{ doc("margem_normal_comprovante") }}'
       - name: margem_normal_pct
         data_type: double
-        description: Percentual da margem de preferência normal, já dividido por 100
-          (ex. 0.08 para 8%).
+        description: '{{ doc("margem_normal_pct") }}'
         data_tests:
           - not_null
           - dbt_utils.expression_is_true:
@@ -65,31 +71,32 @@ models:
                 expression: BETWEEN 0 AND 1
       - name: margem_adicional_comprovante
         data_type: varchar
-        description: Comprovante exigido para aplicação da margem de preferência adicional.
+        description: '{{ doc("margem_adicional_comprovante") }}'
       - name: margem_adicional_pct
         data_type: double
-        description: Percentual da margem de preferência adicional.
+        description: '{{ doc("margem_adicional_pct") }}'
       - name: margem_sustentabilidade_comprovante
         data_type: varchar
-        description: Comprovante exigido para aplicação da margem de preferência de
-          sustentabilidade.
+        description: '{{ doc("margem_sustentabilidade_comprovante") }}'
       - name: margem_sustentabilidade_pct
         data_type: double
-        description: Percentual da margem de preferência de sustentabilidade.
+        description: '{{ doc("margem_sustentabilidade_pct") }}'
       - name: grupo_de_produtos
         data_type: varchar
-        description: Categoria a que o produto pertence, atribuída informalmente (não
-          pertence necessariamente à Resolução).
+        description: '{{ doc("grupo_de_produtos") }}'
       - name: comentario
         data_type: varchar
-        description: Comentário livre associado ao NCM na planilha de origem da resolução,
-          quando presente.
+        description: '{{ doc("comentario_margem") }}'
   - name: mrt_margem__ncms_ciiapac
-    description: >
-      Margens de preferência atualmente vigentes por código NCM completo (8
-      dígitos), instituídas por resoluções CIIA-PAC. Obtido a partir de
-      int_margem__ncm_prefixos, expandindo cada prefixo_ncm para todos os
-      códigos NCM que ele abrange e mantendo apenas os NCMs ainda ativos.
+    description: |
+      Margens de preferência de resoluções CIIA-PAC sem data de fim, expandidas dos
+      prefixos para os códigos NCM de 8 dígitos. Uma linha por NCM e prefixo_ncm.
+      Atenção: um NCM pode ter VÁRIAS linhas, uma para cada prefixo que o abrange, com
+      margens diferentes. A regra de prevalência do prefixo mais específico ainda não é
+      aplicada. Não some nem escolha as linhas sem considerar essa regra.
+      Prefixos que não constam na NCM vigente são mantidos, com consta_na_ncm_vigente
+      falso. Uma resolução publicada e ainda não vigente também aparece aqui.
+      {{ doc("limite_legal_margem") }}
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -98,12 +105,14 @@ models:
       - name: ncm
         data_type: varchar
         description: Código NCM completo (8 dígitos) ao qual a margem se aplica. Quando
-          consta_na_ncm_vigente é falso, é o prefixo_ncm como está na resolução.
+          consta_na_ncm_vigente é falso, é o prefixo_ncm como está na resolução, que
+          pode ser um código extinto ou digitado errado.
         data_tests: [not_null, dbt_utils.at_least_one]
       - name: consta_na_ncm_vigente
         data_type: boolean
         description: Falso quando o prefixo listado na resolução não é encontrado
-          na tabela NCM (int_ncm_prefixos). A linha é mantida para a margem não desaparecer.
+          na tabela NCM oficial vigente (int_ncm_prefixos). A linha é mantida para
+          a margem não desaparecer, mas o código precisa ser conferido.
         data_tests: [not_null]
       - name: resolucao_inicial
         data_type: varchar
@@ -112,7 +121,8 @@ models:
         data_tests: [not_null]
       - name: vigente_desde
         data_type: date
-        description: Início de vigência da resolucao_inicial.
+        description: Início de vigência da resolucao_inicial. A coluna data_inicio
+          se refere à resolucao.
         data_tests: [not_null]
       - name: prefixo_ncm
         data_type: varchar
@@ -133,11 +143,10 @@ models:
           intervalos vigentes são incluídos).
       - name: margem_normal_comprovante
         data_type: varchar
-        description: Comprovante exigido para aplicação da margem de preferência normal.
+        description: '{{ doc("margem_normal_comprovante") }}'
       - name: margem_normal_pct
         data_type: double
-        description: Percentual da margem de preferência normal, já dividido por 100
-          (ex. 0.08 para 8%).
+        description: '{{ doc("margem_normal_pct") }}'
         data_tests:
           - not_null
           - dbt_utils.expression_is_true:
@@ -145,22 +154,19 @@ models:
                 expression: BETWEEN 0 AND 1
       - name: margem_adicional_comprovante
         data_type: varchar
-        description: Comprovante exigido para aplicação da margem de preferência adicional.
+        description: '{{ doc("margem_adicional_comprovante") }}'
       - name: margem_adicional_pct
         data_type: double
-        description: Percentual da margem de preferência adicional.
+        description: '{{ doc("margem_adicional_pct") }}'
       - name: margem_sustentabilidade_comprovante
         data_type: varchar
-        description: Comprovante exigido para aplicação da margem de preferência de
-          sustentabilidade.
+        description: '{{ doc("margem_sustentabilidade_comprovante") }}'
       - name: margem_sustentabilidade_pct
         data_type: double
-        description: Percentual da margem de preferência de sustentabilidade.
+        description: '{{ doc("margem_sustentabilidade_pct") }}'
       - name: grupo_de_produtos
         data_type: varchar
-        description: Categoria a que o produto pertence, atribuída informalmente (não
-          pertence necessariamente à Resolução). Pode indicar o anexo da resolução.
+        description: '{{ doc("grupo_de_produtos") }}'
       - name: comentario
         data_type: varchar
-        description: Comentário livre associado ao NCM na planilha de origem da resolução,
-          quando presente.
+        description: '{{ doc("comentario_margem") }}'

@@ -9,10 +9,10 @@ models:
       Públicas para o Desenvolvimento Sustentável) e da CIIA-PAC (Comissão
       Interministerial de Inovações e Aquisições do PAC), uma linha por
       resolução. Lido das abas 'resolucoes_cics' e 'resolucoes_ciiapac' da
-      planilha de resoluções (variável margem_arquivo_resolucoes em profiles.yml).
+      planilha de resoluções (variável margem_arquivo_resolucoes em dbt_project.yml).
       Inclui resoluções que não instituem margens (ex. regimentos internos), que
-      por isso não geram eventos em stg_margem__eventos. A data_inicio deste modelo
-      é repetida na data_inicio de stg_margem__eventos.
+      por isso não geram eventos em stg_margem__eventos. A data_inicio deste
+      modelo é repetida na data_inicio de stg_margem__eventos.
     columns:
       - name: resolucao
         data_type: varchar
@@ -96,25 +96,29 @@ models:
                 expression: SIMILAR TO 'https?://.+'
       - name: qtd_prefixos_ncm
         data_type: integer
-        description: Quantidade de prefixos NCM da resolução, conforme informada na
-          planilha de origem (0 nas resoluções que não listam NCMs, como regimentos
-          internos). Não é, necessariamente, igual ao número de eventos da resolução
-          em stg_margem__eventos, que ignora algumas resoluções e expande prefixos.
+        description: Número de linhas da lista de NCMs da resolução, conforme informado
+          na planilha (0 nas que não listam NCMs). Conta linhas, e não prefixos distintos.
+          Deve ser igual ao número de linhas em stg_margem__eventos, exceto em ciiapac_1
+          e ciiapac_5, que tratam de conteúdo local e ficam fora daquele modelo.
         data_tests:
           - not_null
           - dbt_utils.expression_is_true:
               arguments:
                 expression: '>= 0'
   - name: stg_margem__eventos
-    description: >
-      Linhas das listas de NCMs das resoluções CICS e CIIA-PAC (macro margem_eventos),
-      uma por linha da planilha, sem deduplicação. Cada linha habilita uma margem
-      para
-      um prefixo NCM a partir da vigência da resolução. O fim da vigência e a escolha
-      entre linhas repetidas são calculados em int_margem__ncm_prefixos.
-      Além do instrumento da margem de preferência, a CIIA-PAC também instituiu
-      requisito de conteúdo local como instrumento de compra, nas Resoluções Nº 1
-      e 5 até o momento (tais resoluções são ignoradas aqui).
+    description: |
+      Linhas das listas de NCMs das resoluções CICS e CIIA-PAC (macro margem_eventos), uma
+      por linha da planilha, sem deduplicação. Cada linha habilita uma margem para um
+      prefixo NCM a partir da vigência da resolução. O fim da vigência e a escolha entre
+      linhas repetidas são calculados em int_margem__ncm_prefixos.
+      As Resoluções CIIA-PAC Nº 1 e 5 instituem requisito de conteúdo local, e não margem
+      de preferência, por isso não entram aqui.
+      Para incluir uma resolução nova: (1) cadastrá-la na aba resolucoes_cics ou
+      resolucoes_ciiapac, com qtd_prefixos_ncm; (2) criar a aba res_<resolucao>, por
+      exemplo res_cics_11; (3) acrescentar o identificador à lista resolucoes em
+      stg_margem__eventos.sql; (4) se o arquivo mudar de nome, atualizar
+      margem_arquivo_resolucoes em dbt_project.yml. O teste margem_linhas_por_resolucao
+      acusa uma resolução cadastrada que ficou fora da lista.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -151,12 +155,10 @@ models:
         data_tests: [not_null]
       - name: margem_normal_comprovante
         data_type: varchar
-        description: Comprovante/regra de origem exigido para aplicação da margem
-          de preferência normal.
+        description: '{{ doc("margem_normal_comprovante") }}'
       - name: margem_normal_pct
         data_type: double
-        description: Percentual da margem de preferência normal, já dividido por 100
-          (ex. 0.08 para 8%).
+        description: '{{ doc("margem_normal_pct") }}'
         data_tests:
           - not_null
           - dbt_utils.expression_is_true:
@@ -164,8 +166,7 @@ models:
                 expression: BETWEEN 0 AND 1
       - name: margem_adicional_comprovante
         data_type: varchar
-        description: Comprovante/regra de qualificação exigido para aplicação da margem
-          de preferência adicional (nulo quando o evento não prevê margem adicional).
+        description: '{{ doc("margem_adicional_comprovante") }}'
         data_tests:
           # margem_adicional_comprovante e margem_adicional_pct são preenchidos juntos
           # ou nulos juntos, como estão na planilha.
@@ -174,27 +175,20 @@ models:
                 expression: IS NULL = (margem_adicional_pct IS NULL)
       - name: margem_adicional_pct
         data_type: double
-        description: Percentual da margem de preferência adicional, já dividido por
-          100 (nulo quando o evento não prevê margem adicional).
+        description: '{{ doc("margem_adicional_pct") }}'
         data_tests:
           - dbt_utils.expression_is_true:
               arguments:
                 expression: IS NULL OR margem_adicional_pct BETWEEN 0 AND 1
       - name: margem_sustentabilidade_comprovante
         data_type: varchar
-        description: Comprovante da margem de sustentabilidade (sempre nulo nesta
-          fonte).
+        description: '{{ doc("margem_sustentabilidade_comprovante") }}'
       - name: margem_sustentabilidade_pct
         data_type: double
-        description: Percentual da margem de preferência de sustentabilidade, prevista
-          em lei e ainda não ativada (sempre nulo nesta fonte).
+        description: '{{ doc("margem_sustentabilidade_pct") }}'
       - name: grupo_de_produtos
         data_type: varchar
-        description: Categoria a que o produto pertence, atribuída informalmente (não
-          pertence necessariamente à Resolução). Para as resoluções CIIA-PAC, pode
-          indicar o anexo da resolução.
+        description: '{{ doc("grupo_de_produtos") }}'
       - name: comentario
         data_type: varchar
-        description: Comentário livre associado ao NCM na planilha de origem da resolução,
-          quando presente. Indica NCMs duplicadas na mesma resolução ou que deixaram
-          de existir entre uma resolução e a seguinte, por exemplo.
+        description: '{{ doc("comentario_margem") }}'

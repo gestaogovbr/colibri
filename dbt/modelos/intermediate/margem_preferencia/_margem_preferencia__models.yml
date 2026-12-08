@@ -2,14 +2,16 @@
 version: 2
 models:
   - name: int_margem__ncm_prefixos
-    description: >
-      Intervalos de vigência das margens de preferência (normal, adicional e de
-      sustentabilidade) por prefixo NCM, uma linha por comissão, prefixo e início
-      de vigência. Código repetido na mesma data fica com a maior margem. Na CICS,
-      cada resolução com lista revoga toda a lista anterior; na CIIA-PAC, um
-      intervalo só termina quando o mesmo prefixo é redefinido.
-      O prefixo_ncm pode ser um código NCM de 2, 4, 5, 6, 7 ou até mesmo o código
-      completo, com 8 dígitos, conforme apresentado na resolução CICS ou CIIA-PAC.
+    description: |
+      Intervalos de vigência das margens de preferência por prefixo NCM, uma linha por
+      comissão, prefixo e início de vigência. Código repetido na mesma data fica com a
+      maior margem. Na CICS, cada resolução com lista revoga toda a lista anterior; na
+      CIIA-PAC, um intervalo só termina quando o mesmo prefixo é redefinido. As duas
+      comissões são independentes.
+      O prefixo_ncm pode ter 2, 4, 5, 6, 7 ou 8 dígitos, conforme a resolução.
+      Atenção: data_fim e ativa não consideram a data de hoje. Uma resolução publicada e
+      ainda em vacatio legis já aparece como ativa.
+      {{ doc("limite_legal_margem") }}
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -58,11 +60,10 @@ models:
         description: Data de fim de vigência do intervalo (nula se ainda vigente).
       - name: margem_normal_comprovante
         data_type: varchar
-        description: Comprovante exigido para aplicação da margem de preferência normal.
+        description: '{{ doc("margem_normal_comprovante") }}'
       - name: margem_normal_pct
         data_type: double
-        description: Percentual da margem de preferência normal, já dividido por 100
-          (ex. 0.08 para 8%).
+        description: '{{ doc("margem_normal_pct") }}'
         data_tests:
           - not_null
           - dbt_utils.expression_is_true:
@@ -70,41 +71,40 @@ models:
                 expression: BETWEEN 0 AND 1
       - name: margem_adicional_comprovante
         data_type: varchar
-        description: Comprovante exigido para aplicação da margem de preferência adicional.
+        description: '{{ doc("margem_adicional_comprovante") }}'
       - name: margem_adicional_pct
         data_type: double
-        description: Percentual da margem de preferência adicional.
+        description: '{{ doc("margem_adicional_pct") }}'
       - name: margem_sustentabilidade_comprovante
         data_type: varchar
-        description: Comprovante exigido para aplicação da margem de preferência de
-          sustentabilidade.
+        description: '{{ doc("margem_sustentabilidade_comprovante") }}'
       - name: margem_sustentabilidade_pct
         data_type: double
-        description: Percentual da margem de preferência de sustentabilidade.
+        description: '{{ doc("margem_sustentabilidade_pct") }}'
       - name: grupo_de_produtos
         data_type: varchar
-        description: Categoria a que o produto pertence, atribuída informalmente (não
-          pertence necessariamente à Resolução). Para as resoluções CIIA-PAC, pode
-          indicar o anexo da resolução.
+        description: '{{ doc("grupo_de_produtos") }}'
       - name: comentario
         data_type: varchar
-        description: Comentário livre associado ao NCM na planilha de origem da resolução,
-          quando presente. Indica NCMs duplicadas na mesma resolução ou que deixaram
-          de existir entre uma resolução e a seguinte, por exemplo.
+        description: '{{ doc("comentario_margem") }}'
       - name: ultima
         data_type: boolean
         description: Indica se este é o intervalo mais recente (por data_inicio) para
-          a comissão e o prefixo_ncm.
+          a comissão e o prefixo_ncm, mesmo que já encerrado. Um prefixo retirado
+          por uma CICS nova fica com ultima verdadeiro e ativa falso.
         data_tests: [not_null]
       - name: ativa
         data_type: boolean
-        description: Indica se este intervalo está atualmente vigente (é o mais recente
-          e data_fim é nula).
+        description: Intervalo mais recente e sem data de fim. Não compara com a data
+          de hoje, então inclui resolução ainda não vigente.
         data_tests: [not_null]
   - name: int_margem__ncm_vigencia
-    description: >
-      Início do período contínuo mais recente em que cada código NCM teve margem,
-      uma linha por comissão e NCM.
+    description: |
+      Início do período contínuo mais recente em que cada código NCM teve margem de
+      preferência, uma linha por comissão e NCM. Inclui códigos cuja cobertura já
+      terminou; para saber se há margem hoje, use os marts. Mudança de percentual ou do
+      prefixo que abrange o NCM não reinicia o período. A expansão dos prefixos usa a
+      tabela NCM atual, e um prefixo que não consta nela entra como está na resolução.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -116,8 +116,8 @@ models:
         data_tests: [not_null]
       - name: ncm
         data_type: varchar
-        description: Código NCM completo (8 dígitos) ou, se o prefixo não consta na
-          NCM, o próprio prefixo.
+        description: Código NCM completo (8 dígitos) ou, se o prefixo listado não
+          consta na NCM vigente, o próprio prefixo.
         data_tests: [not_null]
       - name: resolucao_inicial
         data_type: varchar
