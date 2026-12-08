@@ -6,6 +6,9 @@ Uso (com o Python do ambiente, que traz o DuckDB 1.4.5):
 
     colibri lake ui-local <meu_target_dbt_local>
 
+O catálogo é anexado como somente leitura. Para alterá-lo, use --escrita. Em
+produção, a escrita exige digitar o nome do bucket de produção.
+
 ou, sem a CLI:
 
     python -m utils.abrir_lake_local <meu_target_dbt_local>
@@ -23,12 +26,13 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from string import Template
+from urllib.parse import urlparse
 
 import click
 import duckdb
 import yaml
 
-from utils.constantes import RAIZ_PROJETO
+from utils.constantes import BUCKET_PRODUCAO, RAIZ_PROJETO
 
 PASTA_PROFILES = os.path.join(RAIZ_PROJETO, "dbt")
 # O script não consegue alterar o ambiente do terminal que o chamou, então o
@@ -37,6 +41,7 @@ ARQUIVO_ULTIMO_TARGET = os.path.join(RAIZ_PROJETO, "dados", ".ultimo_target_lake
 PYPROJECT = os.path.join(RAIZ_PROJETO, "pyproject.toml")
 
 PROFILE_PADRAO = "colibri"
+TARGET_PRODUCAO = "prod"
 ORIGEM_INFORMADO = "informado"
 ORIGEM_ULTIMO = "ultimo"
 ORIGEM_PADRAO = "padrao"
@@ -166,6 +171,7 @@ def _mostrar_confirmacao(
     origem: str,
     varios_itens: bool,
     aviso_versao: str | None = None,
+    escrita: bool = False,
 ) -> None:
     """Imprime o resumo do que será aberto, destacando quando o target não foi informado."""
     largura = max(len(rotulo) for rotulo, _ in linhas)
@@ -195,12 +201,16 @@ def _mostrar_confirmacao(
         )
     if varios_itens:
         click.secho("  ! Só o primeiro item de attach e de secrets é usado.", fg="yellow")
+    if escrita:
+        click.secho(
+            "  ! Modo de ESCRITA: alterações mudam o catálogo local e podem gravar no data_path.", fg="red", bold=True
+        )
     if aviso_versao:
         primeira, *demais = aviso_versao.split("\n")
         click.secho(f"  ! {primeira}", fg="red", bold=True)
         for linha in demais:
             click.secho(f"    {linha}", fg="red")
-    if origem != ORIGEM_INFORMADO or varios_itens or aviso_versao:
+    if origem != ORIGEM_INFORMADO or varios_itens or escrita or aviso_versao:
         click.secho(regua, dim=True)
 
 
@@ -280,6 +290,24 @@ def abrir_conexao(config: ConfigTarget, somente_leitura: bool = True) -> duckdb.
     return con
 
 
+def _escreve_em_producao(config: ConfigTarget) -> bool:
+    """O target é o de produção ou grava os dados no bucket de produção (mesmo com outro nome)."""
+    return config.target == TARGET_PRODUCAO or urlparse(config.data_path).netloc == BUCKET_PRODUCAO
+
+
+def _confirmar(config: ConfigTarget, escrita: bool) -> None:
+    """Pede confirmação antes de abrir. Escrita em produção exige o nome do bucket digitado."""
+    if escrita and _escreve_em_producao(config):
+        click.secho("  ! Este target escreve em PRODUÇÃO.", fg="red", bold=True)
+        resposta = click.prompt(f"Digite '{BUCKET_PRODUCAO}' para confirmar", default="", show_default=False)
+        confirmado = resposta.strip() == BUCKET_PRODUCAO
+    else:
+        resposta = click.prompt("Confirma? [s/N]", default="n", show_default=False)
+        confirmado = resposta.strip().lower() in ("s", "sim", "y", "yes")
+    if not confirmado:
+        raise click.Abort()
+
+
 @click.command()
 @click.argument("target", required=False)
 @click.option("--profile", default=PROFILE_PADRAO, show_default=True, help="Profile do profiles.yml")
@@ -289,7 +317,8 @@ def abrir_conexao(config: ConfigTarget, somente_leitura: bool = True) -> duckdb.
     show_default=True,
     help="Pasta do profiles.yml (caminhos relativos do attach são resolvidos a partir dela)",
 )
-def main(target: str | None, profile: str, pasta_profiles: str) -> None:
+@click.option("--escrita", is_flag=True, help="Anexa o catálogo com permissão de escrita (padrão: somente leitura)")
+def main(target: str | None, profile: str, pasta_profiles: str, escrita: bool) -> None:
     """Abre a UI do DuckDB com o catálogo DuckLake de um target do dbt.
 
     TARGET é o target do dbt/profiles.yml (ex.: teste, dev, prod). Se omitido,
@@ -305,23 +334,24 @@ def main(target: str | None, profile: str, pasta_profiles: str) -> None:
             ("alias", alias),
             ("data_path", data_path),
             ("endpoint", config.segredo["endpoint"]),
+            ("modo", "leitura e escrita" if escrita else "somente leitura"),
             ("DuckDB", f"v{duckdb.__version__}"),
         ],
         target=target,
         origem=config.origem,
         varios_itens=config.varios_itens,
         aviso_versao=_verificar_versao_duckdb(),
+        escrita=escrita,
     )
-    resposta = click.prompt("Confirma? [s/N]", default="n", show_default=False)
-    if resposta.strip().lower() not in ("s", "sim", "y", "yes"):
-        raise click.Abort()
+    _confirmar(config, escrita)
 
-    con = abrir_conexao(config, somente_leitura=True)
+    con = abrir_conexao(config, somente_leitura=not escrita)
     con.sql("CALL start_ui()")
     _salvar_ultimo_target(profile, target)
 
     click.echo()
-    click.echo(f"UI aberta com o catálogo anexado como `{alias}` (somente leitura).")
+    modo = "leitura e escrita" if escrita else "somente leitura"
+    click.echo(f"UI aberta com o catálogo anexado como `{alias}` ({modo}).")
     click.echo(f"  target      : {target} (profile {profile})")
     click.echo(f"  catalogo    : {catalogo}")
     click.echo(f"  data_path   : {data_path}")
