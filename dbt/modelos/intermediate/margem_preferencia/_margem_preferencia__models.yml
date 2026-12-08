@@ -116,7 +116,8 @@ models:
         data_tests: [not_null]
       - name: ncm
         data_type: varchar
-        description: Código NCM completo (8 dígitos).
+        description: Código NCM completo (8 dígitos) ou, se o prefixo não consta na
+          NCM, o próprio prefixo.
         data_tests: [not_null]
       - name: resolucao_inicial
         data_type: varchar

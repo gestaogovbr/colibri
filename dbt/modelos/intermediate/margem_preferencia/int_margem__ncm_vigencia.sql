@@ -10,12 +10,13 @@
 WITH coberturas AS (
     SELECT
         d.comissao,
-        ncm.codigo AS ncm,
+        -- prefixo fora da NCM vigente entra como está na resolução
+        COALESCE(ncm.codigo, d.prefixo_ncm) AS ncm,
         d.resolucao,
         d.data_inicio,
         COALESCE(d.data_fim, DATE '9999-12-31') AS data_fim
     FROM {{ ref('int_margem__ncm_prefixos') }} AS d
-    JOIN {{ ref('int_ncm_prefixos') }} AS ncm
+    LEFT JOIN {{ ref('int_ncm_prefixos') }} AS ncm
         ON ncm.prefixo = d.prefixo_ncm
 ),
 

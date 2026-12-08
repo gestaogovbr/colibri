@@ -17,8 +17,14 @@ models:
     columns:
       - name: ncm
         data_type: varchar
-        description: Código NCM completo (8 dígitos) ao qual a margem se aplica.
+        description: Código NCM completo (8 dígitos) ao qual a margem se aplica. Quando
+          consta_na_ncm_vigente é falso, é o prefixo_ncm como está na resolução.
         data_tests: [not_null, dbt_utils.at_least_one]
+      - name: consta_na_ncm_vigente
+        data_type: boolean
+        description: Falso quando o prefixo listado na resolução não é encontrado
+          na tabela NCM (int_ncm_prefixos). A linha é mantida para a margem não desaparecer.
+        data_tests: [not_null]
       - name: resolucao_inicial
         data_type: varchar
         description: Resolução em que o NCM começou a ter margem no período contínuo
@@ -91,8 +97,14 @@ models:
     columns:
       - name: ncm
         data_type: varchar
-        description: Código NCM completo (8 dígitos) ao qual a margem se aplica.
+        description: Código NCM completo (8 dígitos) ao qual a margem se aplica. Quando
+          consta_na_ncm_vigente é falso, é o prefixo_ncm como está na resolução.
         data_tests: [not_null, dbt_utils.at_least_one]
+      - name: consta_na_ncm_vigente
+        data_type: boolean
+        description: Falso quando o prefixo listado na resolução não é encontrado
+          na tabela NCM (int_ncm_prefixos). A linha é mantida para a margem não desaparecer.
+        data_tests: [not_null]
       - name: resolucao_inicial
         data_type: varchar
         description: Resolução em que o NCM começou a ter margem no período contínuo
