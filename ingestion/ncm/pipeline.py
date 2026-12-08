@@ -3,7 +3,8 @@ Pipeline da NCM: baixa a NCM do Siscomex e grava no lake só o que mudou desde a
 anterior (ver ingestion/ncm/extract.py).
 
 Sem mudança, não roda o dbt nem envia nada ao bucket. Com mudança, o delta vai para
-um arquivo temporário, que o stg_ncm acrescenta ao lake e que é apagado em seguida.
+um arquivo temporário, que o stg_ncm__mudancas_codigos acrescenta ao lake e que é
+apagado em seguida.
 """
 
 import json
@@ -28,7 +29,7 @@ from utils.constantes import (
 from utils.criar_cliente import criar_cliente
 from utils.salvar_arquivo_no_bucket import salvar_arquivo_no_bucket
 
-MODELOS_DBT = "stg_ncm int_ncm__versoes_codigos int_ncm__prefixos"
+MODELOS_DBT = "stg_ncm__mudancas_codigos int_ncm__versoes_codigos int_ncm__prefixos"
 
 
 def _conectar_ao_estado() -> tuple[duckdb.DuckDBPyConnection, str | None]:

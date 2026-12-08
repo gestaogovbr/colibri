@@ -1,7 +1,7 @@
 ---
 version: 2
 models:
-  - name: stg_ncm
+  - name: stg_ncm__mudancas_codigos
     description: >
       Histórico de mudanças da Nomenclatura Comum do Mercosul (NCM), só com acréscimos.
       A cada execução, ingestion/ncm/pipeline.py baixa a NCM da API do Siscomex,
@@ -31,12 +31,13 @@ models:
         data_tests: [not_null]
   - name: int_ncm__versoes_codigos
     description: >
-      Versões de cada código NCM, montadas a partir do histórico de stg_ncm:
-      uma linha por código e mudança, com o período de validade (valido_de,
-      valido_ate) e a marca da versão vigente (is_current). Um código excluído
-      da NCM tem a última versão encerrada na carga em que deixou de vir na
-      API, e nenhuma versão vigente. A hierarquia completa (caminho, descrição
-      do capítulo) da NCM vigente está em int_ncm__prefixos.
+      Versões de cada código NCM, montadas a partir do histórico de
+      stg_ncm__mudancas_codigos: uma linha por código e mudança, com o período
+      de validade (valido_de, valido_ate) e a marca da versão vigente
+      (is_current). Um código excluído da NCM tem a última versão encerrada na
+      carga em que deixou de vir na API, e nenhuma versão vigente. A hierarquia
+      completa (caminho, descrição do capítulo) da NCM vigente está em
+      int_ncm__prefixos.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -110,14 +111,14 @@ models:
         description: >
           Descrições dos nós do capítulo até o subitem, separadas por " > ".
 unit_tests:
-  - name: int_ncm_duas_cargas_no_mesmo_dia
+  - name: int_ncm__versoes_codigos_duas_cargas_no_mesmo_dia
     description: >
       Duas cargas do NCM com 6h de diferença: a versão anterior deve fechar 1
       microssegundo antes da carga seguinte (valido_ate >= valido_de), e não 1 dia
       antes, o que deixaria valido_ate < valido_de.
     model: int_ncm__versoes_codigos
     given:
-      - input: ref('stg_ncm')
+      - input: ref('stg_ncm__mudancas_codigos')
         rows:
           - codigo: '01.01'
             descricao: Cavalos
@@ -139,14 +140,14 @@ unit_tests:
           valido_de: '2026-11-25 15:00:00+00'
           valido_ate:
           is_current: true
-  - name: int_ncm_codigo_excluido_e_reincluido
+  - name: int_ncm__versoes_codigos_codigo_excluido_e_reincluido
     description: >
       Um código excluído tem a última versão encerrada na carga da exclusão e não
       fica vigente; se voltar depois, ganha uma versão nova, vigente. Códigos sem
       mudança não ganham versões novas.
     model: int_ncm__versoes_codigos
     given:
-      - input: ref('stg_ncm')
+      - input: ref('stg_ncm__mudancas_codigos')
         rows:
           - codigo: 0101.21.00
             descricao: Reprodutores

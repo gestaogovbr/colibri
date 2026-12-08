@@ -8,8 +8,8 @@ lake e devolve só o delta, um registro por código que mudou:
   - alteração: código cuja descrição mudou;
   - exclusão: código que existia e deixou de vir na API (excluido = true).
 
-O estado do lake é a última linha de cada código em stg_ncm, que é o próprio
-histórico de deltas: não há manifesto, hash nem arquivo de controle à parte.
+O estado do lake é a última linha de cada código em stg_ncm__mudancas_codigos, que é o
+próprio histórico de deltas: não há manifesto, hash nem arquivo de controle à parte.
 A hierarquia (nível, capítulo, caminho) não é gravada: é derivada do código nos
 modelos intermediate, para que a mudança na descrição de um capítulo não gere
 uma alteração em cada um dos seus descendentes.
@@ -37,7 +37,7 @@ TIMEOUT_API = 120  # segundos; a resposta tem alguns MB
 # nova, é uma resposta quebrada, e gravá-la como delta excluiria milhares de códigos.
 MINIMO_CODIGOS = 10_000
 
-TABELA_ESTADO = "lake.main_staging.stg_ncm"
+TABELA_ESTADO = "lake.main_staging.stg_ncm__mudancas_codigos"
 
 
 def baixar_ncm() -> list[tuple[str, str]]:
@@ -73,10 +73,10 @@ def validar(ncm: list[tuple[str, str]]) -> list[tuple[str, str]]:
 
 
 def tem_estado(con: duckdb.DuckDBPyConnection) -> bool:
-    """stg_ncm existe no lake no formato de deltas (com a coluna excluido)?
+    """stg_ncm__mudancas_codigos existe no lake, com a coluna excluido?
 
-    Falso num lake novo e no lake que ainda tem o formato antigo (um snapshot inteiro
-    por carga): nos dois casos a carga é completa e substitui a tabela."""
+    Falso num lake novo e no lake que só tem a stg_ncm antiga (um snapshot inteiro por
+    carga), que este modelo substituiu: nos dois casos a carga é completa."""
     catalogo, schema, tabela = TABELA_ESTADO.split(".")
     return bool(
         con.execute(
@@ -116,7 +116,8 @@ def gravar_delta(
 ) -> dict[str, int]:
     """Grava em `destino` (parquet) o delta entre `ncm` e o `estado` e devolve as contagens.
 
-    `estado` é uma tabela com codigo, descricao, excluido e extraido_em (como stg_ncm).
+    `estado` é uma tabela com codigo, descricao, excluido e extraido_em
+    (como stg_ncm__mudancas_codigos).
 
     Com estado=None, compara com um estado vazio: todo código é uma inclusão.
     Não grava nada se não houver delta."""

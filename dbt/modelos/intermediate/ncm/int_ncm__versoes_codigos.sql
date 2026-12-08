@@ -3,8 +3,9 @@
     tags=['intermediate', 'ncm']
 ) }}
 
--- Versões de cada código NCM a partir do histórico de deltas (stg_ncm). Cada evento
--- abre uma versão e fecha a anterior do mesmo código; um evento de exclusão só fecha.
+-- Versões de cada código NCM a partir do histórico de deltas (stg_ncm__mudancas_codigos).
+-- Cada evento abre uma versão e fecha a anterior do mesmo código; um evento de exclusão
+-- só fecha.
 
 WITH versoes AS (
     SELECT
@@ -16,7 +17,7 @@ WITH versoes AS (
         -- inclusivo sem deixar valido_ate < valido_de quando duas cargas caem no mesmo dia.
         LEAD(extraido_em) OVER (PARTITION BY codigo ORDER BY extraido_em)
             - INTERVAL '1 microsecond' AS valido_ate
-    FROM {{ ref('stg_ncm') }}
+    FROM {{ ref('stg_ncm__mudancas_codigos') }}
 )
 
 SELECT

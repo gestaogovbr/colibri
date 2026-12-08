@@ -12,7 +12,7 @@
 {% set arquivo = var('ncm_delta', none) %}
 {% if arquivo is none and execute and flags.WHICH in ('run', 'build') %}
     {{ exceptions.raise_compiler_error(
-        "stg_ncm só roda pelo pipeline: colibri pipeline run --apenas ncm"
+        "stg_ncm__mudancas_codigos só roda pelo pipeline: colibri pipeline run --apenas ncm"
     ) }}
 {% endif %}
 
