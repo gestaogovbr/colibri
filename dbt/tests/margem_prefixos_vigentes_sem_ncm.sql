@@ -7,6 +7,6 @@ SELECT
     d.comissao,
     d.prefixo_ncm,
     d.resolucao
-FROM {{ ref('int_margem__ncm_prefixos') }} AS d
+FROM {{ ref('int_margem__vigencia_prefixos') }} AS d
 WHERE d.ativa
     AND d.prefixo_ncm NOT IN (SELECT prefixo FROM {{ ref('int_ncm_prefixos') }})

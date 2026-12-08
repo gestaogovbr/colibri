@@ -27,15 +27,17 @@ def lake(tmp_path):
     con.execute(f"ATTACH 'ducklake:{tmp_path}/meta.ducklake' AS lake (DATA_PATH '{tmp_path}/dados/')")
     con.execute("CREATE SCHEMA lake.main_staging")
     con.execute("CREATE TABLE lake.main_staging.stg_margem__resolucoes AS SELECT * FROM range(3) t(id)")
-    con.execute("CREATE TABLE lake.main_staging.stg_margem__eventos AS SELECT * FROM range(5) t(id)")
-    con.execute("CREATE VIEW lake.main_staging.uma_view AS SELECT * FROM lake.main_staging.stg_margem__eventos")
+    con.execute("CREATE TABLE lake.main_staging.stg_margem__itens_resolucao AS SELECT * FROM range(5) t(id)")
+    con.execute(
+        "CREATE VIEW lake.main_staging.uma_view AS SELECT * FROM lake.main_staging.stg_margem__itens_resolucao"
+    )
     con.execute("CREATE SCHEMA lake.main_marts")
     con.execute(
         """
         CREATE VIEW lake.main_marts.mrt_juncao AS
         WITH r AS (SELECT * FROM lake.main_staging.stg_margem__resolucoes)
         SELECT r.id, e.id AS id_evento
-        FROM r JOIN lake.main_staging.stg_margem__eventos AS e USING (id)
+        FROM r JOIN lake.main_staging.stg_margem__itens_resolucao AS e USING (id)
         """
     )
     con.execute(
@@ -43,7 +45,7 @@ def lake(tmp_path):
     )
     con.execute(
         "CREATE VIEW lake.main_marts.mrt_qualificada AS "
-        "SELECT stg_margem__eventos.id FROM lake.main_staging.stg_margem__eventos"
+        "SELECT stg_margem__itens_resolucao.id FROM lake.main_staging.stg_margem__itens_resolucao"
     )
     yield con
     con.close()
@@ -80,7 +82,7 @@ def test_cli_lista_stg_antes_de_int_e_mrt(lake, cli_com_lake):
 def test_modelos_do_pipeline_usa_as_tags_dos_modelos():
     modelos = bk.modelos_do_pipeline("margem-preferencia")
     assert "stg_margem__resolucoes" in modelos
-    assert "int_margem__ncm_prefixos" in modelos
+    assert "int_margem__vigencia_prefixos" in modelos
     assert "stg_ncm" not in modelos
 
 
@@ -98,12 +100,12 @@ def test_pipeline_desconhecido():
 
 def test_planejar_separa_tabelas_ausentes_e_traz_as_dependencias_da_view(lake):
     plano = bk.planejar(lake, ["stg_margem__resolucoes", "uma_view", "nao_existe"], "backups", "x")
-    assert {i.tabela for i in plano.itens} == {"stg_margem__resolucoes", "stg_margem__eventos"}
+    assert {i.tabela for i in plano.itens} == {"stg_margem__resolucoes", "stg_margem__itens_resolucao"}
     resolucoes = next(i for i in plano.itens if i.tabela == "stg_margem__resolucoes")
     assert resolucoes.schema_origem == "main_staging"
     assert resolucoes.destino == "stg_margem__resolucoes__x"
     assert resolucoes.motivo == "pedida"
-    eventos = next(i for i in plano.itens if i.tabela == "stg_margem__eventos")
+    eventos = next(i for i in plano.itens if i.tabela == "stg_margem__itens_resolucao")
     assert eventos.motivo == "dependência de main_staging.uma_view"
     assert [v.view for v in plano.views] == ["uma_view"]
     assert plano.ausentes == ["nao_existe"]
@@ -112,16 +114,16 @@ def test_planejar_separa_tabelas_ausentes_e_traz_as_dependencias_da_view(lake):
 
 
 def test_planejar_ignora_repetidas(lake):
-    plano = bk.planejar(lake, ["stg_margem__eventos", "stg_margem__eventos"], "backups", "x")
+    plano = bk.planejar(lake, ["stg_margem__itens_resolucao", "stg_margem__itens_resolucao"], "backups", "x")
     assert len(plano.itens) == 1
 
 
 def test_executar_cria_schema_e_copia(lake):
-    plano = bk.planejar(lake, ["stg_margem__resolucoes", "stg_margem__eventos"], "backups", "d1")
+    plano = bk.planejar(lake, ["stg_margem__resolucoes", "stg_margem__itens_resolucao"], "backups", "d1")
     bk.executar(lake, plano)
     assert _linhas(lake, "lake.backups.stg_margem__resolucoes__d1") == 3
-    assert _linhas(lake, "lake.backups.stg_margem__eventos__d1") == 5
-    assert bk.contar_linhas(lake, plano) == {"stg_margem__resolucoes__d1": 3, "stg_margem__eventos__d1": 5}
+    assert _linhas(lake, "lake.backups.stg_margem__itens_resolucao__d1") == 5
+    assert bk.contar_linhas(lake, plano) == {"stg_margem__resolucoes__d1": 3, "stg_margem__itens_resolucao__d1": 5}
 
 
 def test_executar_copia_a_versao_planejada(lake):
@@ -182,9 +184,9 @@ def test_view_vira_view_e_leva_as_tabelas_de_que_depende(lake):
             "WHERE table_catalog = 'lake' AND table_schema = 'backups'"
         ).fetchall()
     )
-    assert tipos == {"stg_margem__eventos__v1": "BASE TABLE", "uma_view__v1": "VIEW"}
+    assert tipos == {"stg_margem__itens_resolucao__v1": "BASE TABLE", "uma_view__v1": "VIEW"}
     assert _linhas(lake, "lake.backups.uma_view__v1") == 5
-    assert bk.contar_linhas(lake, plano) == {"stg_margem__eventos__v1": 5, "uma_view__v1": 5}
+    assert bk.contar_linhas(lake, plano) == {"stg_margem__itens_resolucao__v1": 5, "uma_view__v1": 5}
 
 
 def test_view_com_cte_e_join_le_as_copias(lake):
@@ -193,7 +195,7 @@ def test_view_com_cte_e_join_le_as_copias(lake):
     assert original
     assert lake.execute("SELECT * FROM lake.backups.mrt_juncao__v1 ORDER BY id").fetchall() == original
     # a view de backup não depende mais das tabelas originais
-    lake.execute("DELETE FROM lake.main_staging.stg_margem__eventos")
+    lake.execute("DELETE FROM lake.main_staging.stg_margem__itens_resolucao")
     lake.execute("DELETE FROM lake.main_staging.stg_margem__resolucoes")
     assert lake.execute("SELECT * FROM lake.backups.mrt_juncao__v1 ORDER BY id").fetchall() == original
 
@@ -201,7 +203,7 @@ def test_view_com_cte_e_join_le_as_copias(lake):
 def test_view_sobre_view_recria_toda_a_cadeia_e_as_colunas(lake):
     plano = _backup(lake, ["mrt_sobre_view"])
     assert [v.view for v in plano.views] == ["mrt_juncao", "mrt_sobre_view"]  # dependência antes de quem depende
-    assert {i.tabela for i in plano.itens} == {"stg_margem__resolucoes", "stg_margem__eventos"}
+    assert {i.tabela for i in plano.itens} == {"stg_margem__resolucoes", "stg_margem__itens_resolucao"}
     cols = [c[0] for c in lake.execute("SELECT * FROM lake.backups.mrt_sobre_view__v1").description]
     assert cols == ["a", "b"]
     assert _linhas(lake, "lake.backups.mrt_sobre_view__v1") == _linhas(lake, "lake.main_marts.mrt_sobre_view")
@@ -217,8 +219,8 @@ def test_view_com_coluna_qualificada_pelo_nome_da_tabela(lake):
 
 
 def test_pedir_a_tabela_e_a_view_nao_duplica(lake):
-    plano = _backup(lake, ["stg_margem__eventos", "uma_view"])
-    assert [i.tabela for i in plano.itens] == ["stg_margem__eventos"]
+    plano = _backup(lake, ["stg_margem__itens_resolucao", "uma_view"])
+    assert [i.tabela for i in plano.itens] == ["stg_margem__itens_resolucao"]
     assert plano.itens[0].motivo == "pedida"
 
 
@@ -243,7 +245,7 @@ def test_view_com_dependencia_ausente_e_erro(lake):
 def test_conflito_inclui_views(lake):
     _backup(lake, ["uma_view"])
     plano = bk.planejar(lake, ["uma_view"], "backups", "v1")
-    assert set(plano.conflitos) == {"uma_view__v1", "stg_margem__eventos__v1"}
+    assert set(plano.conflitos) == {"uma_view__v1", "stg_margem__itens_resolucao__v1"}
     bk.executar(lake, plano, substituir=True)
     assert _linhas(lake, "lake.backups.uma_view__v1") == 5
 
@@ -305,7 +307,7 @@ def test_cli_lake_backup_cria_e_envia_o_catalogo(lake, cli_com_lake):
             "lake",
             "backup",
             "stg_margem__resolucoes",
-            "stg_margem__eventos",
+            "stg_margem__itens_resolucao",
             "--bucket",
             "meu-bucket",
             "--sufixo",
@@ -315,7 +317,7 @@ def test_cli_lake_backup_cria_e_envia_o_catalogo(lake, cli_com_lake):
     )
     assert r.exit_code == 0, r.output
     assert _linhas(lake, "lake.backups.stg_margem__resolucoes__t1") == 3
-    assert _linhas(lake, "lake.backups.stg_margem__eventos__t1") == 5
+    assert _linhas(lake, "lake.backups.stg_margem__itens_resolucao__t1") == 5
     assert cli_com_lake == ["s3://meu-bucket/meta.ducklake"]
 
 
@@ -365,7 +367,7 @@ def test_cli_pipeline_backup_so_um_pipeline(lake, cli_com_lake):
     assert r.exit_code == 0, r.output
     # só as tabelas do pipeline que existem no catálogo de teste; as demais são avisadas como ausentes
     assert _linhas(lake, "lake.backups.stg_margem__resolucoes__t1") == 3
-    assert _linhas(lake, "lake.backups.stg_margem__eventos__t1") == 5
+    assert _linhas(lake, "lake.backups.stg_margem__itens_resolucao__t1") == 5
     assert "Não está no catálogo" in r.output
 
 

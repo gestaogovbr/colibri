@@ -11,13 +11,13 @@ models:
       resolução. Lido das abas 'resolucoes_cics' e 'resolucoes_ciiapac' da
       planilha de resoluções (variável margem_arquivo_resolucoes em dbt_project.yml).
       Inclui resoluções que não instituem margens (ex. regimentos internos), que
-      por isso não geram eventos em stg_margem__eventos. A data_inicio deste
-      modelo é repetida na data_inicio de stg_margem__eventos.
+      por isso não geram itens em stg_margem__itens_resolucao. A data_inicio deste
+      modelo é repetida na data_inicio de stg_margem__itens_resolucao.
     columns:
       - name: resolucao
         data_type: varchar
         description: Identificador da resolução, no formato '<comissão>_<número>'
-          (ex. 'cics_1', 'ciiapac_3'). Relaciona com stg_margem__eventos.resolucao.
+          (ex. 'cics_1', 'ciiapac_3'). Relaciona com stg_margem__itens_resolucao.resolucao.
         data_tests:
           - not_null
           - unique
@@ -51,7 +51,7 @@ models:
         description: Nome oficial da resolução, com número e data do ato (ex. 'Resolução
           SEGES-CICS/MGI Nº 1, de 2 de julho de 2024').
         data_tests: [not_null, unique]
-      - name: data
+      - name: data_assinatura
         data_type: date
         description: Data de assinatura do ato, a que aparece no nome da resolução.
         data_tests:
@@ -98,25 +98,26 @@ models:
         data_type: integer
         description: Número de linhas da lista de NCMs da resolução, conforme informado
           na planilha (0 nas que não listam NCMs). Conta linhas, e não prefixos distintos.
-          Deve ser igual ao número de linhas em stg_margem__eventos, exceto em ciiapac_1
-          e ciiapac_5, que tratam de conteúdo local e ficam fora daquele modelo.
+          Deve ser igual ao número de linhas em stg_margem__itens_resolucao, exceto
+          em ciiapac_1 e ciiapac_5, que tratam de conteúdo local e ficam fora daquele
+          modelo.
         data_tests:
           - not_null
           - dbt_utils.expression_is_true:
               arguments:
                 expression: '>= 0'
-  - name: stg_margem__eventos
+  - name: stg_margem__itens_resolucao
     description: |
-      Linhas das listas de NCMs das resoluções CICS e CIIA-PAC (macro margem_eventos), uma
+      Linhas das listas de NCMs das resoluções CICS e CIIA-PAC (macro margem_itens_resolucao), uma
       por linha da planilha, sem deduplicação. Cada linha habilita uma margem para um
       prefixo NCM a partir da vigência da resolução. O fim da vigência e a escolha entre
-      linhas repetidas são calculados em int_margem__ncm_prefixos.
+      linhas repetidas são calculados em int_margem__vigencia_prefixos.
       As Resoluções CIIA-PAC Nº 1 e 5 instituem requisito de conteúdo local, e não margem
       de preferência, por isso não entram aqui.
       Para incluir uma resolução nova: (1) cadastrá-la na aba resolucoes_cics ou
       resolucoes_ciiapac, com qtd_prefixos_ncm; (2) criar a aba res_<resolucao>, por
       exemplo res_cics_11; (3) acrescentar o identificador à lista resolucoes em
-      stg_margem__eventos.sql; (4) se o arquivo mudar de nome, atualizar
+      stg_margem__itens_resolucao.sql; (4) se o arquivo mudar de nome, atualizar
       margem_arquivo_resolucoes em dbt_project.yml. O teste margem_linhas_por_resolucao
       acusa uma resolução cadastrada que ficou fora da lista.
     data_tests:
@@ -124,15 +125,15 @@ models:
           arguments:
             combination_of_columns: [resolucao, num_linha]
     columns:
-      - name: id_evento_margem
+      - name: id_item_resolucao
         data_type: bigint
-        description: Identificador sequencial sintético do evento, gerado por ROW_NUMBER
+        description: Identificador sequencial sintético do item, gerado por ROW_NUMBER
           (não é uma chave natural nem estável entre execuções).
         data_tests: [not_null, unique]
       - name: resolucao
         data_type: varchar
-        description: Identificador da resolução (CICS ou CIIA-PAC) associada ao evento,
-          no mesmo formato de stg_margem__resolucoes.resolucao (ex. 'cics_1', 'ciiapac_3').
+        description: Identificador da resolução (CICS ou CIIA-PAC) do item, no mesmo
+          formato de stg_margem__resolucoes.resolucao (ex. 'cics_1', 'ciiapac_3').
         data_tests:
           - not_null
           - relationships:
@@ -145,13 +146,12 @@ models:
         data_tests: [not_null]
       - name: data_inicio
         data_type: date
-        description: Início de vigência da resolução associada ao evento (data_inicio
-          de stg_margem__resolucoes).
+        description: Início de vigência da resolução do item (data_inicio de stg_margem__resolucoes).
         data_tests: [not_null]
       - name: prefixo_ncm
         data_type: varchar
         description: Prefixo do código NCM (Nomenclatura Comum do Mercosul) ao qual
-          o evento se aplica.
+          o item se aplica.
         data_tests: [not_null]
       - name: margem_normal_comprovante
         data_type: varchar

@@ -13,7 +13,7 @@ SELECT
     trim(comissao) AS comissao,
     CAST(numero AS INT) AS numero,
     trim(nome) AS nome,
-    CAST(data AS DATE) AS data,
+    CAST(data AS DATE) AS data_assinatura,
     CAST(publicacao AS DATE) AS publicacao,
     CAST(vacatio_legis_dias AS INTEGER) AS vacatio_legis_dias,
     CAST(vigencia_inicio AS DATE) AS data_inicio,

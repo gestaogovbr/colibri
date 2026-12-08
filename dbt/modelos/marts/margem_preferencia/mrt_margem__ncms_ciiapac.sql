@@ -11,10 +11,10 @@ SELECT
     v.resolucao_inicial,
     v.vigente_desde,
     d.* EXCLUDE (comissao, ultima, ativa)
-FROM {{ ref('int_margem__ncm_prefixos') }} AS d
+FROM {{ ref('int_margem__vigencia_prefixos') }} AS d
 LEFT JOIN {{ ref('int_ncm__prefixos') }} AS ncm
     ON ncm.prefixo = d.prefixo_ncm
-JOIN {{ ref('int_margem__ncm_vigencia') }} AS v
+JOIN {{ ref('int_margem__inicio_cobertura_ncm') }} AS v
     ON v.comissao = d.comissao AND v.ncm = COALESCE(ncm.codigo, d.prefixo_ncm)
 WHERE d.comissao = 'ciiapac'
     AND d.ativa

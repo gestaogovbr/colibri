@@ -1,7 +1,7 @@
 ---
 version: 2
 models:
-  - name: int_margem__ncm_prefixos
+  - name: int_margem__vigencia_prefixos
     description: |
       Intervalos de vigência das margens de preferência por prefixo NCM, uma linha por
       comissão, prefixo e início de vigência. Código repetido na mesma data fica com a
@@ -22,7 +22,7 @@ models:
           config:
             where: data_fim IS NOT NULL
       # ativa só pode ser true quando o intervalo ainda está aberto (data_fim nula),
-      # pela própria definição em int_margem__ncm_prefixos.sql
+      # pela própria definição em int_margem__vigencia_prefixos.sql
       - dbt_utils.expression_is_true:
           arguments:
             expression: NOT (ativa AND data_fim IS NOT NULL)
@@ -98,7 +98,7 @@ models:
         description: Intervalo mais recente e sem data de fim. Não compara com a data
           de hoje, então inclui resolução ainda não vigente.
         data_tests: [not_null]
-  - name: int_margem__ncm_vigencia
+  - name: int_margem__inicio_cobertura_ncm
     description: |
       Início do período contínuo mais recente em que cada código NCM teve margem de
       preferência, uma linha por comissão e NCM. Inclui códigos cuja cobertura já

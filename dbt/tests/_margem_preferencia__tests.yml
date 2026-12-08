@@ -3,7 +3,8 @@ version: 2
 data_tests:
   - name: margem_linhas_por_resolucao
     description: >
-      Cada resolução que lista prefixos está em stg_margem__eventos com o número de
+      Cada resolução que lista prefixos está em stg_margem__itens_resolucao com o
+      número de
       linhas informado em qtd_prefixos_ncm. Ficam de fora ciiapac_1 e ciiapac_5, de
       conteúdo local.
   - name: margem_prefixos_no_mart_cics

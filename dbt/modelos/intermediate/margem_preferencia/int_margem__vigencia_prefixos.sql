@@ -5,7 +5,7 @@
     contract={'enforced': true}
 ) }}
 
-WITH eventos AS (
+WITH itens AS (
     SELECT
         e.prefixo_ncm,
         e.resolucao,
@@ -20,7 +20,7 @@ WITH eventos AS (
         e.grupo_de_produtos,
         e.comentario,
         e.num_linha
-    FROM {{ ref('stg_margem__eventos') }} e
+    FROM {{ ref('stg_margem__itens_resolucao') }} e
     JOIN {{ ref('stg_margem__resolucoes') }} r
         ON e.resolucao = r.resolucao
 ),
@@ -28,7 +28,7 @@ WITH eventos AS (
 -- código repetido: vale a maior margem; resolucao e num_linha desempatam de forma determinística
 dedup AS (
     SELECT * EXCLUDE (num_linha)
-    FROM eventos
+    FROM itens
     QUALIFY ROW_NUMBER() OVER (
         PARTITION BY comissao, prefixo_ncm, data_inicio
         ORDER BY (

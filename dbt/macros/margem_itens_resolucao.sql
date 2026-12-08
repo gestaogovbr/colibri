@@ -1,4 +1,4 @@
-{% macro margem_eventos(resolucao) %}
+{% macro margem_itens_resolucao(resolucao) %}
     {% set aba = 'res_' ~ resolucao %}
     {% set path = 's3://' ~ var('bucket_arquivos') ~ '/raw/resolucoes_cics_e_ciia_pac/' ~ var('margem_arquivo_resolucoes') %}
 

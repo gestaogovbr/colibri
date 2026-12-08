@@ -15,7 +15,7 @@ WITH coberturas AS (
         d.resolucao,
         d.data_inicio,
         COALESCE(d.data_fim, DATE '9999-12-31') AS data_fim
-    FROM {{ ref('int_margem__ncm_prefixos') }} AS d
+    FROM {{ ref('int_margem__vigencia_prefixos') }} AS d
     LEFT JOIN {{ ref('int_ncm_prefixos') }} AS ncm
         ON ncm.prefixo = d.prefixo_ncm
 ),

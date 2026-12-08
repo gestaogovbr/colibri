@@ -14,7 +14,7 @@
 WITH base AS (
 
     {% for resolucao in resolucoes %}
-        {{ margem_eventos(resolucao) }}
+        {{ margem_itens_resolucao(resolucao) }}
         {{ "UNION ALL" if not loop.last }}
     {% endfor %}
 
@@ -22,7 +22,7 @@ WITH base AS (
 
 SELECT
     ROW_NUMBER() OVER (ORDER BY r.data_inicio, base.resolucao, base.num_linha)
-                                     AS id_evento_margem,
+                                     AS id_item_resolucao,
     base.resolucao,
     base.num_linha,
     r.data_inicio,
@@ -37,4 +37,4 @@ SELECT
     base.comentario
 FROM base
 JOIN {{ ref('stg_margem__resolucoes') }} AS r ON r.resolucao = base.resolucao
-ORDER BY id_evento_margem
+ORDER BY id_item_resolucao
