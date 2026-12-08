@@ -5,45 +5,25 @@
     tags=['staging', 'ncm']
 ) }}
 
-WITH raw_data AS (
-    SELECT * FROM read_csv_auto(
-        '../dados/ncm/ncm_silver_*.csv',
-        filename = true
-    )
-)
+{# Histórico de deltas da NCM: cada carga acrescenta só os códigos que mudaram.
+   O arquivo é gerado e apagado por ingestion/ncm/pipeline.py, que informa o caminho
+   em --vars ncm_delta. Sem ele, o modelo não grava nada: falha em run/build (um
+   --full-refresh vazio apagaria o histórico) e compila vazio no resto (docs, compile). #}
+{% set arquivo = var('ncm_delta', none) %}
+{% if arquivo is none and execute and flags.WHICH in ('run', 'build') %}
+    {{ exceptions.raise_compiler_error(
+        "stg_ncm só roda pelo pipeline: colibri pipeline run --apenas ncm"
+    ) }}
+{% endif %}
 
 SELECT
-    Codigo                  AS codigo,
-    Descricao               AS descricao,
-    Nivel                   AS nivel,
-    Caminho                 AS caminho,
-    Capitulo_Codigo         AS capitulo_codigo,
-    Capitulo_Descricao      AS capitulo_descricao,
-    Posicao_Codigo          AS posicao_codigo,
-    Posicao_Descricao       AS posicao_descricao,
-    Subposicao_1_Codigo     AS subposicao_1_codigo,
-    Subposicao_1_Descricao  AS subposicao_1_descricao,
-    Subposicao_2_Codigo     AS subposicao_2_codigo,
-    Subposicao_2_Descricao  AS subposicao_2_descricao,
-    Item_Codigo             AS item_codigo,
-    Item_Descricao          AS item_descricao,
-    Subitem_Codigo          AS subitem_codigo,
-    Subitem_Descricao       AS subitem_descricao,
-    filename                AS _source_file,
-    '{{ run_started_at.strftime("%Y-%m-%d %H:%M:%S") }}' AS _dbt_loaded_at
-FROM raw_data
-
-{# Em runs incrementais, insere só o arquivo gerado pelo extract nesta execução.
-   O basename em ncm_alteracoes.csv é comparado com CONTAINS(filename, ...) para
-   evitar problemas de separador de path entre Python e DuckDB no Windows. #}
-{% if is_incremental() %}
-WHERE EXISTS (
-    SELECT 1
-    FROM read_csv(
-        '../dados/alteracoes/ncm_alteracoes.csv',
-        header = true,
-        columns = {'arquivo_csv': 'VARCHAR'}
-    )
-    WHERE CONTAINS(raw_data.filename, arquivo_csv)
-)
+    codigo::VARCHAR          AS codigo,
+    descricao::VARCHAR       AS descricao,
+    excluido::BOOLEAN        AS excluido,
+    extraido_em::TIMESTAMPTZ AS extraido_em
+{% if arquivo is none %}
+FROM (SELECT NULL AS codigo, NULL AS descricao, NULL AS excluido, NULL AS extraido_em)
+WHERE false
+{% else %}
+FROM read_parquet('{{ arquivo }}')
 {% endif %}

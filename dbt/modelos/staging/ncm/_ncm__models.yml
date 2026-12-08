@@ -3,30 +3,40 @@ version: 2
 models:
   - name: stg_ncm
     description: >
-      Nomenclatura Comum do Mercosul (NCM) enriquecida com hierarquia,
-      acumulada por versão (incremental append). Cada arquivo CSV gerado por
-      ingestion/ncm/extract.py corresponde a uma versão do NCM baixada
-      da API do Siscomex. Histórico de versões preservado via _source_file.
+      Histórico de mudanças da Nomenclatura Comum do Mercosul (NCM), só com acréscimos.
+      A cada execução, ingestion/ncm/pipeline.py baixa a NCM da API do Siscomex,
+      compara com a última linha de cada código aqui e acrescenta só o que mudou:
+      códigos novos ou com descrição alterada (excluido falso) e códigos que deixaram
+      de vir na API (excluido verdadeiro). Sem mudança, nada é gravado. Só roda pelo
+      pipeline, que informa o arquivo do delta em --vars ncm_delta.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [codigo, extraido_em]
     columns:
       - name: codigo
-        description: Código NCM (pode conter pontos, ex. "01.06.32.00").
-        # Sem `unique`: o modelo é append e acumula uma linha por (código, versão).
+        description: Código NCM, com os pontos da fonte (ex. "0101.21.00").
         data_tests: [not_null]
       - name: descricao
-        description: Descrição do código NCM.
-      - name: nivel
-        description: Nível hierárquico (Capítulo, Posição, Subposição 1/2, Item, Subitem).
-      - name: caminho
-        description: Caminho completo da hierarquia do código até o nó atual.
-      - name: _source_file
-        description: Caminho do arquivo CSV de origem (inclui timestamp da versão).
+        description: Descrição do código a partir desta carga (nula na exclusão).
+        data_tests:
+          - not_null:
+              config:
+                where: NOT excluido
+      - name: excluido
+        description: Verdadeiro se o código deixou de vir na API nesta carga.
+        data_tests: [not_null]
+      - name: extraido_em
+        description: Momento da consulta à API que originou a mudança.
         data_tests: [not_null]
   - name: int_ncm__versoes_codigos
     description: >
-      Histórico de versões de cada código NCM, montado a partir de stg_ncm: uma linha
-      por código e carga, com o período de validade (valido_de, valido_ate) e a marca
-      da versão mais recente (is_current). Um código que deixa de vir numa carga nova
-      não é encerrado: sua última versão continua com is_current verdadeiro.
+      Versões de cada código NCM, montadas a partir do histórico de stg_ncm:
+      uma linha por código e mudança, com o período de validade (valido_de,
+      valido_ate) e a marca da versão vigente (is_current). Um código excluído
+      da NCM tem a última versão encerrada na carga em que deixou de vir na
+      API, e nenhuma versão vigente. A hierarquia completa (caminho, descrição
+      do capítulo) da NCM vigente está em int_ncm__prefixos.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -48,60 +58,35 @@ models:
                 where: is_current
       - name: descricao
         description: Descrição do código nesta versão.
-      - name: caminho
-        description: Caminho completo da hierarquia até o código.
       - name: nivel
-        description: Nível hierárquico (Capítulo, Posição, Subposição 1/2, Item, Subitem).
+        description: Nível hierárquico, pelo número de dígitos do código (Capítulo,
+          Posição, Subposição 1/2, Item, Subitem).
       - name: capitulo_codigo
-        description: Código do capítulo ancestral do item.
-      - name: capitulo_descricao
-        description: Descrição do capítulo ancestral.
-      - name: posicao_codigo
-        description: Código da posição (4 dígitos) ancestral.
-      - name: posicao_descricao
-        description: Descrição da posição (4 dígitos) ancestral.
-      - name: subposicao_1_codigo
-        description: Código da subposição de 1º nível (5 dígitos) ancestral.
-      - name: subposicao_1_descricao
-        description: Descrição da subposição de 1º nível (5 dígitos) ancestral.
-      - name: subposicao_2_codigo
-        description: Código da subposição de 2º nível (6 dígitos) ancestral.
-      - name: subposicao_2_descricao
-        description: Descrição da subposição de 2º nível (6 dígitos) ancestral.
-      - name: item_codigo
-        description: Código do item (7 dígitos) ancestral.
-      - name: item_descricao
-        description: Descrição do item (7 dígitos) ancestral.
-      - name: subitem_codigo
-        description: Código do subitem (8 dígitos) ancestral.
-      - name: subitem_descricao
-        description: Descrição do subitem (8 dígitos) ancestral.
+        description: Código do capítulo (2 primeiros dígitos).
       - name: valido_de
-        description: Momento (carga do NCM) a partir do qual esta versão do registro
-          é válida.
+        description: Momento da carga a partir da qual esta versão é válida.
         data_tests: [not_null]
       - name: valido_ate
         description: >
-          Momento até o qual esta versão do registro é válida, inclusive: 1 microssegundo
-          antes da carga seguinte (nulo se vigente).
+          Momento até o qual esta versão é válida, inclusive: 1 microssegundo
+          antes da carga seguinte que alterou ou excluiu o código (nulo se
+          vigente).
       - name: is_current
-        description: Indica se esta é a versão mais recente carregada para o código.
-          Não garante que ele ainda exista na NCM oficial.
+        description: Indica se esta versão está na NCM vigente (a última carga).
         data_tests: [not_null]
   - name: int_ncm__prefixos
     description: >
       Tabela de lookup prefixo→subitem: para cada código de prefixo NCM
       (capítulo 2 dígitos, posição 4, subposição 5/6, item 7), lista todos
-      os subitens (8 dígitos) que pertencem a ele. Derivada de
-      int_ncm__versoes_codigos via self-joins por prefixo de código (sem pontos),
-      usando as linhas com is_current.
+      os subitens (8 dígitos) que pertencem a ele. Derivada das linhas vigentes
+      (is_current) de int_ncm__versoes_codigos, cruzadas por prefixo de código
+      (sem pontos).
       Inclui o próprio subitem como prefixo de si mesmo. Um prefixo só aparece se
       existir como nó na NCM e tiver ao menos um subitem. Usada pelos marts de margem
       de preferência.
     data_tests:
-      # Os seis blocos do UNION ALL usam prefixos de comprimentos diferentes, então
-      # nenhum par (prefixo, codigo) pode sair repetido. Se sair, ou int_ncm__versoes_codigos ganhou
-      # mais de uma versão vigente para o mesmo código, ou um dos blocos mudou.
+      # Cada nó abrange um subitem uma única vez. Um par repetido indica que
+      # int_ncm__versoes_codigos ganhou mais de uma versão vigente para o mesmo código.
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [prefixo, codigo]
@@ -122,7 +107,8 @@ models:
       - name: capitulo_descricao
         description: Descrição do capítulo ancestral.
       - name: caminho
-        description: Caminho completo da hierarquia até o subitem.
+        description: >
+          Descrições dos nós do capítulo até o subitem, separadas por " > ".
 unit_tests:
   - name: int_ncm_duas_cargas_no_mesmo_dia
     description: >
@@ -135,21 +121,66 @@ unit_tests:
         rows:
           - codigo: '01.01'
             descricao: Cavalos
-            _source_file: ncm_1.csv
-            _dbt_loaded_at: '2026-11-25 09:00:00'
+            excluido: false
+            extraido_em: '2026-11-25 09:00:00+00'
           - codigo: '01.01'
             descricao: Cavalos vivos
-            _source_file: ncm_2.csv
-            _dbt_loaded_at: '2026-11-25 15:00:00'
+            excluido: false
+            extraido_em: '2026-11-25 15:00:00+00'
     expect:
       rows:
         - codigo: '01.01'
           descricao: Cavalos
-          valido_de: '2026-11-25 09:00:00'
-          valido_ate: '2026-11-25 14:59:59.999999'
+          valido_de: '2026-11-25 09:00:00+00'
+          valido_ate: '2026-11-25 14:59:59.999999+00'
           is_current: false
         - codigo: '01.01'
           descricao: Cavalos vivos
-          valido_de: '2026-11-25 15:00:00'
+          valido_de: '2026-11-25 15:00:00+00'
+          valido_ate:
+          is_current: true
+  - name: int_ncm_codigo_excluido_e_reincluido
+    description: >
+      Um código excluído tem a última versão encerrada na carga da exclusão e não
+      fica vigente; se voltar depois, ganha uma versão nova, vigente. Códigos sem
+      mudança não ganham versões novas.
+    model: int_ncm__versoes_codigos
+    given:
+      - input: ref('stg_ncm')
+        rows:
+          - codigo: 0101.21.00
+            descricao: Reprodutores
+            excluido: false
+            extraido_em: '2026-01-01 00:00:00+00'
+          - codigo: 0101.29.00
+            descricao: Outros
+            excluido: false
+            extraido_em: '2026-01-01 00:00:00+00'
+          - codigo: 0101.21.00
+            descricao:
+            excluido: true
+            extraido_em: '2026-02-01 00:00:00+00'
+          - codigo: 0101.21.00
+            descricao: Reprodutores
+            excluido: false
+            extraido_em: '2026-03-01 00:00:00+00'
+    expect:
+      rows:
+        - codigo: 0101.21.00
+          nivel: Subitem
+          capitulo_codigo: '01'
+          valido_de: '2026-01-01 00:00:00+00'
+          valido_ate: '2026-01-31 23:59:59.999999+00'
+          is_current: false
+        - codigo: 0101.21.00
+          nivel: Subitem
+          capitulo_codigo: '01'
+          valido_de: '2026-03-01 00:00:00+00'
+          valido_ate:
+          is_current: true
+        - codigo: 0101.29.00
+          nivel: Subitem
+          capitulo_codigo: '01'
+          valido_de: '2026-01-01 00:00:00+00'
           valido_ate:
           is_current: true
