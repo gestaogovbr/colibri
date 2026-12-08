@@ -1,5 +1,5 @@
 {% macro margem_eventos_cics(resolucao, anterior=none) %}
-    {% set aba = 'res_cics_' ~ resolucao.split('_')[-1] %}
+    {% set aba = 'res_' ~ resolucao %}
     {% set path = 's3://' ~ var('bucket_arquivos') ~ '/raw/resolucoes_cics_e_ciia_pac/' ~ var('margem_arquivo_resolucoes') %}
 
     -- Margens de conteúdo nacional:
@@ -36,7 +36,7 @@
         AND trim(margem_adicional) IS NOT NULL AND trim(margem_adicional) != ''
 
     {% if anterior %}
-    {% set aba_anterior = 'res_cics_' ~ anterior.split('_')[-1] %}
+    {% set aba_anterior = 'res_' ~ anterior %}
 
     UNION ALL
 

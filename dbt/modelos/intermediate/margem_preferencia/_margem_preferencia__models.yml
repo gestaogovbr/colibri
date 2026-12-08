@@ -44,6 +44,15 @@ models:
               arguments:
                 to: ref('stg_margem__resolucoes')
                 field: id
+      - name: comissao
+        data_type: varchar
+        description: Comissão que editou a resolução ('cics' ou 'ciiapac'), conforme
+          stg_margem__resolucoes.comissao.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [cics, ciiapac]
       - name: tipo_margem
         data_type: varchar
         description: Tipo de margem de preferência do intervalo.

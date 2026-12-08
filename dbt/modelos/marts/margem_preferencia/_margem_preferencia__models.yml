@@ -24,6 +24,14 @@ models:
         description: Identificador da resolução CICS que instituiu a margem vigente
           (ex. 'cics_1').
         data_tests: [not_null]
+      - name: comissao
+        data_type: varchar
+        description: Comissão que editou a resolução (sempre 'cics' neste mart).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [cics]
       - name: tipo_margem
         data_type: varchar
         description: Tipo de margem de preferência vigente.
@@ -92,6 +100,14 @@ models:
         description: Identificador da resolução CIIA-PAC que instituiu a margem vigente
           (ex. 'ciiapac_3').
         data_tests: [not_null]
+      - name: comissao
+        data_type: varchar
+        description: Comissão que editou a resolução (sempre 'ciiapac' neste mart).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [ciiapac]
       - name: tipo_margem
         data_type: varchar
         description: Tipo de margem de preferência vigente.

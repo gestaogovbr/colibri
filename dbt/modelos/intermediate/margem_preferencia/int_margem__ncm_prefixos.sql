@@ -9,6 +9,7 @@ WITH eventos AS (
     SELECT
         e.prefixo_ncm,
         e.resolucao,
+        r.comissao,
         e.tipo_margem,
         CAST(r.vigencia_inicio AS DATE) AS data_evento,
         e.tipo_evento_margem,
@@ -29,7 +30,7 @@ eventos_ordenados AS (
     SELECT
         *,
         LEAD(data_evento) OVER (
-            PARTITION BY starts_with(resolucao, 'cics'), prefixo_ncm, tipo_margem
+            PARTITION BY comissao, prefixo_ncm, tipo_margem
             -- desabilita antes de habilita no mesmo dia: evita que o LEAD do habilita aponte pro desabilita do mesmo dia
             ORDER BY data_evento, tipo_evento_margem ASC
         ) AS proxima_data_evento
@@ -40,6 +41,7 @@ intervalos AS (
     SELECT
         prefixo_ncm,
         resolucao,
+        comissao,
         tipo_margem,
         data_evento                    AS data_inicio,
         -- CAST necessário: DATE - INTERVAL retorna TIMESTAMP no DuckDB (issue #66)
@@ -62,7 +64,7 @@ numerados AS (
         -- tipo_margem na partição: os dois tipos podem valer para o mesmo prefixo,
         -- e cada um tem seu próprio intervalo mais recente/ativo
         ROW_NUMBER() OVER (
-            PARTITION BY starts_with(resolucao, 'cics'), prefixo_ncm, tipo_margem
+            PARTITION BY comissao, prefixo_ncm, tipo_margem
             ORDER BY data_inicio DESC
         ) AS rn
     FROM intervalos
@@ -77,7 +79,7 @@ marcadores AS (
 
 enumerated AS (
     SELECT *, ROW_NUMBER() OVER (
-        PARTITION BY starts_with(resolucao, 'cics'), prefixo_ncm, tipo_margem, data_inicio
+        PARTITION BY comissao, prefixo_ncm, tipo_margem, data_inicio
         -- COALESCE: margem_sustentabilidade_pct é sempre NULL e margem_adicional_pct pode
         -- ser; sem ele a soma vira NULL e a escolha fica arbitrária (como em stg_margem__eventos).
         -- resolucao desempata de forma determinística.
