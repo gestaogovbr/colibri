@@ -6,7 +6,8 @@ Uso (com o Python do ambiente, que traz o DuckDB 1.4.5):
 
     colibri lake ui-local <meu_target_dbt_local>
 
-O catálogo é anexado como somente leitura. Para alterá-lo, use --escrita.
+O catálogo é anexado como somente leitura. Para alterá-lo, use --escrita. Em
+produção, a escrita exige digitar o nome do bucket de produção.
 
 ou, sem a CLI:
 
@@ -25,12 +26,13 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from string import Template
+from urllib.parse import urlparse
 
 import click
 import duckdb
 import yaml
 
-from utils.constantes import RAIZ_PROJETO
+from utils.constantes import BUCKET_PRODUCAO, RAIZ_PROJETO
 
 PASTA_PROFILES = os.path.join(RAIZ_PROJETO, "dbt")
 # O script não consegue alterar o ambiente do terminal que o chamou, então o
@@ -39,6 +41,7 @@ ARQUIVO_ULTIMO_TARGET = os.path.join(RAIZ_PROJETO, "dados", ".ultimo_target_lake
 PYPROJECT = os.path.join(RAIZ_PROJETO, "pyproject.toml")
 
 PROFILE_PADRAO = "colibri"
+TARGET_PRODUCAO = "prod"
 ORIGEM_INFORMADO = "informado"
 ORIGEM_ULTIMO = "ultimo"
 ORIGEM_PADRAO = "padrao"
@@ -287,6 +290,24 @@ def abrir_conexao(config: ConfigTarget, somente_leitura: bool = True) -> duckdb.
     return con
 
 
+def _escreve_em_producao(config: ConfigTarget) -> bool:
+    """O target é o de produção ou grava os dados no bucket de produção (mesmo com outro nome)."""
+    return config.target == TARGET_PRODUCAO or urlparse(config.data_path).netloc == BUCKET_PRODUCAO
+
+
+def _confirmar(config: ConfigTarget, escrita: bool) -> None:
+    """Pede confirmação antes de abrir. Escrita em produção exige o nome do bucket digitado."""
+    if escrita and _escreve_em_producao(config):
+        click.secho("  ! Este target escreve em PRODUÇÃO.", fg="red", bold=True)
+        resposta = click.prompt(f"Digite '{BUCKET_PRODUCAO}' para confirmar", default="", show_default=False)
+        confirmado = resposta.strip() == BUCKET_PRODUCAO
+    else:
+        resposta = click.prompt("Confirma? [s/N]", default="n", show_default=False)
+        confirmado = resposta.strip().lower() in ("s", "sim", "y", "yes")
+    if not confirmado:
+        raise click.Abort()
+
+
 @click.command()
 @click.argument("target", required=False)
 @click.option("--profile", default=PROFILE_PADRAO, show_default=True, help="Profile do profiles.yml")
@@ -322,9 +343,7 @@ def main(target: str | None, profile: str, pasta_profiles: str, escrita: bool) -
         aviso_versao=_verificar_versao_duckdb(),
         escrita=escrita,
     )
-    resposta = click.prompt("Confirma? [s/N]", default="n", show_default=False)
-    if resposta.strip().lower() not in ("s", "sim", "y", "yes"):
-        raise click.Abort()
+    _confirmar(config, escrita)
 
     con = abrir_conexao(config, somente_leitura=not escrita)
     con.sql("CALL start_ui()")
