@@ -1,4 +1,4 @@
-# O que esperar do colibri
+# O que esperar do Colibri
 
 ## Data warehouse, data lake e lakehouse
 
@@ -27,11 +27,11 @@ o DuckLake mantém um catálogo que organiza essas tabelas para o usuário,
 sabendo consultá-las com a mesma praticidade de um banco relacional comum —
 com a vantagem adicional de guardar o histórico de versões de cada tabela.
 
-## Por que "mini" lakehouse?
+## Um lakehouse que roda no seu computador
 
 Diferente de um data warehouse ou lakehouse corporativo tradicional, que roda
 em um cluster de servidores dedicado, o Colibri é pensado para ser operado a
-partir do laptop de quem está analisando os dados — daí o "mini". Isso é
+partir do laptop de quem está analisando os dados. Isso é
 possível porque o DuckDB, o motor por trás do DuckLake, é um banco analítico
 *in-process*: ele processa consultas sobre bases de dados grandes usando os
 recursos da própria máquina do usuário, sem exigir um servidor de banco de

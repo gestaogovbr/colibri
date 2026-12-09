@@ -1,4 +1,4 @@
-# Guia do analista de dados do colibri
+# Guia do analista de dados do Colibri
 
 Este guia cobre o ritual de conexão ao lakehouse do Colibri para
 visualização, download de tabelas e consultas em SQL, R ou Python. Assume
@@ -52,7 +52,7 @@ Contagem de NCMs por resolução e tipo de margem:
 colibri lake query "SELECT resolucao, tipo_margem, count(*) AS ncms FROM lake.main_marts.mrt_margem__ncms_cics GROUP BY ALL ORDER BY 1, 2"
 ```
 
-No `download` basta o nome da tabela; o colibri descobre o schema:
+No `download` basta o nome da tabela; o Colibri descobre o schema:
 
 ```bash
 colibri lake download mrt_margem__ncms_cics
@@ -73,14 +73,16 @@ dbt:
 | Margens de preferência | `mrt_margem__ncms_cics`, `mrt_margem__ncms_ciiapac` | `main_marts` |
 | Tradutor CATMAT → NCM | `mrt_tradutor_catmat_ncm__mapeamento_ia` | `main_marts` |
 | NCM | `int_ncm`, `int_ncm_prefixos` | `main_intermediate` |
-| CATMAT | `stg_catmats` | `main_staging` |
 | Notas fiscais eletrônicas | `stg_nfe_cgu__nf`, `stg_nfe_cgu__itens`, `stg_nfe_cgu__eventos` | `main_staging` |
 | ComprasGOV (compras, itens e resultados) | `mrt_pncp_comprasgov_compras`, `mrt_pncp_comprasgov_itens`, `mrt_pncp_comprasgov_resultados`, e o histórico completo em `int_pncp_comprasgov__*` | `main_marts` e `main_intermediate` |
 
 ::: {.callout-warning}
-Os dados de origem do ComprasGOV foram descontinuados, e um novo pipeline
-será produzido para os dados novos. As tabelas acima vêm do pipeline atual.
+A fonte dos dados do ComprasGOV foi descontinuada pelo MGI, e um novo pipeline
+está sendo desenvolvido para a nova fonte. As tabelas acima trazem os dados
+extraídos até a descontinuação.
 :::
+
+As tabelas do CATMAT (catálogo de materiais) chegam em breve.
 
 A lista completa e atual é a do `colibri lake tables`. Use `colibri docs` para
 ver a documentação de todas as tabelas e colunas geradas pelos modelos dbt:

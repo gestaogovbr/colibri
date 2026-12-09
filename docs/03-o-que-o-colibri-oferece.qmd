@@ -1,4 +1,4 @@
-# O que o colibri oferece
+# O que o Colibri oferece
 
 O Ministério da Gestão e da Inovação em Serviços Públicos (MGI), em parceria
 com o Transparência Brasil e o Open Contracting Partnership (OCP), mantém a
@@ -24,7 +24,7 @@ instruções de consulta estão no [Guia do analista](06-guia-analista.qmd).
 |:-:|:----:|-----------|----------|
 | 1 | **Margens de preferência** | NCMs cobertas por margem de preferência em cada Resolução CICS e CIIA-PAC | Disponível |
 | 2 | **NCM** | Tabelas que facilitam o uso da Nomenclatura Comum do MERCOSUL | Disponível |
-| 3 | **CATMAT** | Catálogo de materiais utilizado no ComprasGov | Disponível; histórico semanal em breve |
+| 3 | **CATMAT** | Catálogo de materiais utilizado no ComprasGov | Em breve |
 | 4 | **Mapeamento CATMAT → NCM** | Mapeamento do catálogo de materiais para a NCM, feito manualmente e expandido por busca semântica com inteligência artificial | Disponível |
 | 5 | **NF-e do Executivo Federal** | Notas Fiscais Eletrônicas (NF-e) emitidas para o Executivo Federal durante a aquisição de bens, em uma tabela de notas fiscais, uma dos itens de cada nota e uma dos eventos | Disponível; camada tratada em breve |
 | 6 | **ComprasGov** | Microdados de compras, itens e resultados | Disponível, com o alerta abaixo |
@@ -32,8 +32,9 @@ instruções de consulta estão no [Guia do analista](06-guia-analista.qmd).
 ::: {.callout-warning}
 ## ComprasGov: dados de origem descontinuados
 
-Os dados de origem do ComprasGov foram descontinuados. As tabelas disponíveis
-vêm do pipeline atual, e um novo pipeline será produzido para os dados novos.
+A fonte desses dados foi descontinuada pelo MGI, e um novo pipeline está
+sendo desenvolvido para a nova fonte. As tabelas disponíveis
+continuam no lake, com os dados extraídos até a descontinuação.
 :::
 
 ### _Pipelines_ transparentes
@@ -130,8 +131,8 @@ Alguns comandos são exclusivos para desenvolvedores:
 
 ::: {.callout-note}
 Os nomes exatos de comandos e subcomandos evoluem com a CLI. Veja o
-[Guia do analista de dados do colibri](06-guia-analista.qmd) e o
-[Guia do desenvolvedor do colibri](05-guia-desenvolvedor.qmd) para a lista
+[Guia do analista de dados do Colibri](06-guia-analista.qmd) e o
+[Guia do desenvolvedor do Colibri](05-guia-desenvolvedor.qmd) para a lista
 de comandos efetivamente disponível hoje.
 :::
 
