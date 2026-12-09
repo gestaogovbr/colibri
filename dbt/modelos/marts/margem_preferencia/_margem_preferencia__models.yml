@@ -28,7 +28,7 @@ models:
       - name: consta_na_ncm_vigente
         data_type: boolean
         description: Falso quando o prefixo listado na resolução não é encontrado
-          na tabela NCM oficial vigente (int_ncm_prefixos). A linha é mantida para
+          na tabela NCM oficial vigente (int_ncm__prefixos). A linha é mantida para
           a margem não desaparecer, mas o código precisa ser conferido.
         data_tests: [not_null]
       - name: resolucao_inicial
@@ -111,7 +111,7 @@ models:
       - name: consta_na_ncm_vigente
         data_type: boolean
         description: Falso quando o prefixo listado na resolução não é encontrado
-          na tabela NCM oficial vigente (int_ncm_prefixos). A linha é mantida para
+          na tabela NCM oficial vigente (int_ncm__prefixos). A linha é mantida para
           a margem não desaparecer, mas o código precisa ser conferido.
         data_tests: [not_null]
       - name: resolucao_inicial
