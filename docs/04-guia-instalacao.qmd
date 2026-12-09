@@ -170,8 +170,8 @@ O Colibri distingue dois perfis de credencial, ambos configurados em
 ::: {.callout-important}
 Enquanto o Colibri está sendo testado, **ambas as credenciais ainda são
 concedidas apenas a usuários selecionados**. Se você não recebeu as suas,
-abra uma [issue no repositório](https://github.com/gestaogovbr/colibri/issues)
-pedindo acesso — ou monte seu próprio ambiente
+peça acesso pelo e-mail do Observatório,
+[seges.decs.observatorio@gestao.gov.br](mailto:seges.decs.observatorio@gestao.gov.br) — ou monte seu próprio ambiente
 apontando para um bucket S3 próprio, como descrito a seguir.
 :::
 
