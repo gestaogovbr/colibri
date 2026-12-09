@@ -7,6 +7,9 @@ vars:
   bucket_lake: colibri-prod
   bucket_arquivos: colibri-arquivos
   margem_arquivo_resolucoes: 2026-12-06 resolucoes_cics_e_ciia_pac.xlsx
+  # Separador dos níveis em int_ncm__prefixos.caminho. Não pode aparecer em nenhuma
+  # descrição da NCM (testado em int_ncm__versoes_codigos.descricao).
+  ncm_separador_caminho: ' > '
 model-paths: [modelos]
 models:
   colibri:

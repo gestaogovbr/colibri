@@ -47,6 +47,13 @@ models:
             expression: valido_ate >= valido_de
           config:
             where: valido_ate IS NOT NULL
+      # O separador de int_ncm__prefixos.caminho não pode aparecer numa descrição
+      # vigente: se aparecer, não dá mais para separar os níveis do caminho.
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: NOT CONTAINS(descricao, '{{ var("ncm_separador_caminho") }}')
+          config:
+            where: is_current
     columns:
       - name: codigo
         description: Código NCM, com os pontos da fonte (ex. "0101.21.00").
@@ -109,7 +116,8 @@ models:
         description: Descrição do capítulo ancestral.
       - name: caminho
         description: >
-          Descrições dos nós do capítulo até o subitem, separadas por " > ".
+          Descrições dos nós do capítulo até o subitem, separadas pela variável
+          ncm_separador_caminho do dbt_project.yml (hoje " > ").
 unit_tests:
   - name: int_ncm__versoes_codigos_duas_cargas_no_mesmo_dia
     description: >
