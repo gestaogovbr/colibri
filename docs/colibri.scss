@@ -132,7 +132,17 @@ body {
   overflow-x: clip;
 }
 
-// a logo já diz "Colibri": esconde o título repetido e deixa só os ícones ao lado
+// a logo já diz "Colibri": esconde o título repetido e deixa só os ícones, centralizados sob a logo
 .sidebar-title > a:first-child {
   display: none;
+}
+
+.sidebar-header .sidebar-title {
+  display: flex;
+  justify-content: center;
+}
+
+.sidebar-header .sidebar-tools-main {
+  margin-left: 0 !important;
+  justify-content: center;
 }
