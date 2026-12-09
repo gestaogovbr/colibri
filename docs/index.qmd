@@ -7,7 +7,7 @@ conexão direta a partir de R ou Python — sem exigir que cada pesquisador
 reescreva sua própria integração com APIs.
 
 Este book documenta o projeto de ponta a ponta: por que ele existe, o que o
-seu Produto Minimamente Viável (MVP) entrega, e como instalar, desenvolver e
+ele oferece, e como instalar, desenvolver e
 analisar dados nele. É voltado a quatro públicos:
 
 - **Pesquisadores, jornalistas e sociedade civil** que querem entender o que
@@ -28,8 +28,8 @@ analisar dados nele. É voltado a quatro públicos:
 2. **[O que esperar do colibri](02-o-que-esperar-do-colibri.qmd)** — data
    warehouse, data lake, lakehouse, e por que consultar dados públicos via
    API é uma barreira para estudos replicáveis.
-3. **[O Produto Minimamente Viável (MVP) do colibri](03-mvp-colibri.qmd)** —
-   o projeto do MVP, suas fontes de dados, arquitetura e parceiros de teste.
+3. **[O que o colibri oferece](03-o-que-o-colibri-oferece.qmd)** —
+   as fontes de dados disponíveis, a arquitetura e os parceiros de teste.
 4. **[Guia de instalação do colibri](04-guia-instalacao.qmd)** — passo a
    passo para instalar o ambiente no Windows ou no Mac.
 5. **[Guia do desenvolvedor do colibri](05-guia-desenvolvedor.qmd)** — o
