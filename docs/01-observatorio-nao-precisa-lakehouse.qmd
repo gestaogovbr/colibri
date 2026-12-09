@@ -41,20 +41,29 @@ a nova Lei de Licitações e Contratos, fez do desenvolvimento nacional
 sustentável um princípio (art. 5º) e um objetivo (art. 11, IV) das
 contratações públicas. Sobre essa base, o governo federal:
 
-- criou, em 2024, a Comissão Interministerial de Contratações Públicas para o
+- criou a Comissão Interministerial de Contratações Públicas para o
   Desenvolvimento Sustentável (CICS), pelo
-  [Decreto nº 11.890/2024](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2024/decreto/d11890.htm);
-- instituiu, em 2025, a **Estratégia Nacional de Contratações Públicas para o
+  [Decreto nº 11.890, de 22 de janeiro de 2024](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2024/decreto/d11890.htm),
+  que também regulamenta as margens de preferência;
+- instituiu a **Estratégia Nacional de Contratações Públicas para o
   Desenvolvimento Sustentável (ENCP)**, pelo
   [Decreto nº 12.771/2025](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/decreto/D12771.htm),
-  com um plano de ação de iniciativas, metas e indicadores nos eixos
-  econômico, social, ambiental e de gestão;
-- criou, em 2026, a **Diretoria de Estratégias em Contratações Públicas para o
+  organizada nos eixos econômico, social, ambiental e de gestão;
+- criou a **Diretoria de Estratégias em Contratações Públicas para o
   Desenvolvimento Sustentável (DECS)** do Ministério da Gestão e da Inovação
-  em Serviços Públicos (MGI), pelo Decreto nº 12.904/2026, que lhe atribui a
+  em Serviços Públicos (MGI), pelo Decreto nº 12.904, de 27 de março de 2026,
+  que lhe atribui a
   competência de "fomentar a criação e coordenar um observatório de compras
   públicas, em articulação com a Diretoria de Normas e Sistemas de Logística"
   (art. 25, IV).
+
+A ENCP reposiciona as compras públicas, historicamente pautadas pelo critério
+do "menor preço a qualquer custo", como instrumento de desenvolvimento: o uso
+estratégico e coordenado do poder de compra do Estado para estimular a
+produção e a inovação nacionais, promover emprego e inclusão social,
+fortalecer pequenas e médias empresas e impulsionar a transformação ecológica
+e digital do país. Entre os objetivos da estratégia está a **decisão informada
+por dados**.
 
 Monitorar a ENCP exige transformar registros administrativos de compras em
 indicadores consistentes e comparáveis. É esse o papel do Observatório de
