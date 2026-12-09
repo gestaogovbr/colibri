@@ -1,17 +1,25 @@
-# colibri
-![](colibri_fundo_verde.png)
-Mini data lakehouse do Observatório de Contratações Públicas
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/img/colibri_vinculo_negativa.svg">
+  <img src="site/img/colibri_vinculo_colorida.svg" alt="Colibri, do Observatório de Contratações Públicas" width="480">
+</picture>
 
-Este README é o caminho mais curto para **instalar o colibri e consultar os dados**.
-A documentação completa está no site — instalação passo a passo, guia do analista
-(SQL, R, Python, DuckDB UI) e guia do desenvolvedor:
-**https://gestaogovbr.github.io/colibri/documentacao/**
+O Colibri é o ambiente de dados das compras públicas do Observatório de Contratações
+Públicas, do Ministério da Gestão e da Inovação em Serviços Públicos (MGI): um lakehouse
+com bases de compras públicas tratadas e documentadas, prontas para consultar em SQL,
+Python ou R.
+
+- **Conheça o Colibri:** https://gestaogovbr.github.io/colibri/
+- **Documentação completa** — instalação passo a passo, guia do analista (SQL, R,
+  Python, DuckDB UI) e guia do desenvolvedor:
+  https://gestaogovbr.github.io/colibri/documentacao/
+
+Este README é o caminho mais curto para **instalar o Colibri e consultar os dados**.
 
 # Instalação
 
 ## 1. Python
 
-O colibri requer Python 3.12 ou superior.
+O Colibri requer Python 3.12 ou superior.
 
 Se ainda não tiver o Python instalado:
 
@@ -43,7 +51,7 @@ tela do instalador.
 
 ## 2. Clonar o repositório e criar o ambiente virtual
 
-Um ambiente virtual isola as dependências do colibri do resto do sistema. Crie-o
+Um ambiente virtual isola as dependências do Colibri do resto do sistema. Crie-o
 dentro da pasta do repositório, com o nome `env` — é o que o `.gitignore` e o
 restante da documentação assumem.
 
@@ -97,8 +105,9 @@ O arquivo tem dois perfis:
 - `colibri-token-desenvolvedor` — leitura e escrita, para rodar pipelines e alterar
   o lake. Só quem desenvolve precisa dele (veja [Para desenvolver](#para-desenvolver)).
 
-Enquanto o colibri está em fase de testes, as credenciais são concedidas pela equipe
-do projeto. Sem elas, é possível apontar o colibri para um bucket S3 próprio — veja
+Enquanto o Colibri está em fase de testes, as credenciais são concedidas pela equipe
+do projeto: peça a sua [abrindo uma issue](https://github.com/gestaogovbr/colibri/issues).
+Sem elas, é possível apontar o Colibri para um bucket S3 próprio — veja
 [Instalar o ambiente em um S3 próprio](https://gestaogovbr.github.io/colibri/documentacao/04-guia-instalacao.html#instalar-o-ambiente-em-um-s3-próprio).
 
 Pronto. Não há mais nada a baixar: os comandos `lake` buscam o catálogo do lake
@@ -115,6 +124,14 @@ colibri lake ui                         # abre a DuckDB UI no navegador, conecta
 
 ## No SQL, o nome completo; nos outros comandos, só o nome
 
+Os exemplos abaixo usam as compras do ComprasGov, uma das bases mais importantes do
+Colibri.
+
+> [!WARNING]
+> **ComprasGov:** a fonte desses dados foi descontinuada pelo MGI, e um novo pipeline
+> está sendo desenvolvido para a nova fonte. As tabelas `*_pncp_comprasgov_*` continuam
+> no lake, com os dados extraídos até a descontinuação.
+
 Numa consulta SQL a tabela precisa do caminho completo, `lake.<schema>.<tabela>`:
 
 ```bash
@@ -130,7 +147,7 @@ x Catalog Error: Table with name mrt_pncp_comprasgov_compras does not exist!
 Did you mean "lake.main_marts.mrt_pncp_comprasgov_compras"?
 ```
 
-No `download` basta o nome da tabela — o colibri descobre o schema:
+No `download` basta o nome da tabela — o Colibri descobre o schema:
 
 ```bash
 colibri lake download mrt_pncp_comprasgov_compras                                  # salva ./mrt_pncp_comprasgov_compras.parquet
@@ -147,19 +164,16 @@ Os schemas seguem as camadas do dbt:
 
 ## O que existe hoje
 
-Views em `lake.main_marts`:
+| Tema | Tabelas | Schema |
+|------|---------|--------|
+| Margens de preferência | `mrt_margem__ncms_cics`, `mrt_margem__ncms_ciiapac` — NCMs com margem de preferência em vigor, por resolução (CICS / CIIAPAC) | `main_marts` |
+| ComprasGov | `mrt_pncp_comprasgov_compras`, `mrt_pncp_comprasgov_itens`, `mrt_pncp_comprasgov_resultados` — versão atual de cada compra, item e resultado; o histórico de cada registro está em `int_pncp_comprasgov__*` | `main_marts` e `main_intermediate` |
+| Notas fiscais eletrônicas | `stg_nfe_cgu__nf`, `stg_nfe_cgu__itens`, `stg_nfe_cgu__eventos` — camada tratada em breve | `main_staging` |
+| NCM | `int_ncm`, `int_ncm_prefixos` | `main_intermediate` |
+| Tradutor CATMAT → NCM | `mrt_tradutor_catmat_ncm__mapeamento_ia` — classificação humana com apoio de IA | `main_marts` |
+| CATMAT | em breve | — |
 
-| Tabela | Conteúdo |
-|--------|----------|
-| `mrt_pncp_comprasgov_compras` | compras do ComprasGOV/PNCP — versão atual de cada compra |
-| `mrt_pncp_comprasgov_itens` | itens dessas compras — versão atual |
-| `mrt_pncp_comprasgov_resultados` | resultados dos itens — versão atual |
-| `mrt_margem__ncms_cics`, `mrt_margem__ncms_ciiapac` | NCMs com margem de preferência em vigor, por resolução (CICS / CIIAPAC) |
-| `mrt_tradutor_catmat_ncm__mapeamento_ia` | tradutor CATMAT → NCM (classificação humana com apoio de IA) |
-
-A lista completa e atual é a do `colibri lake tables`. O histórico de cada
-registro (todas as versões, não só a atual) está nas tabelas
-`int_pncp_comprasgov__*` em `main_intermediate`.
+A lista completa e atual é a do `colibri lake tables`.
 
 ## DuckDB UI
 
@@ -181,7 +195,8 @@ Todos os comandos `lake` aceitam `--bucket` (padrão `colibri-prod`) e `--segred
 # Validação
 
 Uma checagem rápida de sanidade: compras publicadas por ano, para comparar com o
-painel ["PNCP em Números"](https://pncp.gov.br/app/pncp-em-numeros).
+painel ["PNCP em Números"](https://pncp.gov.br/app/pncp-em-numeros). Como a fonte do
+ComprasGov foi descontinuada, os períodos posteriores à descontinuação ficam abaixo do painel.
 
 ```bash
 colibri lake query "SELECT substr(data_publicacao_pncp, 1, 4) AS ano, count(*) AS compras FROM lake.main_marts.mrt_pncp_comprasgov_compras GROUP BY 1 ORDER BY 1"
