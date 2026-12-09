@@ -103,7 +103,7 @@ o Colibri aprende com elas:
 O Colibri ocupa um lugar específico nesse conjunto:
 
 - é dedicado às **compras públicas** e às bases que ajudam a medir o seu efeito,
-  como a NCM, as notas fiscais e as margens de preferência, integradas entre si;
+  como a NCM, as notas fiscais e as resoluções CICS de margens de preferência, integradas entre si;
 - **atualiza** as tabelas a cada nova extração e guarda o **histórico de
   versões** de cada uma, em vez de publicar uma extração pontual;
 - roda no **computador de quem analisa**, com código e métodos abertos, sem
