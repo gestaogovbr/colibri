@@ -280,9 +280,15 @@ def cli_com_lake(lake, monkeypatch, tmp_path):
     """Faz a CLI usar o catálogo local e registra as chamadas a `fechar` (o envio ao bucket)."""
     fechadas = []
     (tmp_path / "cwd").mkdir()
-    monkeypatch.chdir(tmp_path / "cwd")  # sem meta.ducklake: a CLI não pede confirmação de sobrescrita
-    monkeypatch.setattr(cli_modulo, "_conectar_lake", lambda bucket, segredo: lake)
-    monkeypatch.setattr(dl, "fechar", lambda con, caminho_meta, segredo: fechadas.append(caminho_meta))
+    monkeypatch.chdir(tmp_path / "cwd")
+    copia = str(tmp_path / "copia" / "meta.ducklake")
+    monkeypatch.setattr(cli_modulo, "_conectar_lake", lambda bucket, segredo: (lake, copia))
+
+    def fechar(con, caminho_meta, segredo, catalogo_local):
+        assert catalogo_local == copia  # envia a cópia que foi baixada, não um arquivo da pasta atual
+        fechadas.append(caminho_meta)
+
+    monkeypatch.setattr(dl, "fechar", fechar)
     # a CLI fecha a conexão ao cancelar; o teste continua precisando dela depois
     monkeypatch.setattr(lake.__class__, "close", lambda self: None, raising=False)
     return fechadas
@@ -504,32 +510,16 @@ def test_cli_target_recusa_catalogo_remoto(target_local):
     assert "remoto" in r.output
 
 
-def test_cli_bucket_avisa_e_pergunta_antes_de_sobrescrever_o_catalogo_local(lake, cli_com_lake, tmp_path):
-    (tmp_path / "cwd" / "meta.ducklake").write_text("meu catálogo local")
-    args = ["lake", "backup", "stg_margem__resolucoes", "--bucket", "b", "--dry-run"]
-
-    r = CliRunner().invoke(cli_modulo.cli, args, input="n\n")
-    assert "Já existe um catálogo local" in r.output
-    assert "Operação cancelada" in r.output
-    assert "nada foi alterado" not in r.output  # nem chegou a baixar o catálogo
-
-    r = CliRunner().invoke(cli_modulo.cli, args, input="s\n")
-    assert r.exit_code == 0, r.output
-    assert "nada foi alterado" in r.output
-
-
-def test_cli_bucket_sim_avisa_mas_nao_pergunta(lake, cli_com_lake, tmp_path):
-    (tmp_path / "cwd" / "meta.ducklake").write_text("meu catálogo local")
-    r = CliRunner().invoke(cli_modulo.cli, ["lake", "backup", "stg_margem__resolucoes", "--bucket", "b", "--sim"])
-    assert r.exit_code == 0, r.output
-    assert "Já existe um catálogo local" in r.output
-    assert "Sobrescrever" not in r.output
-
-
-def test_cli_sem_catalogo_local_nao_pergunta(lake, cli_com_lake):
+def test_cli_bucket_nao_toca_no_catalogo_da_pasta_atual(lake, cli_com_lake, tmp_path):
+    # Com --bucket, o catálogo vai para uma pasta temporária: o meta.ducklake da pasta atual
+    # (o do target prod, na raiz do repositório) não é sobrescrito, e não há o que perguntar.
+    local = tmp_path / "cwd" / "meta.ducklake"
+    local.write_text("meu catálogo local")
     r = CliRunner().invoke(cli_modulo.cli, ["lake", "backup", "stg_margem__resolucoes", "--bucket", "b", "--dry-run"])
     assert r.exit_code == 0, r.output
-    assert "Já existe um catálogo local" not in r.output
+    assert "nada foi alterado" in r.output
+    assert "Sobrescrever" not in r.output
+    assert local.read_text() == "meu catálogo local"
 
 
 def test_cli_ajuda_dos_dois_comandos():

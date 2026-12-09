@@ -1,3 +1,4 @@
+import dataclasses
 import getpass
 import json
 import os
@@ -37,9 +38,11 @@ from utils.constantes import (
     BUCKET_DESENVOLVIMENTO,
     BUCKET_PRODUCAO,
     CAMINHO_SEGREDOS,
-    CATALOGO_LOCAL,
+    CHAVE_CATALOGO,
     NOME_SEGREDO_DESENVOLVEDOR,
     NOME_SEGREDO_VISUALIZADOR,
+    RAIZ_PROJETO,
+    TARGET_PRODUCAO,
 )
 
 console = Console()
@@ -387,8 +390,6 @@ META_ETAG_ORIGEM = "colibri-etag-origem"
 # Histórico de clonagens, gravado no bucket de destino: um arquivo por clonagem,
 # em _colibri_clones/<origem>/<data-hora UTC>-<id>.json (ex.: 2026-11-24T14-35-11.123456Z-a1b2c3.json)
 PREFIXO_REGISTRO_CLONES = "_colibri_clones/"
-# Catálogo do DuckLake, na raiz do bucket
-CHAVE_CATALOGO = "meta.ducklake"
 # Destinos que exigem digitar o nome do bucket para confirmar o clone, mesmo
 # com --yes, e o que se perderia neles
 BUCKETS_PROTEGIDOS = {
@@ -531,6 +532,27 @@ def _ha_quanto_tempo(momento: datetime) -> str:
     return f"há {minutos}min"
 
 
+def _baixar_catalogo_clonado(s3, lake, confirmar: bool = False) -> None:
+    """Baixa o meta.ducklake do bucket clonado para o catálogo local do target (`bucket clone --target`)."""
+    from utils.lake_do_target import baixar_catalogo_do_target
+
+    if confirmar and os.path.exists(lake.catalogo):
+        if not click.confirm(f"Substituir {lake.catalogo} pelo {CHAVE_CATALOGO} de {lake.bucket}?", default=False):
+            console.print("[yellow]Catálogo local mantido.[/yellow]")
+            return
+    # Baixa ao lado e só então substitui: se o bucket não tiver catálogo (ex.: clone com --prefixo),
+    # o catálogo local do target fica como estava.
+    temporario = dataclasses.replace(lake, catalogo=f"{lake.catalogo}.baixando")
+    if baixar_catalogo_do_target(temporario, s3):
+        os.replace(temporario.catalogo, lake.catalogo)
+        console.print(
+            f"[{VERDE}]+[/] Catálogo de [bold]{lake.bucket}[/bold] baixado para [bold]{lake.catalogo}[/bold]: "
+            f"pronto para [bold]dbt run --target {lake.target}[/bold]"
+        )
+    else:
+        console.print(f"[yellow]![/yellow] {lake.bucket} não tem {CHAVE_CATALOGO}: nada foi baixado.")
+
+
 @bucket.command("clone")
 @click.argument("bucket_origem", required=False)
 @click.argument("bucket_destino", required=False)
@@ -543,6 +565,12 @@ def _ha_quanto_tempo(momento: datetime) -> str:
 @click.option("--paralelismo", default=16, show_default=True, type=click.IntRange(min=1), help="Cópias simultâneas")
 @click.option("--dry-run", is_flag=True, help="Mostra o que seria copiado, pulado e apagado, sem alterar nada")
 @click.option("--yes", is_flag=True, help="Não pedir confirmação nem perguntar origem/destino/segredo")
+@click.option(
+    "--target",
+    default=None,
+    help="Target do dbt/profiles.yml que vai usar a cópia: o DESTINO passa a ser o bucket do data_path dele, "
+    "e o catálogo copiado é baixado para o arquivo do attach.path dele",
+)
 def clonar(
     bucket_origem: str | None,
     bucket_destino: str | None,
@@ -551,6 +579,7 @@ def clonar(
     paralelismo: int,
     dry_run: bool,
     yes: bool,
+    target: str | None,
 ):
     """
     Deixa o bucket de destino igual ao de origem.
@@ -578,6 +607,11 @@ def clonar(
     Se o destino for colibri-prod ou colibri-arquivos, é preciso digitar o
     nome do bucket para confirmar, mesmo com --yes.
 
+    Com --target, o destino é o bucket do data_path do target (se DESTINO for
+    informado, precisa ser o mesmo) e, ao final, o meta.ducklake do destino é
+    baixado para o catálogo local do target (ex.: meta_bruno.ducklake), pronto
+    para o `dbt run --target`. O target precisa de override_data_path: true.
+
     Cada clonagem é acrescentada ao histórico do destino, em
     _colibri_clones/<origem>/, com data e hora, quem rodou, prefixo e o
     resultado. Veja com: colibri bucket clone-status DESTINO. O histórico
@@ -585,6 +619,19 @@ def clonar(
     (destino já igual, --dry-run ou cancelamento) não entram no histórico.
     """
     interativo = _interativo() and not yes
+
+    lake_alvo = None
+    if target:
+        from utils.lake_do_target import resolver_lake
+
+        lake_alvo = resolver_lake(target)
+        if bucket_destino is None:
+            bucket_destino = lake_alvo.bucket
+        elif bucket_destino != lake_alvo.bucket:
+            raise click.UsageError(
+                f"O target '{lake_alvo.target}' usa o bucket {lake_alvo.bucket} (data_path {lake_alvo.data_path}), "
+                f"mas o destino informado é {bucket_destino}."
+            )
 
     if segredo is None:
         segredo = NOME_SEGREDO_DESENVOLVEDOR
@@ -662,10 +709,18 @@ def clonar(
         + f"\n[red]{len(a_apagar)}[/red] arquivo(s) que não existem na origem serão apagados de "
         f"[bold]{bucket_destino}[/bold] depois da cópia"
     )
+    if lake_alvo:
+        resumo += (
+            f"\nDepois, o [bold]{CHAVE_CATALOGO}[/bold] de [bold]{bucket_destino}[/bold] é baixado para "
+            f"[bold]{lake_alvo.catalogo}[/bold] (target {lake_alvo.target})"
+            + (", [red]substituindo o arquivo que já existe[/red]" if os.path.exists(lake_alvo.catalogo) else "")
+        )
     console.print(Panel(resumo, title="Resumo da clonagem", border_style="yellow"))
 
     if not a_copiar and not a_apagar:
         console.print(f"[{VERDE}]+[/] [bold]{bucket_destino}[/bold] já está igual a [bold]{bucket_origem}[/bold].")
+        if lake_alvo and not dry_run:
+            _baixar_catalogo_clonado(s3, lake_alvo, confirmar=interativo)
         return
 
     if dry_run:
@@ -773,7 +828,15 @@ def clonar(
         console.print(f"[red]x[/red] Falha ao apagar [bold]{erro.get('Key')}[/bold]: {erro.get('Message')}")
 
     chaves_falhas = {obj["Key"] for obj in falhas}
-    if any(obj["Key"] == CHAVE_CATALOGO and obj["Key"] not in chaves_falhas for obj in a_copiar):
+    if lake_alvo:
+        if CHAVE_CATALOGO in chaves_falhas:
+            console.print(
+                f"[red]x[/red] O {CHAVE_CATALOGO} não foi copiado; o catálogo local do target "
+                f"[bold]{lake_alvo.target}[/bold] não foi alterado. Rode o comando de novo."
+            )
+        else:
+            _baixar_catalogo_clonado(s3, lake_alvo)
+    elif any(obj["Key"] == CHAVE_CATALOGO and obj["Key"] not in chaves_falhas for obj in a_copiar):
         console.print(
             Panel(
                 f"O [bold]{CHAVE_CATALOGO}[/bold] copiado continua apontando para os parquets de "
@@ -855,11 +918,25 @@ def status_clone(bucket_destino: str, origem: str | None, limite: int, segredo: 
 
 
 def _conectar_lake(bucket: str, segredo: str):
+    """
+    Conecta ao lake do bucket com uma cópia do catálogo numa pasta temporária, apagada ao sair.
+
+    Nunca grava na pasta atual nem no catálogo local de um target do dbt: um `--bucket` qualquer
+    não sobrescreve o meta.ducklake do prod, nem o de um pipeline em andamento (#111, #152).
+    Devolve a conexão e o caminho da cópia, que os comandos de escrita passam a `dl.fechar()`.
+    """
+    import atexit
+    import shutil
+    import tempfile
+
     import utils.ducklake as dl
 
-    caminho_meta = f"s3://{bucket}/meta.ducklake"
+    pasta = tempfile.mkdtemp(prefix="colibri-catalogo-")
+    atexit.register(shutil.rmtree, pasta, ignore_errors=True)
+    catalogo_local = os.path.join(pasta, CHAVE_CATALOGO)
+    caminho_meta = f"s3://{bucket}/{CHAVE_CATALOGO}"
     data_path = f"s3://{bucket}/lake/"
-    return dl.conectar(caminho_meta, data_path, segredo)
+    return dl.conectar(caminho_meta, data_path, segredo, catalogo_local), catalogo_local
 
 
 def _config_target(target: str):
@@ -922,7 +999,7 @@ def _resolver_tabela(con, tabela: str) -> str | None:
 )
 def tabelas(bucket: str, segredo: str):
     """Lista as tabelas registradas no catalogo"""
-    con = _conectar_lake(bucket, segredo)
+    con, _ = _conectar_lake(bucket, segredo)
     rows = con.execute("""
         SELECT t.table_name,
                'tabela' AS tipo,
@@ -975,7 +1052,7 @@ def tabelas(bucket: str, segredo: str):
 )
 def lake_download(tabela: str, destino: str | None, bucket: str, segredo: str):
     """Baixa os parquets de uma tabela do catálogo para o disco"""
-    con = _conectar_lake(bucket, segredo)
+    con, _ = _conectar_lake(bucket, segredo)
     try:
         schema_name = _resolver_tabela(con, tabela)
     except Exception as e:
@@ -1014,7 +1091,7 @@ def lake_download(tabela: str, destino: str | None, bucket: str, segredo: str):
 )
 def query(sql: str, bucket: str, segredo: str):
     """Executa uma query SQL no lake"""
-    con = _conectar_lake(bucket, segredo)
+    con, _ = _conectar_lake(bucket, segredo)
     try:
         resultado = con.execute(sql).fetchdf()
     except Exception as e:
@@ -1043,7 +1120,7 @@ def query(sql: str, bucket: str, segredo: str):
 )
 def ui(bucket: str, segredo: str):
     """Abre DuckDB UI conectado ao catálogo"""
-    con = _conectar_lake(bucket, segredo)
+    con, _ = _conectar_lake(bucket, segredo)
     con.execute("CALL start_ui();")
     input("Pressione Enter para fechar o servidor e encerrar o script...")
 
@@ -1083,8 +1160,8 @@ def deletar_tabela(tabela: str, bucket: str, segredo: str):
         )
         return
 
-    caminho_meta = f"s3://{bucket}/meta.ducklake"
-    con = _conectar_lake(bucket, segredo)
+    caminho_meta = f"s3://{bucket}/{CHAVE_CATALOGO}"
+    con, catalogo_local = _conectar_lake(bucket, segredo)
 
     row = con.execute(
         """
@@ -1133,7 +1210,7 @@ def deletar_tabela(tabela: str, bucket: str, segredo: str):
             con.close()
             return
 
-    dl.fechar(con, caminho_meta, segredo)
+    dl.fechar(con, caminho_meta, segredo, catalogo_local)
     console.print(f"[{VERDE}]+[/] Tabela [bold]{schema_name}.{tabela}[/bold] removida do catálogo")
 
 
@@ -1226,18 +1303,8 @@ def _fazer_backup(
         con = _conectar_target(config)
         onde = f"no catálogo local do target [bold]{target}[/bold] ({config.catalogo}; dados em {config.data_path})"
     else:
-        caminho_meta = f"s3://{bucket}/meta.ducklake"
-        if os.path.exists(CATALOGO_LOCAL):
-            local = os.path.abspath(CATALOGO_LOCAL)
-            console.print(
-                f"[yellow]![/yellow] Já existe um catálogo local em [bold]{local}[/bold]. Com --bucket, o catálogo do "
-                f"bucket é baixado por cima dele, e o que há só no arquivo local se perde (inclusive com --dry-run)."
-            )
-            console.print("  Para usar o catálogo local como está, use --target; ou rode o comando de outra pasta.")
-            if not sim and not _confirma("Sobrescrever o catálogo local com o do bucket? [s/N]"):
-                console.print("[yellow]Operação cancelada.[/yellow]")
-                return
-        con = _conectar_lake(bucket, segredo)
+        caminho_meta = f"s3://{bucket}/{CHAVE_CATALOGO}"
+        con, catalogo_local = _conectar_lake(bucket, segredo)
         onde = f"no bucket [bold]{bucket}[/bold]"
 
     try:
@@ -1321,7 +1388,7 @@ def _fazer_backup(
         con.close()
         console.print("[dim]Catálogo local atualizado; nada foi enviado ao bucket.[/dim]")
     else:
-        dl.fechar(con, caminho_meta, segredo)
+        dl.fechar(con, caminho_meta, segredo, catalogo_local)
     for nome, n in linhas.items():
         console.print(f"[{VERDE}]+[/] [bold]{schema}.{nome}[/bold] [dim]({n:,} linhas)[/dim]")
 
@@ -1395,8 +1462,8 @@ def manutencao(dias: int, dry_run: bool, bucket: str, segredo: str):
     """Expira snapshots antigos e remove os arquivos órfãos do catálogo"""
     import utils.ducklake as dl
 
-    caminho_meta = f"s3://{bucket}/meta.ducklake"
-    con = _conectar_lake(bucket, segredo)
+    caminho_meta = f"s3://{bucket}/{CHAVE_CATALOGO}"
+    con, catalogo_local = _conectar_lake(bucket, segredo)
 
     def _executar(sql: str, params: list, titulo: str):
         resultado = con.execute(sql, params).fetchdf()
@@ -1455,7 +1522,7 @@ def manutencao(dias: int, dry_run: bool, bucket: str, segredo: str):
         con.close()
         return
 
-    dl.fechar(con, caminho_meta, segredo)
+    dl.fechar(con, caminho_meta, segredo, catalogo_local)
     console.print(f"[{VERDE}]+[/] Catálogo sincronizado de volta para o bucket")
 
 
@@ -1475,9 +1542,37 @@ def manutencao(dias: int, dry_run: bool, bucket: str, segredo: str):
     default=None,
     help="Rodar só um pipeline",
 )
-@click.option("--bucket", default=None, help="Bucket de destino (padrão: definido nas constantes)")
-def run(apenas: str | None, bucket: str | None):
-    """Roda o pipeline completo ou apenas um modulo"""
+@click.option(
+    "--target",
+    default=TARGET_PRODUCAO,
+    show_default=True,
+    help="Target do dbt/profiles.yml. Define o target do dbt, o bucket (o do data_path) e o catálogo local "
+    "(o do attach.path) que o pipeline baixa e envia",
+)
+# Removido: o bucket vem do target. Continua aceito só para explicar a mudança a quem o usar.
+@click.option("--bucket", default=None, hidden=True)
+def run(apenas: str | None, target: str, bucket: str | None):
+    """Roda o pipeline completo ou apenas um modulo
+
+    Tudo sai do TARGET do dbt/profiles.yml: o dbt roda nele, o catálogo é baixado de
+    s3://<bucket do data_path>/meta.ducklake para o arquivo do attach.path do target e,
+    ao final, enviado de volta. Para rodar numa cópia do lake, crie um target com o
+    data_path do bucket da cópia (ex.: o target teste do dbt/profiles_template.yml).
+    """
+    if bucket is not None:
+        raise click.UsageError(
+            "--bucket foi removido: o bucket agora vem do data_path do target. "
+            "Use --target com um target cujo data_path seja s3://<bucket>/lake/."
+        )
+    from utils.lake_do_target import resolver_lake
+
+    # Valida o target antes de rodar qualquer pipeline
+    lake = resolver_lake(target)
+    console.print(
+        f"[dim]target[/dim] [bold]{lake.target}[/bold]  [dim]bucket[/dim] {lake.bucket}  "
+        f"[dim]catálogo local[/dim] {lake.catalogo}"
+    )
+
     import ingestion.catmats.pipeline as catmats
     import ingestion.margem_preferencia.pipeline as margem_preferencia
     import ingestion.ncm.pipeline as ncm
@@ -1505,7 +1600,7 @@ def run(apenas: str | None, bucket: str | None):
     for nome in ordem:
         modulo, label = pipelines[nome]
         console.print(label)
-        modulo.main(bucket=bucket)
+        modulo.main(target=lake.target)
 
     console.print("[green]+[/green] Pipeline concluido.")
 
@@ -1564,20 +1659,35 @@ _MANIFESTOS = [
 ]
 
 
+# Pasta local dos manifestos (a mesma dos extratores)
+PASTA_MANIFESTOS = os.path.join(RAIZ_PROJETO, "dados", "manifestos")
+
+
 @cli.command("sincronizar")
+@click.option(
+    "--target",
+    default=None,
+    help="Target do dbt/profiles.yml  [padrão: o target padrão do profile, o mesmo do `dbt run` sem --target]",
+)
 @click.option("--segredo", default=NOME_SEGREDO_DESENVOLVEDOR, show_default=True)
-def sincronizar(segredo: str):
-    """Baixa os manifestos e o catálogo DuckLake do bucket para a máquina local"""
-    import os
-    from pathlib import Path
+def sincronizar(target: str | None, segredo: str):
+    """Baixa os manifestos e o catálogo DuckLake do bucket de um target para a máquina local
 
-    config = carregar_segredo(segredo)
-    bucket = config["bucket_lake"]
+    O bucket é o do data_path do target, e o catálogo (meta.ducklake no bucket) é gravado
+    no arquivo do attach.path do target (ex.: meta_dev.ducklake), pronto para o `dbt run`.
+    """
+    from utils.lake_do_target import resolver_lake
+
+    lake = resolver_lake(target)
+    bucket = lake.bucket
     s3 = _cliente(segredo)
-    raiz = Path(CATALOGO_LOCAL).parent
+    console.print(
+        f"[dim]target[/dim] [bold]{lake.target}[/bold]  [dim]bucket[/dim] {bucket}  "
+        f"[dim]catálogo local[/dim] {lake.catalogo}"
+    )
 
-    itens = [(nome, str(raiz / "dados" / "manifestos" / nome)) for nome in _MANIFESTOS] + [
-        ("meta.ducklake", CATALOGO_LOCAL),
+    itens = [(nome, os.path.join(PASTA_MANIFESTOS, nome)) for nome in _MANIFESTOS] + [
+        (CHAVE_CATALOGO, lake.catalogo),
     ]
 
     ausentes = []
