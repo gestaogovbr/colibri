@@ -106,7 +106,8 @@ O arquivo tem dois perfis:
   o lake. Só quem desenvolve precisa dele (veja [Para desenvolver](#para-desenvolver)).
 
 Enquanto o Colibri está em fase de testes, as credenciais são concedidas pela equipe
-do projeto: peça a sua [abrindo uma issue](https://github.com/gestaogovbr/colibri/issues).
+do projeto: peça a sua pelo e-mail do Observatório,
+[seges.decs.observatorio@gestao.gov.br](mailto:seges.decs.observatorio@gestao.gov.br).
 Sem elas, é possível apontar o Colibri para um bucket S3 próprio — veja
 [Instalar o ambiente em um S3 próprio](https://gestaogovbr.github.io/colibri/documentacao/04-guia-instalacao.html#instalar-o-ambiente-em-um-s3-próprio).
 
