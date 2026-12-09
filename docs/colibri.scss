@@ -28,10 +28,19 @@ $font-family-monospace: "Source Code Pro", Menlo, Consolas, monospace;
 $font-size-root: 17px;
 $headings-font-weight: 700;
 
+// callouts nas cores do manual das marcas; o aviso (warning) repete o componente "aviso" do portal.css
+$ferrugem: #B4472E; // paleta de gráficos do manual
+$callout-color-note: $azul;
+$callout-color-tip: $verde;
+$callout-color-important: $verde;
+$callout-color-warning: $amarelo;
+$callout-color-caution: $ferrugem;
+
 $sidebar-bg: $grafite-escuro;
 $sidebar-fg: #E6E8EA;
 $code-block-bg: $fundo-2;
 $code-color: $grafite-escuro;
+$cinza-claro: #C9CED3;
 
 /*-- scss:rules --*/
 
@@ -43,9 +52,25 @@ h1.title {
   font-size: clamp(2rem, 4vw, 2.6rem);
 }
 
+// títulos de seção com a "célula" verde do rótulo do portal, no lugar do sublinhado
 h2 {
-  border-bottom: 1px solid $linha;
-  padding-bottom: 0.25em;
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+h2::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: $verde;
+  margin-right: 12px;
+  vertical-align: 0.12em;
+}
+
+.header-section-number {
+  color: $texto-2;
 }
 
 // rótulo em caixa alta, como o slogan das logos
@@ -95,16 +120,116 @@ a {
 }
 
 // tabelas e callouts no tom do portal
+// tabelas como as do portal: cabeçalho em caixa alta pequena sobre fundo claro, linhas finas
 table thead th {
-  border-bottom: 2px solid $grafite;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: $texto-2;
+  background: $fundo-2;
+  border-bottom: 1px solid $linha !important;
 }
 
+table td,
+table th {
+  padding: 12px 16px !important;
+  border-color: $linha;
+}
+
+// abas (Mac / Linux, Windows): a ativa ganha o filete verde do Colibri
+.panel-tabset .nav-tabs .nav-link {
+  font-weight: 600;
+  color: $texto-2;
+  border: 0;
+  border-bottom: 3px solid transparent;
+}
+
+.panel-tabset .nav-tabs .nav-link.active {
+  color: $grafite;
+  background: transparent;
+  border-bottom-color: $verde;
+}
+
+// blocos de código escuros, com as cores do componente .codigo do portal
+div.sourceCode,
+div.sourceCode pre,
+div.sourceCode pre code {
+  background-color: $grafite-escuro;
+  color: #E6E8EA;
+}
+
+div.sourceCode {
+  border-radius: 6px;
+}
+
+// texto sem classe de destaque (o tema do Quarto o pinta de azul-petróleo)
+div.sourceCode code span {
+  color: #E6E8EA;
+}
+
+div.sourceCode code span.co,
+div.sourceCode code span.do,
+div.sourceCode code span.an,
+div.sourceCode code span.cv,
+div.sourceCode code span.in { color: #8A939B; font-style: normal; }
+div.sourceCode code span.kw,
+div.sourceCode code span.cf,
+div.sourceCode code span.bu,
+div.sourceCode code span.fu,
+div.sourceCode code span.ex,
+div.sourceCode code span.at { color: #7FB6F0; }
+div.sourceCode code span.st,
+div.sourceCode code span.ss,
+div.sourceCode code span.ch,
+div.sourceCode code span.sc,
+div.sourceCode code span.vs { color: #F5C842; }
+div.sourceCode code span.dv,
+div.sourceCode code span.bn,
+div.sourceCode code span.fl,
+div.sourceCode code span.cn,
+div.sourceCode code span.dt { color: #7DD3B0; }
+div.sourceCode code span.op,
+div.sourceCode code span.ot,
+div.sourceCode code span.va,
+div.sourceCode code span.pp,
+div.sourceCode code span.er,
+div.sourceCode code span.al,
+div.sourceCode code span.wa { color: #E6E8EA; }
+
+.code-copy-button,
+.code-copy-button > .bi {
+  color: $cinza-claro !important;
+}
+
+// rodapé escuro, como o do portal, com a linha iridescente no topo
+.nav-footer {
+  background: $grafite-escuro;
+  color: $cinza-claro;
+  border-top: 3px solid transparent;
+  border-image: linear-gradient(90deg, rgba(0, 190, 130, 0.9) 0%, rgba(20, 160, 170, 0.9) 60%, rgba(225, 40, 140, 0.9) 100%) 1;
+}
+
+.nav-footer a {
+  color: #fff;
+}
+
+// fundo do cabeçalho de cada callout; o do aviso é o #FFFBEA do portal.css
 .callout.callout-style-default.callout-warning > .callout-header {
-  background-color: rgba($amarelo, 0.14);
+  background-color: #FFFBEA;
 }
 
 .callout.callout-style-default.callout-note > .callout-header {
   background-color: rgba($azul, 0.08);
+}
+
+.callout.callout-style-default.callout-important > .callout-header,
+.callout.callout-style-default.callout-tip > .callout-header {
+  background-color: rgba($verde, 0.1);
+}
+
+.callout.callout-style-default.callout-caution > .callout-header {
+  background-color: rgba($ferrugem, 0.08);
 }
 
 // barra do Governo Federal: reserva a altura enquanto o componente carrega e não deixa a página passar da largura da tela
