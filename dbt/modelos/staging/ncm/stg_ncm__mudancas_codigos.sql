@@ -17,12 +17,24 @@
 {% endif %}
 
 SELECT
-    codigo::VARCHAR          AS codigo,
-    descricao::VARCHAR       AS descricao,
-    excluido::BOOLEAN        AS excluido,
-    extraido_em::TIMESTAMPTZ AS extraido_em
+    codigo::VARCHAR            AS codigo,
+    codigo_formatado::VARCHAR  AS codigo_formatado,
+    descricao::VARCHAR         AS descricao,
+    data_inicio::DATE          AS data_inicio,
+    data_fim::DATE             AS data_fim,
+    tipo_ato_inicio::VARCHAR   AS tipo_ato_inicio,
+    numero_ato_inicio::VARCHAR AS numero_ato_inicio,
+    ano_ato_inicio::INTEGER    AS ano_ato_inicio,
+    excluido::BOOLEAN          AS excluido,
+    extraido_em::TIMESTAMPTZ   AS extraido_em
 {% if arquivo is none %}
-FROM (SELECT NULL AS codigo, NULL AS descricao, NULL AS excluido, NULL AS extraido_em)
+FROM (
+    SELECT
+        NULL AS codigo, NULL AS codigo_formatado, NULL AS descricao,
+        NULL AS data_inicio, NULL AS data_fim,
+        NULL AS tipo_ato_inicio, NULL AS numero_ato_inicio, NULL AS ano_ato_inicio,
+        NULL AS excluido, NULL AS extraido_em
+)
 WHERE false
 {% else %}
 FROM read_parquet('{{ arquivo }}')

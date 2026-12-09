@@ -10,6 +10,9 @@ vars:
   # Separador dos níveis em int_ncm__prefixos.caminho. Não pode aparecer em nenhuma
   # descrição da NCM (testado em int_ncm__versoes_codigos.descricao).
   ncm_separador_caminho: ' > '
+  # A API da NCM informa 31/12/9999 como data_fim de um código sem fim de vigência
+  # previsto. Em int_ncm__versoes_codigos, datas depois desta ficam nulas.
+  ncm_data_fim_maxima: '2099-12-31'
 model-paths: [modelos]
 models:
   colibri:

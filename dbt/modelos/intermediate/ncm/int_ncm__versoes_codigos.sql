@@ -10,7 +10,13 @@
 WITH versoes AS (
     SELECT
         codigo,
+        codigo_formatado,
         descricao,
+        data_inicio,
+        data_fim,
+        tipo_ato_inicio,
+        numero_ato_inicio,
+        ano_ato_inicio,
         excluido,
         extraido_em AS valido_de,
         -- 1 microssegundo (a precisão do TIMESTAMP) antes da carga seguinte: mantém o fim
@@ -22,8 +28,9 @@ WITH versoes AS (
 
 SELECT
     codigo,
+    codigo_formatado,
     descricao,
-    CASE LENGTH(REPLACE(codigo, '.', ''))
+    CASE LENGTH(codigo)
         WHEN 2 THEN 'Capítulo'
         WHEN 4 THEN 'Posição'
         WHEN 5 THEN 'Subposição 1'
@@ -31,7 +38,15 @@ SELECT
         WHEN 7 THEN 'Item'
         WHEN 8 THEN 'Subitem'
     END                                  AS nivel,
-    LEFT(REPLACE(codigo, '.', ''), 2)    AS capitulo_codigo,
+    LEFT(codigo, 2)                      AS capitulo_codigo,
+    data_inicio,
+    -- A API usa uma data muito distante (31/12/9999) para "sem fim previsto"
+    CASE
+        WHEN data_fim <= DATE '{{ var("ncm_data_fim_maxima") }}' THEN data_fim
+    END                                  AS data_fim,
+    tipo_ato_inicio,
+    numero_ato_inicio,
+    ano_ato_inicio,
     valido_de,
     valido_ate,
     valido_ate IS NULL                   AS is_current

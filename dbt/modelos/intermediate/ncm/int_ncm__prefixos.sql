@@ -11,7 +11,7 @@
 -- item e o próprio subitem), todos os subitens (8 dígitos) que ele abrange.
 
 WITH nos AS (
-    SELECT REPLACE(codigo, '.', '') AS codigo, descricao, nivel
+    SELECT codigo, codigo_formatado, descricao, nivel
     FROM {{ ref('int_ncm__versoes_codigos') }}
     WHERE is_current AND nivel IS NOT NULL
 ),
@@ -23,9 +23,11 @@ subitens AS (
 -- Pares (nó, subitem) em que o nó abrange o subitem, incluindo o subitem consigo mesmo
 abrangencias AS (
     SELECT
-        no.codigo    AS prefixo,
-        no.descricao AS descricao_prefixo,
+        no.codigo           AS prefixo,
+        no.codigo_formatado AS prefixo_formatado,
+        no.descricao        AS descricao_prefixo,
         s.codigo,
+        s.codigo_formatado,
         s.descricao,
         s.nivel
     FROM subitens AS s
@@ -34,7 +36,9 @@ abrangencias AS (
 
 SELECT
     prefixo,
+    prefixo_formatado,
     codigo,
+    codigo_formatado,
     descricao,
     nivel,
     LEFT(codigo, 2)                                                        AS capitulo_codigo,
