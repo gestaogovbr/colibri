@@ -194,13 +194,19 @@ Rodar pipelines, escrever no bucket e manter o lake exigem o
 e, para não tocar a produção, um ambiente próprio. Os comandos:
 
 ```bash
-colibri pipeline run --apenas <fonte>   # ncm, pncp-comprasgov, catmats, nfe-cgu, margem-preferencia, tradutor-catmat-ncm
-colibri bucket <comando>                # list, download, upload, delete, purge
-colibri sincronizar                     # baixa manifestos e catálogo do bucket
+colibri pipeline run --apenas <fonte> [--target prod]  # ncm, pncp-comprasgov, catmats, nfe-cgu, margem-preferencia, tradutor-catmat-ncm
+colibri bucket <comando>                # list, download, upload, delete, purge, clone
+colibri sincronizar [--target dev]      # baixa manifestos e o catálogo do target, antes do `dbt run`
 colibri lake drop-table <tabela>        # exclusão lógica (recuperável via time travel)
 colibri lake maintenance                # expira snapshots antigos e apaga parquets órfãos
 colibri docs [--target prod]            # documentação dos modelos dbt (exige o dbt configurado)
 ```
+
+Os comandos que usam um catálogo local (`pipeline run`, `sincronizar`, `bucket clone
+--target`) o tiram de um target do `dbt/profiles.yml`: o bucket é o do `data_path` e o
+arquivo é o do `attach.path` (`meta.ducklake` no `prod`, `meta_dev.ducklake` no `dev`).
+No bucket, o catálogo se chama sempre `meta.ducklake`. Os comandos `lake --bucket` usam
+uma cópia temporária e não alteram nenhum desses arquivos.
 
 `colibri <comando> --help` mostra as opções. O passo a passo — instalação do dbt,
 ambiente de desenvolvimento, camadas, testes e checklist de PR — está no site:
