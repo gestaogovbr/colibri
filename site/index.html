@@ -93,7 +93,7 @@
         </div>
         <div class="tecnico">
           <span class="rotulo">Para quem é técnico</span>
-          <p style="margin-top:10px">O Colibri é um mini lakehouse feito com <a href="https://ducklake.select/">DuckLake</a>: tabelas em Parquet num bucket compatível com S3, um catálogo com versões e <i>time travel</i>, e modelos dbt organizados em camadas (staging, intermediate e marts).</p>
+          <p style="margin-top:10px">O Colibri é um lakehouse feito com <a href="https://ducklake.select/">DuckLake</a>: tabelas em Parquet num bucket compatível com S3, um catálogo com versões e <i>time travel</i>, e modelos dbt organizados em camadas (staging, intermediate e marts).</p>
           <p>As consultas rodam no <a href="https://duckdb.org/">DuckDB</a>, dentro do seu computador, sem servidor de banco de dados. Por isso um arquivo local, como uma planilha com sua lista de NCMs ou uma base confidencial que não pode ser publicada, entra no mesmo <code>JOIN</code> que as tabelas do Colibri.</p>
           <p>Os painéis usam o DuckDB compilado para o navegador (WebAssembly): o HTML traz os dados e o motor de consulta juntos.</p>
         </div>
@@ -116,9 +116,10 @@
           <thead><tr><th>Tema</th><th>O que tem</th><th>Fonte</th><th>Tabelas</th></tr></thead>
           <tbody>
             <tr><td data-l="Tema">Margens de preferência</td><td data-l="O que tem">Cada NCM de 8 dígitos com margem de preferência vigente: resolução, tipo de margem, datas de vigência e comprovantes exigidos.</td><td data-l="Fonte">Resoluções da CICS e da CIIAPAC</td><td data-l="Tabelas"><code>mrt_margem__ncms_cics</code><br><code>mrt_margem__ncms_ciiapac</code></td></tr>
+            <tr><td data-l="Tema">Compras do Compras.gov.br</td><td data-l="O que tem">Compras, itens e resultados das contratações do governo federal, com o histórico de versões de cada registro. A fonte desses dados foi descontinuada pelo MGI, e um novo pipeline está sendo desenvolvido para a nova fonte.<br><span class="etiqueta breve">Novo pipeline em breve</span></td><td data-l="Fonte">Compras.gov.br</td><td data-l="Tabelas"><code>mrt_pncp_comprasgov_compras</code><br><code>mrt_pncp_comprasgov_itens</code><br><code>mrt_pncp_comprasgov_resultados</code></td></tr>
             <tr><td data-l="Tema">Notas fiscais eletrônicas</td><td data-l="O que tem">Notas fiscais de compras de órgãos públicos federais, com itens, NCM, valores e eventos de cada nota.<br><span class="etiqueta breve">Camada tratada em breve</span></td><td data-l="Fonte">Portal da Transparência (CGU)</td><td data-l="Tabelas"><code>stg_nfe_cgu__nf</code><br><code>stg_nfe_cgu__itens</code><br><code>stg_nfe_cgu__eventos</code></td></tr>
             <tr><td data-l="Tema">NCM</td><td data-l="O que tem">A Nomenclatura Comum do Mercosul completa, com a hierarquia de capítulo a subitem e a descrição de cada nível.</td><td data-l="Fonte">Portal Único Siscomex</td><td data-l="Tabelas"><code>int_ncm</code><br><code>int_ncm_prefixos</code></td></tr>
-            <tr><td data-l="Tema">CATMAT</td><td data-l="O que tem">O catálogo de materiais usado nas compras do governo federal.<br><span class="etiqueta breve">Histórico semanal em breve</span></td><td data-l="Fonte">Compras.gov.br</td><td data-l="Tabelas"><code>stg_catmats</code></td></tr>
+            <tr><td data-l="Tema">CATMAT</td><td data-l="O que tem">O catálogo de materiais usado nas compras do governo federal.<br><span class="etiqueta breve">Em breve</span></td><td data-l="Fonte">Compras.gov.br</td><td data-l="Tabelas">Em breve</td></tr>
             <tr><td data-l="Tema">Tradutor CATMAT → NCM</td><td data-l="O que tem">Para cada material do CATMAT, o capítulo, a posição e o subitem NCM correspondentes, e o método usado no mapeamento, que pode ser assistido por IA.</td><td data-l="Fonte">Observatório de Contratações Públicas</td><td data-l="Tabelas"><code>mrt_tradutor_catmat_ncm__mapeamento_ia</code></td></tr>
           </tbody>
         </table>
