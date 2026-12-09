@@ -80,7 +80,10 @@ a {
 
 // barra lateral: logo com respiro e item ativo marcado com a célula verde do Colibri
 .sidebar-logo {
+  display: block;
+  width: 170px;
   max-width: 100%;
+  margin: 0 auto;
   padding: 4px 0 8px;
 }
 
