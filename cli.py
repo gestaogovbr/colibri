@@ -1,20 +1,42 @@
+import getpass
+import json
 import os
-from datetime import datetime
+import sys
+import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 import boto3
 import click
+import yaml
+from boto3.s3.transfer import TransferConfig
+from botocore.config import Config
 from botocore.exceptions import ClientError
 from rich import box
 from rich.console import Console
 from rich.padding import Padding
 from rich.panel import Panel
-from rich.progress import Progress, SpinnerColumn, TextColumn
+from rich.progress import (
+    BarColumn,
+    MofNCompleteColumn,
+    Progress,
+    SpinnerColumn,
+    TextColumn,
+    TimeElapsedColumn,
+)
 from rich.table import Table
 from rich.text import Text
 
+import utils.backup_lake as bk
+from utils.backup_lake import TAGS_PIPELINES
 from utils.carregar_segredo import carregar_segredo
 from utils.constantes import (
+    BUCKET_ARQUIVOS,
+    BUCKET_DESENVOLVIMENTO,
+    BUCKET_PRODUCAO,
+    CAMINHO_SEGREDOS,
     CATALOGO_LOCAL,
     NOME_SEGREDO_DESENVOLVEDOR,
     NOME_SEGREDO_VISUALIZADOR,
@@ -130,7 +152,7 @@ class ColibriGroup(click.Group):
         console.print(Padding(dica, (0, 0, 0, dica_pad)))
 
 
-def _cliente(nome_segredo: str):
+def _cliente(nome_segredo: str, max_conexoes: int = 10):
     c = carregar_segredo(nome_segredo)
     return boto3.client(
         "s3",
@@ -138,15 +160,22 @@ def _cliente(nome_segredo: str):
         aws_access_key_id=c["access_key"],
         aws_secret_access_key=c["secret_key"],
         region_name="auto",
+        config=Config(max_pool_connections=max_conexoes),
     )
 
 
 def _tamanho(bytes: int) -> str:
+    """Tamanho em unidades decimais (1 KB = 1000 B), como o painel do Cloudflare"""
     for unit in ["B", "KB", "MB", "GB"]:
-        if bytes < 1024:
+        if bytes < 1000:
             return f"{bytes:.1f} {unit}"
-        bytes /= 1024
+        bytes /= 1000
     return f"{bytes:.1f} TB"
+
+
+def _duracao(segundos: float) -> str:
+    minutos, segundos = divmod(int(segundos), 60)
+    return f"{minutos}min {segundos}s" if minutos else f"{segundos}s"
 
 
 def _cor_tamanho(bytes: int) -> str:
@@ -350,12 +379,514 @@ def upload(caminho_arquivo: str, bucket_name: str, segredo: str, chave: str | No
     console.print(f"[{VERDE}]+[/] Enviado: [bold]{chave}[/bold] [dim]({_tamanho(tamanho)})[/dim]")
 
 
+# Limite do CopyObject no S3/R2; acima disso a cópia precisa ser multipart.
+LIMITE_COPY_OBJECT = 5 * 1024**3
+# Metadado gravado no destino quando o ETag da cópia não bate com o da origem
+# (origem multipart ou cópia multipart), para reconhecer o arquivo como já copiado.
+META_ETAG_ORIGEM = "colibri-etag-origem"
+# Histórico de clonagens, gravado no bucket de destino: um arquivo por clonagem,
+# em _colibri_clones/<origem>/<data-hora UTC>-<id>.json (ex.: 2026-11-24T14-35-11.123456Z-a1b2c3.json)
+PREFIXO_REGISTRO_CLONES = "_colibri_clones/"
+# Catálogo do DuckLake, na raiz do bucket
+CHAVE_CATALOGO = "meta.ducklake"
+# Destinos que exigem digitar o nome do bucket para confirmar o clone, mesmo
+# com --yes, e o que se perderia neles
+BUCKETS_PROTEGIDOS = {
+    BUCKET_PRODUCAO: "o bucket de [bold]produção[/bold]",
+    BUCKET_ARQUIVOS: "o bucket de [bold]arquivos de origem[/bold] (planilhas que não existem em outro bucket)",
+}
+CABECALHOS_COPIADOS = ("ContentType", "CacheControl", "ContentDisposition", "ContentEncoding", "ContentLanguage")
+
+
+def _interativo() -> bool:
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def _listar_segredos() -> list[str]:
+    """Nomes dos segredos (chaves de primeiro nível) do .segredos.yml"""
+    try:
+        with open(CAMINHO_SEGREDOS, encoding="utf-8") as f:
+            return list(yaml.safe_load(f) or {})
+    except OSError:
+        return []
+
+
+def _listar_buckets(s3) -> list[str]:
+    """Buckets visíveis pela credencial; tokens restritos a buckets não podem
+    listar, então nesse caso caímos nos buckets conhecidos do projeto"""
+    try:
+        nomes = sorted(b["Name"] for b in s3.list_buckets().get("Buckets", []))
+    except ClientError:
+        nomes = []
+    return nomes or [BUCKET_PRODUCAO, BUCKET_DESENVOLVIMENTO, BUCKET_ARQUIVOS]
+
+
+def _escolher(titulo: str, opcoes: list[str], padrao: str, livre: bool = False) -> str:
+    """Mostra uma lista numerada e devolve a opção escolhida (por número ou
+    nome). Com `livre`, aceita também um nome fora da lista."""
+    console.print(f"\n[bold]{titulo}[/bold]")
+    for i, opcao in enumerate(opcoes, 1):
+        marca = " [dim](padrão)[/dim]" if opcao == padrao else ""
+        console.print(f"  [{AZUL}]{i}[/] {opcao}{marca}")
+    dica = "Número ou nome" if livre else "Número"
+    padrao_prompt = str(opcoes.index(padrao) + 1) if padrao in opcoes else None
+    while True:
+        resposta = click.prompt(dica, default=padrao_prompt).strip()
+        if resposta.isdigit() and 1 <= int(resposta) <= len(opcoes):
+            return opcoes[int(resposta) - 1]
+        if resposta in opcoes or (livre and resposta and not resposta.isdigit()):
+            return resposta
+        console.print("[red]x[/red] Opção inválida.")
+
+
+def _etag(obj: dict) -> str:
+    return obj["ETag"].strip('"')
+
+
+def _ja_copiado(s3, bucket_destino: str, origem: dict, destino: dict) -> bool:
+    """O objeto do destino é igual ao da origem? Compara tamanho e ETag; se o
+    ETag divergir, procura o ETag da origem gravado nos metadados do destino"""
+    if origem["Size"] != destino["Size"]:
+        return False
+    if _etag(origem) == _etag(destino):
+        return True
+    try:
+        meta = s3.head_object(Bucket=bucket_destino, Key=destino["Key"]).get("Metadata", {})
+    except Exception:
+        # Na dúvida, trata como diferente: o arquivo é copiado de novo
+        return False
+    return meta.get(META_ETAG_ORIGEM) == _etag(origem)
+
+
+def _copiar_objeto(s3, bucket_origem: str, bucket_destino: str, obj: dict, config_multipart) -> None:
+    chave = obj["Key"]
+    fonte = {"Bucket": bucket_origem, "Key": chave}
+    etag = _etag(obj)
+    # Só copia a versão que estava na listagem. Se o arquivo mudou na origem
+    # durante o clone (um pipeline rodando em produção, por exemplo), a cópia
+    # falha com PreconditionFailed e a próxima execução copia a versão nova.
+    # Sem isso, o meta.ducklake copiado poderia citar parquets que não estavam
+    # na listagem e, portanto, não foram copiados.
+    condicao = {"CopySourceIfMatch": obj["ETag"]}
+
+    # Caso comum: uma única requisição server-side, e o destino herda o ETag da origem
+    if obj["Size"] <= LIMITE_COPY_OBJECT and "-" not in etag:
+        s3.copy_object(Bucket=bucket_destino, Key=chave, CopySource=fonte, **condicao)
+        return
+
+    # Origem multipart ou acima de 5GB: o ETag do destino vai diferir do da
+    # origem. Regravamos os metadados com o ETag original para que a próxima
+    # execução reconheça o arquivo como já copiado.
+    cabecalho = s3.head_object(**fonte)
+    extra = {c: cabecalho[c] for c in CABECALHOS_COPIADOS if c in cabecalho}
+    extra["Metadata"] = {**cabecalho.get("Metadata", {}), META_ETAG_ORIGEM: etag}
+
+    if obj["Size"] <= LIMITE_COPY_OBJECT:
+        s3.copy_object(
+            Bucket=bucket_destino, Key=chave, CopySource=fonte, MetadataDirective="REPLACE", **extra, **condicao
+        )
+    else:
+        # Acima do limite do CopyObject: cópia multipart (UploadPartCopy), ainda server-side.
+        # O s3transfer repassa o CopySourceIfMatch para cada parte copiada.
+        s3.copy(fonte, bucket_destino, chave, ExtraArgs={**extra, **condicao}, Config=config_multipart)
+
+
+def _usuario() -> str:
+    try:
+        return getpass.getuser()
+    except Exception:
+        return "desconhecido"
+
+
+def _chave_registro_clone(origem: str) -> str:
+    # Data e hora UTC, com microssegundos, no nome: a ordem alfabética das chaves é
+    # a ordem cronológica. O sufixo aleatório evita que duas clonagens se sobrescrevam.
+    momento = datetime.now(UTC)
+    return f"{PREFIXO_REGISTRO_CLONES}{origem}/{momento:%Y-%m-%dT%H-%M-%S.%fZ}-{uuid.uuid4().hex[:6]}.json"
+
+
+def _gravar_registro_clone(s3, bucket_destino: str, registro: dict) -> None:
+    """Acrescenta a clonagem ao histórico do destino. Uma falha aqui só gera um
+    aviso: a cópia já terminou e não deve ser dada como falha por causa do registro"""
+    try:
+        s3.put_object(
+            Bucket=bucket_destino,
+            Key=_chave_registro_clone(registro["origem"]),
+            Body=json.dumps(registro, ensure_ascii=False, indent=2).encode("utf-8"),
+            ContentType="application/json",
+        )
+    except Exception as e:
+        console.print(f"[yellow]![/yellow] Não foi possível gravar o registro da clonagem: {e}")
+
+
+def _ha_quanto_tempo(momento: datetime) -> str:
+    segundos = max(int((datetime.now(FUSO) - momento).total_seconds()), 0)
+    dias, resto = divmod(segundos, 86400)
+    horas, resto = divmod(resto, 3600)
+    minutos = resto // 60
+    if dias:
+        return f"há {dias} dia(s) e {horas}h"
+    if horas:
+        return f"há {horas}h {minutos}min"
+    return f"há {minutos}min"
+
+
+@bucket.command("clone")
+@click.argument("bucket_origem", required=False)
+@click.argument("bucket_destino", required=False)
+@click.option("--segredo", default=None, help=f"Segredo do .segredos.yml  [padrão: {NOME_SEGREDO_DESENVOLVEDOR}]")
+@click.option(
+    "--prefixo",
+    default="",
+    help="Só considera objetos cuja chave comece com esse prefixo (ex.: lake/); vazio = bucket inteiro",
+)
+@click.option("--paralelismo", default=16, show_default=True, type=click.IntRange(min=1), help="Cópias simultâneas")
+@click.option("--dry-run", is_flag=True, help="Mostra o que seria copiado, pulado e apagado, sem alterar nada")
+@click.option("--yes", is_flag=True, help="Não pedir confirmação nem perguntar origem/destino/segredo")
+def clonar(
+    bucket_origem: str | None,
+    bucket_destino: str | None,
+    segredo: str | None,
+    prefixo: str,
+    paralelismo: int,
+    dry_run: bool,
+    yes: bool,
+):
+    """
+    Deixa o bucket de destino igual ao de origem.
+
+    Arquivos que já existem no destino com o mesmo conteúdo (mesmo tamanho e
+    ETag) são pulados, então rodar o comando de novo só copia o que mudou e
+    retoma uma clonagem interrompida. Arquivos que existem no destino mas não
+    na origem são apagados, só depois que a cópia termina: o destino nunca
+    fica vazio no meio do processo.
+
+    A cópia é feita no servidor, sem baixar nem subir dados. Cada arquivo de
+    até 5GB é copiado com uma única requisição (copy_object); só os maiores
+    que 5GB usam cópia multipart (s3.copy). Quando o ETag do destino não puder
+    ser igual ao da origem (origem enviada em partes ou arquivo acima de 5GB),
+    o ETag original é gravado no metadado colibri-etag-origem do destino.
+
+    Sem ORIGEM, DESTINO ou --segredo, o comando pergunta em uma lista
+    numerada. Fora de um terminal interativo, ou com --yes, usa os padrões:
+    colibri-prod -> colibri-dev com o segredo de desenvolvedor.
+
+    --prefixo restringe a cópia e a exclusão às chaves que começam com esse
+    valor (ex.: --prefixo lake/tabela sincroniza só aquela subpasta, sem tocar
+    no resto do bucket).
+
+    Se o destino for colibri-prod ou colibri-arquivos, é preciso digitar o
+    nome do bucket para confirmar, mesmo com --yes.
+
+    Cada clonagem é acrescentada ao histórico do destino, em
+    _colibri_clones/<origem>/, com data e hora, quem rodou, prefixo e o
+    resultado. Veja com: colibri bucket clone-status DESTINO. O histórico
+    nunca é copiado nem apagado pelo clone. Execuções que não alteram nada
+    (destino já igual, --dry-run ou cancelamento) não entram no histórico.
+    """
+    interativo = _interativo() and not yes
+
+    if segredo is None:
+        segredo = NOME_SEGREDO_DESENVOLVEDOR
+        if interativo:
+            segredo = _escolher("Segredo", _listar_segredos() or [segredo], segredo)
+
+    s3 = _cliente(segredo, max_conexoes=paralelismo + 10)
+
+    buckets = []
+    if interativo and (bucket_origem is None or bucket_destino is None):
+        buckets = _listar_buckets(s3)
+    if bucket_origem is None:
+        bucket_origem = BUCKET_PRODUCAO
+        if interativo:
+            bucket_origem = _escolher("Bucket de origem", buckets, BUCKET_PRODUCAO, livre=True)
+    if bucket_destino is None:
+        bucket_destino = BUCKET_DESENVOLVIMENTO
+        if interativo:
+            opcoes = [b for b in buckets if b != bucket_origem]
+            bucket_destino = _escolher("Bucket de destino", opcoes, BUCKET_DESENVOLVIMENTO, livre=True)
+
+    if bucket_origem == bucket_destino:
+        console.print("[red]x[/red] Origem e destino não podem ser o mesmo bucket.")
+        return
+
+    paginator = s3.get_paginator("list_objects_v2")
+
+    with Progress(
+        SpinnerColumn(style=AZUL),
+        TextColumn(f"[{AZUL}]Comparando arquivos..."),
+        transient=True,
+    ) as p:
+        p.add_task("")
+        # O histórico de clonagens é de cada bucket: nunca é copiado nem apagado como sobra
+        objetos_origem = [
+            obj
+            for page in paginator.paginate(Bucket=bucket_origem, Prefix=prefixo)
+            for obj in page.get("Contents", [])
+            if not obj["Key"].startswith(PREFIXO_REGISTRO_CLONES)
+        ]
+        objetos_destino = {
+            obj["Key"]: obj
+            for page in paginator.paginate(Bucket=bucket_destino, Prefix=prefixo)
+            for obj in page.get("Contents", [])
+            if not obj["Key"].startswith(PREFIXO_REGISTRO_CLONES)
+        }
+
+        if not objetos_origem:
+            p.stop()
+            console.print(f"[yellow]Bucket [bold]{bucket_origem}[/bold] vazio. Nada para clonar.[/yellow]")
+            return
+
+        # Só precisa de HEAD quando o tamanho bate mas o ETag não; fazemos em paralelo
+        em_ambos = [obj for obj in objetos_origem if obj["Key"] in objetos_destino]
+        with ThreadPoolExecutor(max_workers=paralelismo) as executor:
+            iguais = executor.map(
+                lambda obj: _ja_copiado(s3, bucket_destino, obj, objetos_destino[obj["Key"]]), em_ambos
+            )
+            chaves_iguais = {obj["Key"] for obj, igual in zip(em_ambos, iguais, strict=True) if igual}
+
+    chaves_origem = {obj["Key"] for obj in objetos_origem}
+    a_copiar = [obj for obj in objetos_origem if obj["Key"] not in chaves_iguais]
+    a_apagar = [{"Key": chave} for chave in objetos_destino if chave not in chaves_origem]
+    bytes_copiar = sum(obj["Size"] for obj in a_copiar)
+    bytes_pulados = sum(obj["Size"] for obj in objetos_origem) - bytes_copiar
+    grandes = sum(1 for obj in a_copiar if obj["Size"] > LIMITE_COPY_OBJECT)
+
+    resumo = (
+        f"De [{AZUL}]{bucket_origem}[/] para [{AZUL}]{bucket_destino}[/]"
+        + (f" [dim](prefixo {prefixo})[/dim]" if prefixo else "")
+        + f"\n[{VERDE}]{len(a_copiar)}[/] arquivo(s) serão copiados [dim]({_tamanho(bytes_copiar)})[/dim]"
+        + (f"[dim], {grandes} acima de 5GB via cópia multipart[/dim]" if grandes else "")
+        + f"\n[bold]{len(chaves_iguais)}[/bold] arquivo(s) iguais serão pulados "
+        f"[dim]({_tamanho(bytes_pulados)})[/dim]"
+        + f"\n[red]{len(a_apagar)}[/red] arquivo(s) que não existem na origem serão apagados de "
+        f"[bold]{bucket_destino}[/bold] depois da cópia"
+    )
+    console.print(Panel(resumo, title="Resumo da clonagem", border_style="yellow"))
+
+    if not a_copiar and not a_apagar:
+        console.print(f"[{VERDE}]+[/] [bold]{bucket_destino}[/bold] já está igual a [bold]{bucket_origem}[/bold].")
+        return
+
+    if dry_run:
+        console.print("[dim]--dry-run: nada foi alterado.[/dim]")
+        return
+
+    if bucket_destino in BUCKETS_PROTEGIDOS:
+        console.print(f"[red]![/red] O destino é {BUCKETS_PROTEGIDOS[bucket_destino]}.")
+        resposta = click.prompt(f"Digite '{bucket_destino}' para confirmar", default="", show_default=False)
+        if resposta.strip() != bucket_destino:
+            console.print("[yellow]Operação cancelada.[/yellow]")
+            return
+    elif not yes and not click.confirm("Continuar?", default=False):
+        console.print("[yellow]Operação cancelada.[/yellow]")
+        return
+
+    inicio = time.monotonic()
+    iniciado_em = datetime.now(FUSO)
+    config_multipart = TransferConfig(
+        multipart_threshold=LIMITE_COPY_OBJECT,
+        multipart_chunksize=256 * 1024**2,
+        max_concurrency=4,
+    )
+
+    falhas = []
+    if a_copiar:
+        with Progress(
+            SpinnerColumn(style=VERDE),
+            TextColumn(f"[{AZUL}]Copiando arquivos..."),
+            BarColumn(),
+            MofNCompleteColumn(),
+            TimeElapsedColumn(),
+        ) as p:
+            task = p.add_task("", total=len(a_copiar))
+            with ThreadPoolExecutor(max_workers=paralelismo) as executor:
+                futuros = {
+                    executor.submit(_copiar_objeto, s3, bucket_origem, bucket_destino, obj, config_multipart): obj
+                    for obj in a_copiar
+                }
+                for futuro in as_completed(futuros):
+                    obj = futuros[futuro]
+                    try:
+                        futuro.result()
+                    except Exception as e:
+                        falhas.append(obj)
+                        p.console.print(f"[red]x[/red] Falha ao copiar [bold]{obj['Key']}[/bold]: {e}")
+                    p.advance(task)
+
+    falhas_exclusao = []
+    if a_apagar:
+        with Progress(
+            SpinnerColumn(style="red"),
+            TextColumn(f"[red]Apagando {len(a_apagar)} arquivo(s) de {bucket_destino}..."),
+            TimeElapsedColumn(),
+            transient=True,
+        ) as p:
+            p.add_task("")
+            for i in range(0, len(a_apagar), 1000):
+                lote = a_apagar[i : i + 1000]
+                try:
+                    resposta = s3.delete_objects(Bucket=bucket_destino, Delete={"Objects": lote})
+                except Exception as e:
+                    # A requisição do lote inteiro falhou: registra cada arquivo e segue para o próximo lote
+                    falhas_exclusao.extend({"Key": obj["Key"], "Message": str(e)} for obj in lote)
+                    continue
+                falhas_exclusao.extend(resposta.get("Errors", []))
+
+    duracao = time.monotonic() - inicio
+    copiados = len(a_copiar) - len(falhas)
+    bytes_copiados = bytes_copiar - sum(obj["Size"] for obj in falhas)
+    apagados = len(a_apagar) - len(falhas_exclusao)
+
+    _gravar_registro_clone(
+        s3,
+        bucket_destino,
+        {
+            "iniciado_em": iniciado_em.isoformat(timespec="seconds"),
+            "concluido_em": datetime.now(FUSO).isoformat(timespec="seconds"),
+            "duracao_segundos": round(duracao, 1),
+            "usuario": _usuario(),
+            "origem": bucket_origem,
+            "destino": bucket_destino,
+            "prefixo": prefixo,
+            "copiados": copiados,
+            "bytes_copiados": bytes_copiados,
+            "pulados": len(chaves_iguais),
+            "apagados": apagados,
+            "falhas_copia": [obj["Key"] for obj in falhas],
+            "falhas_exclusao": [erro.get("Key") for erro in falhas_exclusao],
+        },
+    )
+
+    console.print(
+        f"[{VERDE}]+[/] [bold]{copiados}[/bold] arquivo(s) copiado(s) ([bold]{_tamanho(bytes_copiados)}[/bold]), "
+        f"[bold]{len(chaves_iguais)}[/bold] pulado(s), "
+        f"[bold]{apagados}[/bold] apagado(s) "
+        f"de [{AZUL}]{bucket_origem}[/] para [{AZUL}]{bucket_destino}[/] "
+        f"em [bold]{_duracao(duracao)}[/bold]"
+    )
+    if falhas:
+        console.print(
+            f"[red]![/red] {len(falhas)} arquivo(s) falharam ao copiar. Rode o comando de novo para tentar só esses."
+        )
+    for erro in falhas_exclusao:
+        console.print(f"[red]x[/red] Falha ao apagar [bold]{erro.get('Key')}[/bold]: {erro.get('Message')}")
+
+    chaves_falhas = {obj["Key"] for obj in falhas}
+    if any(obj["Key"] == CHAVE_CATALOGO and obj["Key"] not in chaves_falhas for obj in a_copiar):
+        console.print(
+            Panel(
+                f"O [bold]{CHAVE_CATALOGO}[/bold] copiado continua apontando para os parquets de "
+                f"[bold]{bucket_origem}[/bold] (ex.: s3://{bucket_origem}/lake/). Para rodar o dbt sobre a "
+                f"cópia, use um target com [bold]data_path: s3://{bucket_destino}/lake/[/bold] e "
+                "[bold]override_data_path: true[/bold], como o target teste do dbt/profiles_template.yml. "
+                f"Sem isso, os parquets novos seriam gravados em [bold]{bucket_origem}[/bold].",
+                title="Catálogo copiado",
+                border_style="yellow",
+            )
+        )
+
+    console.print(
+        Panel(
+            "O armazenamento é faturado por espaço usado e tempo armazenado. Quando os dados "
+            f"copiados para [bold]{bucket_destino}[/bold] não forem mais necessários, apague-os "
+            "(colibri bucket purge) para evitar pagar em dobro pelo mesmo dado.",
+            title="👀 De olho no faturamento... 💸",
+            border_style="dim",
+        )
+    )
+
+
+@bucket.command("clone-status")
+@click.argument("bucket_destino", default=BUCKET_DESENVOLVIMENTO)
+@click.option("--origem", default=None, help="Mostra só as clonagens vindas desse bucket")
+@click.option("--limite", default=10, show_default=True, help="Quantas clonagens mostrar por origem, da mais recente")
+@click.option("--segredo", default=NOME_SEGREDO_DESENVOLVEDOR, show_default=True)
+def status_clone(bucket_destino: str, origem: str | None, limite: int, segredo: str):
+    """Mostra o histórico de clonagens para o bucket, separado por bucket de origem"""
+    s3 = _cliente(segredo)
+    prefixo = PREFIXO_REGISTRO_CLONES + (f"{origem}/" if origem else "")
+    chaves_por_origem: dict[str, list[str]] = {}
+    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket_destino, Prefix=prefixo):
+        for obj in page.get("Contents", []):
+            nome_origem = obj["Key"][len(PREFIXO_REGISTRO_CLONES) :].split("/", 1)[0]
+            chaves_por_origem.setdefault(nome_origem, []).append(obj["Key"])
+
+    if not chaves_por_origem:
+        vinda_de = f" vinda de [bold]{origem}[/bold]" if origem else ""
+        console.print(f"[yellow]Nenhuma clonagem{vinda_de} registrada em [bold]{bucket_destino}[/bold].[/yellow]")
+        return
+
+    for nome_origem, chaves in sorted(chaves_por_origem.items()):
+        recentes = sorted(chaves, reverse=True)[:limite]
+        tabela = _tabela_dados(
+            "Concluída em",
+            ("Há", {"style": "dim"}),
+            "Prefixo",
+            "Usuário",
+            ("Copiados", {"justify": "right"}),
+            ("Pulados", {"justify": "right"}),
+            ("Apagados", {"justify": "right"}),
+            ("Falhas", {"justify": "right"}),
+            ("Duração", {"justify": "right"}),
+        )
+        tabela.title = f"Clonagens de {nome_origem} para {bucket_destino}"
+        tabela.caption = f"{len(recentes)} de {len(chaves)} clonagem(ns)"
+        for chave in recentes:
+            try:
+                registro = json.loads(s3.get_object(Bucket=bucket_destino, Key=chave)["Body"].read())
+                concluido_em = datetime.fromisoformat(registro["concluido_em"])
+            except Exception as e:
+                console.print(f"[yellow]![/yellow] Registro ilegível [bold]{chave}[/bold]: {e}")
+                continue
+            falhas = len(registro.get("falhas_copia", [])) + len(registro.get("falhas_exclusao", []))
+            tabela.add_row(
+                f"{concluido_em.astimezone(FUSO):%Y-%m-%d %H:%M:%S}",
+                _ha_quanto_tempo(concluido_em).removeprefix("há "),
+                registro.get("prefixo") or "[dim]bucket inteiro[/dim]",
+                str(registro.get("usuario", "")),
+                f"{registro.get('copiados', 0)} [dim]({_tamanho(registro.get('bytes_copiados', 0))})[/dim]",
+                str(registro.get("pulados", 0)),
+                str(registro.get("apagados", 0)),
+                f"[red]{falhas}[/red]" if falhas else "0",
+                _duracao(registro.get("duracao_segundos", 0)),
+            )
+        console.print(tabela)
+
+
 def _conectar_lake(bucket: str, segredo: str):
     import utils.ducklake as dl
 
     caminho_meta = f"s3://{bucket}/meta.ducklake"
     data_path = f"s3://{bucket}/lake/"
     return dl.conectar(caminho_meta, data_path, segredo)
+
+
+def _config_target(target: str):
+    """Configuração do target do dbt para backup no catálogo local (nunca em um catálogo remoto)."""
+    import utils.abrir_lake_local as local
+
+    config = local.carregar_config_target(local.PASTA_PROFILES, local.PROFILE_PADRAO, target)
+    if "://" in config.catalogo:
+        raise click.ClickException(
+            f"O catálogo do target '{target}' é remoto ({config.catalogo}); --target só aceita catálogo local. "
+            "Para escrever no catálogo de um bucket, use --bucket."
+        )
+    if config.alias != "lake":
+        raise click.ClickException(
+            f"O backup espera o catálogo anexado como 'lake', mas o target usa '{config.alias}'."
+        )
+    aviso = local._verificar_versao_duckdb()
+    if aviso:
+        console.print(f"[yellow]![/yellow] {aviso}")
+    return config
+
+
+def _conectar_target(config):
+    """Conexão de leitura e escrita com o catálogo local do target, sem baixá-lo nem enviá-lo ao bucket."""
+    import utils.abrir_lake_local as local
+
+    return local.abrir_conexao(config, somente_leitura=False)
 
 
 def _resolver_tabela(con, tabela: str) -> str | None:
@@ -517,6 +1048,22 @@ def ui(bucket: str, segredo: str):
     input("Pressione Enter para fechar o servidor e encerrar o script...")
 
 
+@lake.command(
+    "ui-local",
+    add_help_option=False,
+    context_settings={"ignore_unknown_options": True},
+    short_help="Abre DuckDB UI com o catálogo local de um target do dbt",
+)
+@click.argument("args", nargs=-1, type=click.UNPROCESSED)
+def ui_local(args: tuple[str, ...]):
+    """Abre DuckDB UI com o catálogo local de um target do dbt, sem baixar o catálogo do bucket"""
+    # Importação tardia: o módulo traz duckdb e yaml, que a maioria dos comandos não usa.
+    # Os argumentos (TARGET, --profile, --pasta-profiles e --help) são tratados pelo próprio comando.
+    from utils.abrir_lake_local import main
+
+    main.main(args=list(args), prog_name="colibri lake ui-local", standalone_mode=False)
+
+
 @lake.command("drop-table")
 @click.argument("tabela")
 @click.option("--bucket", default="colibri-prod", show_default=True, help="Bucket do lake")
@@ -588,6 +1135,239 @@ def deletar_tabela(tabela: str, bucket: str, segredo: str):
 
     dl.fechar(con, caminho_meta, segredo)
     console.print(f"[{VERDE}]+[/] Tabela [bold]{schema_name}.{tabela}[/bold] removida do catálogo")
+
+
+def _opcoes_backup(func):
+    """Opções compartilhadas por `lake backup` e `pipeline backup`."""
+    opcoes = [
+        click.option(
+            "--bucket",
+            default=None,
+            help="Bucket do lake. O comando sempre escreve, então não há padrão: informe --bucket ou --target",
+        ),
+        click.option(
+            "--target",
+            default=None,
+            help="Target do dbt/profiles.yml: faz o backup no catálogo local do target, sem baixar nem enviar "
+            "o catálogo ao bucket (exclusivo com --bucket)",
+        ),
+        click.option(
+            "--segredo",
+            default=NOME_SEGREDO_DESENVOLVEDOR,
+            show_default=True,
+            help="Segredo com acesso de escrita ao bucket",
+        ),
+        click.option(
+            "--schema", default="backups", show_default=True, help="Schema do catálogo que recebe os backups"
+        ),
+        click.option(
+            "--sufixo",
+            default=None,
+            help="Sufixo do nome do backup: <tabela>__<sufixo> "
+            "(padrão: a data de hoje e a versão copiada do catálogo, AAAA_MM_DD_v<versão>)",
+        ),
+        click.option(
+            "--versao",
+            type=int,
+            default=None,
+            help="Snapshot do catálogo a copiar (padrão: o mais recente). Todas as tabelas saem da mesma versão",
+        ),
+        click.option("--substituir", is_flag=True, help="Substitui backups que já existem com o mesmo nome"),
+        click.option(
+            "--views-como-tabela",
+            is_flag=True,
+            help="Grava cada view como uma tabela com o resultado atual, sem copiar as tabelas de que ela depende",
+        ),
+        click.option("--dry-run", is_flag=True, help="Só mostra o que seria copiado, sem alterar nada"),
+        click.option("--sim", is_flag=True, help="Não pede confirmação"),
+    ]
+    for opcao in reversed(opcoes):
+        func = opcao(func)
+    return func
+
+
+def _confirma(pergunta: str) -> bool:
+    """Pergunta s/N; só 's', 'sim', 'y' ou 'yes' contam como sim."""
+    resposta = click.prompt(pergunta, default="n", show_default=False)
+    return resposta.strip().lower() in ("s", "sim", "y", "yes")
+
+
+def _fazer_backup(
+    tabelas: list[str],
+    *,
+    descricao: str,
+    bucket: str | None,
+    target: str | None,
+    segredo: str,
+    schema: str,
+    sufixo: str | None,
+    versao: int | None,
+    substituir: bool,
+    views_como_tabela: bool,
+    dry_run: bool,
+    sim: bool,
+):
+    """Núcleo de `lake backup` e `pipeline backup`: copia as tabelas para o schema de backups."""
+    import utils.ducklake as dl
+
+    if bool(bucket) == bool(target):
+        raise click.UsageError(
+            "Informe --bucket (catálogo do bucket) ou --target (catálogo local do target do dbt), um dos dois. "
+            "O comando sempre escreve, por isso não há padrão."
+        )
+    if not target and segredo == NOME_SEGREDO_VISUALIZADOR and not dry_run:
+        console.print(
+            "[red]x[/red] Esse comando exige um segredo com acesso de escrita (o de visualizador é somente leitura)."
+        )
+        return
+
+    if target:
+        config = _config_target(target)
+        con = _conectar_target(config)
+        onde = f"no catálogo local do target [bold]{target}[/bold] ({config.catalogo}; dados em {config.data_path})"
+    else:
+        caminho_meta = f"s3://{bucket}/meta.ducklake"
+        if os.path.exists(CATALOGO_LOCAL):
+            local = os.path.abspath(CATALOGO_LOCAL)
+            console.print(
+                f"[yellow]![/yellow] Já existe um catálogo local em [bold]{local}[/bold]. Com --bucket, o catálogo do "
+                f"bucket é baixado por cima dele, e o que há só no arquivo local se perde (inclusive com --dry-run)."
+            )
+            console.print("  Para usar o catálogo local como está, use --target; ou rode o comando de outra pasta.")
+            if not sim and not _confirma("Sobrescrever o catálogo local com o do bucket? [s/N]"):
+                console.print("[yellow]Operação cancelada.[/yellow]")
+                return
+        con = _conectar_lake(bucket, segredo)
+        onde = f"no bucket [bold]{bucket}[/bold]"
+
+    try:
+        versao = versao if versao is not None else bk.versao_atual(con)
+        sufixo = sufixo or bk.sufixo_padrao(datetime.now(FUSO), versao)
+        plano = bk.planejar(con, tabelas, schema, sufixo, versao, views_como_tabela)
+        if plano.views:
+            dependencias = [i for i in plano.itens if i.motivo != "pedida"]
+            console.print(
+                f"[yellow]![/yellow] O backup de view cria uma cópia de [bold]todas as tabelas de que ela "
+                f"depende[/bold]: {len(dependencias)} tabela(s) além das pedidas, que podem ocupar bastante espaço."
+            )
+            console.print(
+                "  Alternativa: gravar a view como uma [bold]tabela[/bold] com o resultado atual da consulta "
+                "(--views-como-tabela), sem copiar as dependências."
+            )
+            if not (sim or dry_run) and _confirma("Gravar as views como tabelas em vez disso? [s/N]"):
+                views_como_tabela = True
+                plano = bk.planejar(con, tabelas, schema, sufixo, versao, views_como_tabela)
+    except Exception as e:
+        console.print(f"[red]x[/red] Erro ao consultar o catálogo: {e}")
+        con.close()
+        return
+
+    for nome in plano.ausentes:
+        console.print(f"[yellow]![/yellow] Não está no catálogo, será ignorada: [bold]{nome}[/bold]")
+    for aviso in plano.externas:
+        console.print(f"[yellow]![/yellow] {aviso}")
+    if not plano.itens and not plano.views:
+        console.print("[red]x[/red] Nada para copiar.")
+        con.close()
+        return
+    if plano.conflitos and not substituir:
+        console.print("[red]x[/red] Já existem backups com estes nomes (use --substituir ou outro --sufixo):")
+        for nome in plano.conflitos:
+            console.print(f"    {schema}.{nome}")
+        con.close()
+        return
+
+    tabela = _tabela_dados("Objeto", "Tipo", "Origem", ("Backup", {"overflow": "fold"}), "Motivo")
+    linhas = [
+        (
+            item.tabela,
+            "view → tabela" if item.de_view else "tabela",
+            item.schema_origem,
+            f"{schema}.{item.destino}",
+            item.motivo,
+        )
+        for item in plano.itens
+    ] + [(view.view, "view", view.schema_origem, f"{schema}.{view.destino}", view.motivo) for view in plano.views]
+    # só a exibição segue stg, int, mrt; a execução segue a ordem do plano (dependências primeiro)
+    for linha in sorted(linhas, key=lambda linha: bk.ordem_camada(linha[0])):
+        tabela.add_row(*linha)
+    console.print(
+        f"{descricao} {onde}, na versão [bold]{plano.versao}[/bold] do catálogo "
+        f"([bold]{len(plano.itens)}[/bold] tabela(s), [bold]{len(plano.views)}[/bold] view(s)):"
+    )
+    console.print(tabela)
+
+    if dry_run:
+        console.print("[yellow]--dry-run: nada foi alterado.[/yellow]")
+        con.close()
+        return
+
+    if not sim:
+        resposta = click.prompt("Digite 'sim' para confirmar", default="", show_default=False)
+        if resposta.strip().lower() != "sim":
+            console.print("[yellow]Operação cancelada.[/yellow]")
+            con.close()
+            return
+
+    try:
+        bk.executar(con, plano, substituir=substituir)
+        linhas = bk.contar_linhas(con, plano)
+    except Exception as e:
+        console.print(f"[red]x[/red] {e}\nNenhum backup foi criado: a operação é uma única transação.")
+        con.close()
+        return
+
+    if target:
+        con.close()
+        console.print("[dim]Catálogo local atualizado; nada foi enviado ao bucket.[/dim]")
+    else:
+        dl.fechar(con, caminho_meta, segredo)
+    for nome, n in linhas.items():
+        console.print(f"[{VERDE}]+[/] [bold]{schema}.{nome}[/bold] [dim]({n:,} linhas)[/dim]")
+
+
+@lake.command("backup")
+@click.argument("tabelas", nargs=-1, required=True)
+@_opcoes_backup
+def lake_backup(
+    tabelas: tuple[str, ...],
+    bucket: str | None,
+    target: str | None,
+    segredo: str,
+    schema: str,
+    sufixo: str | None,
+    versao: int | None,
+    substituir: bool,
+    views_como_tabela: bool,
+    dry_run: bool,
+    sim: bool,
+):
+    """Faz backup de tabelas e views do catálogo
+
+    Copia cada TABELA para o schema de backups, com o nome <tabela>__<sufixo>. A cópia
+    é uma tabela comum, que sobrevive à expiração de snapshots. Uma view é recriada como
+    view no mesmo schema, lendo as cópias das tabelas de que depende, que entram junto.
+    Isso copia todas as tabelas de que a view depende; com --views-como-tabela, a view é
+    gravada como uma tabela com o resultado atual da consulta, sem copiar as dependências.
+
+    O comando sempre escreve, por isso não há bucket padrão: informe --bucket (baixa o
+    catálogo do bucket e o envia de volta ao final) ou --target (usa o catálogo local do
+    target do dbt, sem baixar nem enviar nada ao bucket; bom para testar antes de produção).
+    """
+    _fazer_backup(
+        list(tabelas),
+        descricao="Copiar os objetos abaixo",
+        bucket=bucket,
+        target=target,
+        segredo=segredo,
+        schema=schema,
+        sufixo=sufixo,
+        versao=versao,
+        substituir=substituir,
+        views_como_tabela=views_como_tabela,
+        dry_run=dry_run,
+        sim=sim,
+    )
 
 
 @lake.command("maintenance")
@@ -728,6 +1508,52 @@ def run(apenas: str | None, bucket: str | None):
         modulo.main(bucket=bucket)
 
     console.print("[green]+[/green] Pipeline concluido.")
+
+
+@pipeline.command("backup")
+@click.argument("pipeline", type=click.Choice(list(TAGS_PIPELINES)))
+@_opcoes_backup
+def pipeline_backup(
+    pipeline: str,
+    bucket: str | None,
+    target: str | None,
+    segredo: str,
+    schema: str,
+    sufixo: str | None,
+    versao: int | None,
+    substituir: bool,
+    views_como_tabela: bool,
+    dry_run: bool,
+    sim: bool,
+):
+    """Faz backup das tabelas de um pipeline
+
+    PIPELINE é o pipeline a copiar (obrigatório). Copia as tabelas dos modelos dbt do
+    pipeline para o schema de backups, todas da mesma versão do catálogo. As views do
+    pipeline são recriadas como views, e as tabelas de que dependem (inclusive de outros
+    pipelines) entram junto; com --views-como-tabela, viram tabelas com o resultado
+    atual, sem as dependências.
+
+    Informe --bucket ou --target (catálogo local de um target do dbt, para testar sem
+    tocar no bucket).
+
+    Não há opção para todos os pipelines: para preservar o lake inteiro, o caminho é
+    manter o snapshot do catálogo (veja `colibri lake maintenance` e a issue #147).
+    """
+    _fazer_backup(
+        bk.modelos_do_pipeline(pipeline),
+        descricao=f"Copiar as tabelas do pipeline [bold]{pipeline}[/bold]",
+        bucket=bucket,
+        target=target,
+        segredo=segredo,
+        schema=schema,
+        sufixo=sufixo,
+        versao=versao,
+        substituir=substituir,
+        views_como_tabela=views_como_tabela,
+        dry_run=dry_run,
+        sim=sim,
+    )
 
 
 _MANIFESTOS = [
