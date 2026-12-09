@@ -78,6 +78,39 @@ estudos: quando cada análise depende de um pipeline de extração artesanal e
 não documentado, é difícil para outra pessoa — ou para o mesmo pesquisador,
 meses depois — reproduzir exatamente os mesmos números.
 
+## O Colibri entre outras iniciativas
+
+Outras iniciativas já tornam dados públicos brasileiros mais fáceis de usar, e
+o Colibri aprende com elas:
+
+- A [Base dos Dados](https://basedosdados.org) reúne tabelas tratadas de
+  muitas fontes públicas, consultadas em SQL no BigQuery ou por bibliotecas em
+  Python e R.
+- O [InfoGov](https://infogov.enap.gov.br), da Enap, integra e documenta dados
+  de sistemas estruturantes do governo federal, como SIAPE, SICONV e SIASG,
+  com um dicionário de dados que explica em português a limpeza de cada base.
+- O [Datazoom](https://datazoom.com.br/pt/), da PUC-Rio, oferece bibliotecas
+  em R e Stata para ler microdados como os da PNAD Contínua e do DATASUS.
+- O [MiDES](https://documents.worldbank.org/en/publication/documents-reports/documentdetail/099456511072320917)
+  (Microdados de Despesas de Entes Subnacionais) harmonizou dados de compras e
+  de execução orçamentária de estados e municípios, coletados dos tribunais de
+  contas, num estudo publicado pelo Banco Mundial.
+- O [Open Contracting Data Standard (OCDS)](https://standard.open-contracting.org/),
+  da Open Contracting Partnership, é o padrão internacional para publicar dados
+  de todas as etapas da contratação, com ferramentas abertas para coletar e
+  analisar esses dados.
+
+O Colibri ocupa um lugar específico nesse conjunto:
+
+- é dedicado às **compras públicas** e às bases que ajudam a medir o seu efeito,
+  como a NCM, as notas fiscais e as margens de preferência, integradas entre si;
+- **atualiza** as tabelas a cada nova extração e guarda o **histórico de
+  versões** de cada uma, em vez de publicar uma extração pontual;
+- roda no **computador de quem analisa**, com código e métodos abertos, sem
+  custo de licença;
+- é mantido pelo MGI para apoiar o monitoramento da ENCP, e por isso prioriza
+  as bases de que essa política precisa.
+
 ## Para onde isso aponta
 
 É esse o problema que o Colibri ataca: em vez de cada pessoa
