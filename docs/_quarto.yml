@@ -4,15 +4,22 @@ project:
 lang: pt-BR
 book:
   title: Colibri
-  subtitle: Documentação do mini lakehouse do Observatório de Contratações Públicas
-  author: MGI, Transparência Brasil e Open Contracting Partnership (OCP)
-  date: today
-  date-format: MMMM [de] YYYY
+  subtitle: Documentação do lakehouse do Observatório de Contratações Públicas
   repo-url: https://github.com/gestaogovbr/colibri
-  cover-image: images/colibri_fundo_verde.png
+  repo-actions: [issue]
+  site-url: https://gestaogovbr.github.io/colibri/documentacao/
+  favicon: images/colibri_favicon.svg
+  sidebar:
+    logo: images/colibri_vinculo_colorida.svg
+    logo-alt: Colibri, do Observatório de Contratações Públicas
+    tools:
+      - icon: house
+        href: ../
+        aria-label: Página do Colibri
   page-footer:
-    left: Colibri — Observatório de Contratações Públicas
-    right: Construído com [Quarto](https://quarto.org)
+    left: Colibri · Observatório de Contratações Públicas · Ministério da Gestão e
+      da Inovação em Serviços Públicos
+    right: '[Página do Colibri](../) · [Código no GitHub](https://github.com/gestaogovbr/colibri)'
   chapters:
     - index.qmd
     - 01-observatorio-nao-precisa-lakehouse.qmd
@@ -24,6 +31,8 @@ book:
 format:
   html:
     theme: [cosmo, colibri.scss]
+    include-in-header: _barra-govbr-head.html
+    include-before-body: _barra-govbr-body.html
     toc: true
     number-sections: true
     code-copy: true

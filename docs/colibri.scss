@@ -1,32 +1,131 @@
+/* Identidade visual do Colibri no livro de documentação.
+   Tokens copiados de site/assets/portal.css (identidade do portal do Observatório):
+   ao atualizar a identidade, troque os valores aqui e as imagens de images/. */
+
 /*-- scss:defaults --*/
 
-$colibri-verde: #2ee6a6;
-$colibri-azul: #1e9bff;
+@import url("https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&family=Source+Code+Pro:wght@400;500&display=swap");
 
-$primary: $colibri-azul;
-$link-color: $colibri-azul;
+// paleta da marca
+$grafite: #3A3F44;
+$grafite-escuro: #24282C;
+$amarelo: #F5B800;
+$verde: #00A37A;
+$azul: #1F6FC5;
+$fundo-2: #F4F5F6;
+$linha: #DADDE0;
+$texto-2: #5C646B;
+$link: #1A5FAA; // azul da marca escurecido para texto (contraste 6,2:1)
 
-$sidebar-bg: #f7fafc;
-$sidebar-fg: #1a1a1a;
+$primary: $verde;
+$body-color: $grafite;
+$headings-color: $grafite;
+$link-color: $link;
+$border-color: $linha;
+
+$font-family-sans-serif: "Source Sans 3", "Segoe UI", Arial, sans-serif;
+$font-family-monospace: "Source Code Pro", Menlo, Consolas, monospace;
+$font-size-root: 17px;
+$headings-font-weight: 700;
+
+$sidebar-bg: $fundo-2;
+$sidebar-fg: $grafite;
+$code-block-bg: $fundo-2;
+$code-color: $grafite-escuro;
 
 /*-- scss:rules --*/
 
-.sidebar nav[role="doc-toc"] ul > li > a.active,
-.sidebar.book-sidebar div.sidebar-item-container .active {
-  color: $colibri-azul;
+// linha iridescente no topo, a mesma da base do cabeçalho da página de apresentação
+body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 1100;
+  background: linear-gradient(90deg, rgba(0, 190, 130, 0.9) 0%, rgba(20, 160, 170, 0.9) 60%, rgba(225, 40, 140, 0.9) 100%);
+}
+
+h1, h2, h3, h4 {
+  letter-spacing: -0.01em;
+}
+
+h1.title {
+  font-size: clamp(2rem, 4vw, 2.6rem);
+}
+
+h2 {
+  border-bottom: 1px solid $linha;
+  padding-bottom: 0.25em;
+}
+
+// rótulo em caixa alta, como o slogan das logos
+.quarto-title .subtitle {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: $texto-2;
+}
+
+a {
+  text-underline-offset: 2px;
+}
+
+:focus-visible {
+  outline: 3px solid $amarelo;
+  outline-offset: 2px;
+}
+
+// barra lateral: logo com respiro e item ativo marcado com a célula verde do Colibri
+.sidebar-logo {
+  max-width: 100%;
+  padding: 4px 0 8px;
+}
+
+.sidebar.book-sidebar div.sidebar-item-container .active,
+.sidebar nav[role="doc-toc"] ul > li > a.active {
+  color: $grafite-escuro;
   font-weight: 600;
 }
 
-h1, h2 {
-  border-bottom: 2px solid $colibri-verde;
-  padding-bottom: 0.2em;
+.sidebar.book-sidebar div.sidebar-item-container .active {
+  box-shadow: inset 3px 0 0 $verde;
+  padding-left: 6px;
+}
+
+.sidebar nav[role="doc-toc"] ul > li > a.active {
+  border-left-color: $verde;
+}
+
+// tabelas e callouts no tom do portal
+table thead th {
+  border-bottom: 2px solid $grafite;
 }
 
 .callout.callout-style-default.callout-warning > .callout-header {
-  background-color: rgba($colibri-verde, 0.12);
+  background-color: rgba($amarelo, 0.14);
 }
 
-/* pt-BR month names render lowercase (ex. "julho de 2026"); capitaliza a inicial */
-.date::first-letter {
-  text-transform: uppercase;
+.callout.callout-style-default.callout-note > .callout-header {
+  background-color: rgba($azul, 0.08);
+}
+
+// barra do Governo Federal: reserva a altura enquanto o componente carrega e não deixa a página passar da largura da tela
+barra-govbr {
+  display: block;
+  min-height: 64px;
+  max-width: 100vw;
+  overflow-x: clip;
+}
+
+html,
+body {
+  overflow-x: clip;
+}
+
+// a logo já diz "Colibri": esconde o título repetido e deixa só os ícones ao lado
+.sidebar-title > a:first-child {
+  display: none;
 }
