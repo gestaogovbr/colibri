@@ -79,11 +79,15 @@ a {
 }
 
 // barra lateral: logo com respiro e item ativo marcado com a célula verde do Colibri
-.sidebar-logo {
+// o Quarto força display: inline na logo (d-lg-inline); a centralização vem do link que a envolve
+.sidebar-logo-link {
   display: block;
+  text-align: center;
+}
+
+.sidebar-logo {
   width: 170px;
   max-width: 100%;
-  margin: 0 auto;
   padding: 4px 0 8px;
 }
 
