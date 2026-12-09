@@ -147,9 +147,9 @@ roteiros de análise ao longo da execução desses projetos, a saber:
 - Monitoramento da Estratégia Nacional de Contratações Públicas (ENCP)
 - Taxonomia de Aquisições da Alimentação Escolar
 
-A CNI e a WRI também terão acesso à plataforma para conduzirem análises em
-projetos que envolvem análise dos mesmos dados e darem _feedback_ sobre a
-experiência do usuário. Os projetos em questão são:
+A CNI e a WRI também tiveram acesso à plataforma para conduzir análises em
+projetos que envolviam os mesmos dados e dar _feedback_ sobre a
+experiência do usuário. Os projetos em questão foram:
 
 - Monitoramento da Política de Margens de Preferência
   **Parceiro:** [Confederação Nacional da Indústria - CNI](https://cni.portaldaindustria.com.br/home)
