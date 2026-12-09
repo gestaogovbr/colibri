@@ -28,8 +28,8 @@ $font-family-monospace: "Source Code Pro", Menlo, Consolas, monospace;
 $font-size-root: 17px;
 $headings-font-weight: 700;
 
-$sidebar-bg: $fundo-2;
-$sidebar-fg: $grafite;
+$sidebar-bg: $grafite-escuro;
+$sidebar-fg: #E6E8EA;
 $code-block-bg: $fundo-2;
 $code-color: $grafite-escuro;
 
@@ -145,4 +145,54 @@ body {
 .sidebar-header .sidebar-tools-main {
   margin-left: 0 !important;
   justify-content: center;
+}
+
+// barra lateral com o degradê iridescente do cabeçalho da página de apresentação:
+// esmeralda, turquesa e um toque de magenta sobre o grafite, como a penugem de um colibri
+#quarto-sidebar {
+  background:
+    radial-gradient(140% 30% at 110% 100%, rgba(225, 40, 140, 0.75), transparent 72%),
+    radial-gradient(150% 40% at 105% 62%, rgba(20, 160, 170, 0.45), transparent 72%),
+    radial-gradient(160% 35% at 100% -5%, rgba(0, 190, 130, 0.55), transparent 74%),
+    linear-gradient(180deg, #24282C 0%, #30363A 45%, #1F4A44 100%);
+}
+
+#quarto-sidebar .sidebar-item a,
+#quarto-sidebar .sidebar-item .chapter-number,
+#quarto-sidebar .quarto-navigation-tool {
+  color: #E6E8EA;
+}
+
+#quarto-sidebar .sidebar-item a:hover,
+#quarto-sidebar .quarto-navigation-tool:hover {
+  color: #fff;
+}
+
+// capítulo atual: fundo translúcido com a célula esmeralda à esquerda
+#quarto-sidebar .sidebar-link.active {
+  display: block;
+  color: #fff;
+  font-weight: 600;
+  background-color: rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  box-shadow: inset 3px 0 0 #00BE82;
+  padding: 2px 6px 2px 9px;
+  margin-left: -9px;
+}
+
+#quarto-sidebar .sidebar-link.active .chapter-number {
+  color: #fff;
+}
+
+// busca: caixa translúcida sobre o degradê
+#quarto-sidebar .aa-DetachedSearchButton,
+#quarto-sidebar .aa-Form {
+  background-color: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+#quarto-sidebar .aa-DetachedSearchButtonIcon,
+#quarto-sidebar .aa-DetachedSearchButtonPlaceholder,
+#quarto-sidebar .aa-SubmitIcon {
+  color: #E6E8EA;
 }

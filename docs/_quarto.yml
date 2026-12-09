@@ -10,7 +10,7 @@ book:
   site-url: https://gestaogovbr.github.io/colibri/documentacao/
   favicon: images/colibri_favicon.svg
   sidebar:
-    logo: images/colibri_vertical_colorida.svg
+    logo: images/colibri_vertical_negativa.svg
     logo-alt: 'Colibri: o ambiente de dados das compras públicas'
     tools:
       - icon: house
