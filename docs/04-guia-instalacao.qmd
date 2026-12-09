@@ -1,4 +1,4 @@
-# Guia de instalação do colibri
+# Guia de instalação do Colibri
 
 Este guia detalha, passo a passo, a instalação descrita no
 [README](https://github.com/gestaogovbr/colibri/blob/main/README.md) do
@@ -170,7 +170,8 @@ O Colibri distingue dois perfis de credencial, ambos configurados em
 ::: {.callout-important}
 Enquanto o Colibri está sendo testado, **ambas as credenciais ainda são
 concedidas apenas a usuários selecionados**. Se você não recebeu as suas,
-entre em contato com a equipe do projeto — ou monte seu próprio ambiente
+peça acesso pelo e-mail do Observatório,
+[seges.decs.observatorio@gestao.gov.br](mailto:seges.decs.observatorio@gestao.gov.br) — ou monte seu próprio ambiente
 apontando para um bucket S3 próprio, como descrito a seguir.
 :::
 

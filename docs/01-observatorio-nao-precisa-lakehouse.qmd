@@ -34,16 +34,39 @@ Nesse desenho, o Colibri é a infraestrutura de dados compartilhada; o
 Observatório — e qualquer outro pesquisador, órgão ou parceiro com acesso —
 é um dos seus consumidores.
 
-::: {.callout-warning}
-## Pendente de revisão
+## A base institucional
 
-Esta seção ainda precisa da base normativa e institucional exata:
+A [Lei nº 14.133/2021](https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm),
+a nova Lei de Licitações e Contratos, fez do desenvolvimento nacional
+sustentável um princípio (art. 5º) e um objetivo (art. 11, IV) das
+contratações públicas. Sobre essa base, o governo federal:
 
-- O que é a **DECS** e qual norma/competência formal lhe atribui a criação
-  de um Observatório de Contratações Públicas.
-- Como a **Estratégia Nacional de Contratações Públicas (ENCP)** se conecta
-  a esse movimento e o impulsionou.
+- criou a Comissão Interministerial de Contratações Públicas para o
+  Desenvolvimento Sustentável (CICS), pelo
+  [Decreto nº 11.890, de 22 de janeiro de 2024](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2024/decreto/d11890.htm),
+  que também regulamenta as margens de preferência;
+- instituiu a **Estratégia Nacional de Contratações Públicas para o
+  Desenvolvimento Sustentável (ENCP)**, pelo
+  [Decreto nº 12.771, de 5 de dezembro de 2025](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/decreto/D12771.htm),
+  organizada nos eixos econômico, social, ambiental e de gestão;
+- criou a **Diretoria de Estratégias em Contratações Públicas para o
+  Desenvolvimento Sustentável (DECS)** do Ministério da Gestão e da Inovação
+  em Serviços Públicos (MGI), pelo Decreto nº 12.904, de 27 de março de 2026,
+  que lhe atribui a
+  competência de "fomentar a criação e coordenar um observatório de compras
+  públicas, em articulação com a Diretoria de Normas e Sistemas de Logística"
+  (art. 25, IV).
 
-Preencher com as referências corretas (decreto, portaria, plano da ENCP
-etc.) antes de publicar este capítulo.
-:::
+A ENCP reposiciona as compras públicas, historicamente pautadas pelo critério
+do "menor preço a qualquer custo", como instrumento de desenvolvimento: o uso
+estratégico e coordenado do poder de compra do Estado para estimular a
+produção e a inovação nacionais, promover emprego e inclusão social,
+fortalecer pequenas e médias empresas e impulsionar a transformação ecológica
+e digital do país. Entre os objetivos da estratégia está a **decisão informada
+por dados**.
+
+Monitorar a ENCP exige transformar registros administrativos de compras em
+indicadores consistentes e comparáveis. É esse o papel do Observatório de
+Contratações Públicas, coordenado pela DECS. O Colibri é a infraestrutura de
+dados que sustenta esse trabalho e que fica aberta, com código e métodos
+públicos, para quem quiser acompanhar, replicar ou adaptar as análises.

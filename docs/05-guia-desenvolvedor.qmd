@@ -1,4 +1,4 @@
-# Guia do desenvolvedor do colibri
+# Guia do desenvolvedor do Colibri
 
 Este guia detalha o ritual de desenvolvimento de pipelines de ingestão e
 modelos dbt no repositório Colibri, assumindo que você já seguiu o
@@ -141,8 +141,8 @@ Helpers compartilhados entre pipelines vivem em `utils/` (raiz do repo, não
 ## Validação local do PNCP ComprasGOV
 
 ::: {.callout-warning}
-Os dados de origem do ComprasGOV foram descontinuados, e um novo pipeline será
-produzido para os dados novos. Esta seção descreve o pipeline atual e será
+A fonte desses dados foi descontinuada pelo MGI, e um novo pipeline está
+sendo desenvolvido para a nova fonte. Esta seção descreve o pipeline atual e será
 revista quando o novo entrar no lugar dele.
 :::
 

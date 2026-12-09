@@ -1,32 +1,316 @@
+/* Identidade visual do Colibri no livro de documentação.
+   Tokens copiados de site/assets/portal.css (identidade do portal do Observatório):
+   ao atualizar a identidade, troque os valores aqui e as imagens de images/. */
+
 /*-- scss:defaults --*/
 
-$colibri-verde: #2ee6a6;
-$colibri-azul: #1e9bff;
+@import url("https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&family=Source+Code+Pro:wght@400;500&display=swap");
 
-$primary: $colibri-azul;
-$link-color: $colibri-azul;
+// paleta da marca
+$grafite: #3A3F44;
+$grafite-escuro: #24282C;
+$amarelo: #F5B800;
+$verde: #00A37A;
+$azul: #1F6FC5;
+$fundo-2: #F4F5F6;
+$linha: #DADDE0;
+$texto-2: #5C646B;
+$link: #1A5FAA; // azul da marca escurecido para texto (contraste 6,2:1)
 
-$sidebar-bg: #f7fafc;
-$sidebar-fg: #1a1a1a;
+$primary: $verde;
+$body-color: $grafite;
+$headings-color: $grafite;
+$link-color: $link;
+$border-color: $linha;
+
+$font-family-sans-serif: "Source Sans 3", "Segoe UI", Arial, sans-serif;
+$font-family-monospace: "Source Code Pro", Menlo, Consolas, monospace;
+$font-size-root: 17px;
+$headings-font-weight: 700;
+
+// callouts nas cores do manual das marcas; o aviso (warning) repete o componente "aviso" do portal.css
+$ferrugem: #B4472E; // paleta de gráficos do manual
+$callout-color-note: $azul;
+$callout-color-tip: $verde;
+$callout-color-important: $verde;
+$callout-color-warning: $amarelo;
+$callout-color-caution: $ferrugem;
+
+$sidebar-bg: $grafite-escuro;
+$sidebar-fg: #E6E8EA;
+$code-block-bg: $fundo-2;
+$code-color: $grafite-escuro;
+$cinza-claro: #C9CED3;
 
 /*-- scss:rules --*/
 
-.sidebar nav[role="doc-toc"] ul > li > a.active,
-.sidebar.book-sidebar div.sidebar-item-container .active {
-  color: $colibri-azul;
+h1, h2, h3, h4 {
+  letter-spacing: -0.01em;
+}
+
+h1.title {
+  font-size: clamp(2rem, 4vw, 2.6rem);
+}
+
+// títulos de seção com a "célula" verde do rótulo do portal, no lugar do sublinhado
+h2 {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+h2::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: $verde;
+  margin-right: 12px;
+  vertical-align: 0.12em;
+}
+
+.header-section-number {
+  color: $texto-2;
+}
+
+// rótulo em caixa alta, como o slogan das logos
+.quarto-title .subtitle {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: $texto-2;
+}
+
+a {
+  text-underline-offset: 2px;
+}
+
+:focus-visible {
+  outline: 3px solid $amarelo;
+  outline-offset: 2px;
+}
+
+// barra lateral: logo com respiro e item ativo marcado com a célula verde do Colibri
+// o Quarto força display: inline na logo (d-lg-inline); a centralização vem do link que a envolve
+.sidebar-logo-link {
+  display: block;
+  text-align: center;
+}
+
+.sidebar-logo {
+  width: 170px;
+  max-width: 100%;
+  padding: 4px 0 8px;
+}
+
+.sidebar.book-sidebar div.sidebar-item-container .active,
+.sidebar nav[role="doc-toc"] ul > li > a.active {
+  color: $grafite-escuro;
   font-weight: 600;
 }
 
-h1, h2 {
-  border-bottom: 2px solid $colibri-verde;
-  padding-bottom: 0.2em;
+.sidebar.book-sidebar div.sidebar-item-container .active {
+  box-shadow: inset 3px 0 0 $verde;
+  padding-left: 6px;
 }
 
-.callout.callout-style-default.callout-warning > .callout-header {
-  background-color: rgba($colibri-verde, 0.12);
+.sidebar nav[role="doc-toc"] ul > li > a.active {
+  border-left-color: $verde;
 }
 
-/* pt-BR month names render lowercase (ex. "julho de 2026"); capitaliza a inicial */
-.date::first-letter {
+// tabelas e callouts no tom do portal
+// tabelas como as do portal: cabeçalho em caixa alta pequena sobre fundo claro, linhas finas
+table thead th {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+  color: $texto-2;
+  background: $fundo-2;
+  border-bottom: 1px solid $linha !important;
+}
+
+table td,
+table th {
+  padding: 12px 16px !important;
+  border-color: $linha;
+}
+
+// abas (Mac / Linux, Windows): a ativa ganha o filete verde do Colibri
+.panel-tabset .nav-tabs .nav-link {
+  font-weight: 600;
+  color: $texto-2;
+  border: 0;
+  border-bottom: 3px solid transparent;
+}
+
+.panel-tabset .nav-tabs .nav-link.active {
+  color: $grafite;
+  background: transparent;
+  border-bottom-color: $verde;
+}
+
+// blocos de código escuros, com as cores do componente .codigo do portal
+div.sourceCode,
+div.sourceCode pre,
+div.sourceCode pre code {
+  background-color: $grafite-escuro;
+  color: #E6E8EA;
+}
+
+div.sourceCode {
+  border-radius: 6px;
+}
+
+// texto sem classe de destaque (o tema do Quarto o pinta de azul-petróleo)
+div.sourceCode code span {
+  color: #E6E8EA;
+}
+
+div.sourceCode code span.co,
+div.sourceCode code span.do,
+div.sourceCode code span.an,
+div.sourceCode code span.cv,
+div.sourceCode code span.in { color: #8A939B; font-style: normal; }
+div.sourceCode code span.kw,
+div.sourceCode code span.cf,
+div.sourceCode code span.bu,
+div.sourceCode code span.fu,
+div.sourceCode code span.ex,
+div.sourceCode code span.at { color: #7FB6F0; }
+div.sourceCode code span.st,
+div.sourceCode code span.ss,
+div.sourceCode code span.ch,
+div.sourceCode code span.sc,
+div.sourceCode code span.vs { color: #F5C842; }
+div.sourceCode code span.dv,
+div.sourceCode code span.bn,
+div.sourceCode code span.fl,
+div.sourceCode code span.cn,
+div.sourceCode code span.dt { color: #7DD3B0; }
+div.sourceCode code span.op,
+div.sourceCode code span.ot,
+div.sourceCode code span.va,
+div.sourceCode code span.pp,
+div.sourceCode code span.er,
+div.sourceCode code span.al,
+div.sourceCode code span.wa { color: #E6E8EA; }
+
+.code-copy-button,
+.code-copy-button > .bi {
+  color: $cinza-claro !important;
+}
+
+// rodapé escuro, como o do portal, com a linha iridescente no topo
+.nav-footer {
+  background: $grafite-escuro;
+  color: $cinza-claro;
+  border-top: 3px solid transparent;
+  border-image: linear-gradient(90deg, rgba(0, 190, 130, 0.9) 0%, rgba(20, 160, 170, 0.9) 60%, rgba(225, 40, 140, 0.9) 100%) 1;
+}
+
+.nav-footer a {
+  color: #fff;
+}
+
+// fundo do cabeçalho de cada callout; o do aviso é o #FFFBEA do portal.css
+.callout.callout-style-default.callout-warning > .callout-header {
+  background-color: #FFFBEA;
+}
+
+.callout.callout-style-default.callout-note > .callout-header {
+  background-color: rgba($azul, 0.08);
+}
+
+.callout.callout-style-default.callout-important > .callout-header,
+.callout.callout-style-default.callout-tip > .callout-header {
+  background-color: rgba($verde, 0.1);
+}
+
+.callout.callout-style-default.callout-caution > .callout-header {
+  background-color: rgba($ferrugem, 0.08);
+}
+
+// barra do Governo Federal: reserva a altura enquanto o componente carrega e não deixa a página passar da largura da tela
+barra-govbr {
+  display: block;
+  min-height: 64px;
+  // linha iridescente logo abaixo da barra, a mesma da base do cabeçalho da página de apresentação
+  border-bottom: 3px solid transparent;
+  border-image: linear-gradient(90deg, rgba(0, 190, 130, 0.9) 0%, rgba(20, 160, 170, 0.9) 60%, rgba(225, 40, 140, 0.9) 100%) 1;
+  max-width: 100vw;
+  overflow-x: clip;
+  // espaço em branco entre a linha iridescente e o menu lateral e o conteúdo
+  margin-bottom: 20px;
+}
+
+html,
+body {
+  overflow-x: clip;
+}
+
+// a logo já diz "Colibri": esconde o título repetido e deixa só os ícones, centralizados sob a logo
+.sidebar-title > a:first-child {
+  display: none;
+}
+
+.sidebar-header .sidebar-title {
+  display: flex;
+  justify-content: center;
+}
+
+.sidebar-header .sidebar-tools-main {
+  margin-left: 0 !important;
+  justify-content: center;
+}
+
+// barra lateral com o degradê iridescente do cabeçalho da página de apresentação:
+// esmeralda, turquesa e um toque de magenta sobre o grafite, como a penugem de um colibri
+#quarto-sidebar {
+  background:
+    radial-gradient(140% 30% at 110% 100%, rgba(225, 40, 140, 0.75), transparent 72%),
+    radial-gradient(150% 40% at 105% 62%, rgba(20, 160, 170, 0.45), transparent 72%),
+    radial-gradient(160% 35% at 100% -5%, rgba(0, 190, 130, 0.55), transparent 74%),
+    linear-gradient(180deg, #24282C 0%, #30363A 45%, #1F4A44 100%);
+}
+
+#quarto-sidebar .sidebar-item a,
+#quarto-sidebar .sidebar-item .chapter-number,
+#quarto-sidebar .quarto-navigation-tool {
+  color: #E6E8EA;
+}
+
+#quarto-sidebar .sidebar-item a:hover,
+#quarto-sidebar .quarto-navigation-tool:hover {
+  color: #fff;
+}
+
+// capítulo atual: fundo translúcido com a célula esmeralda à esquerda
+#quarto-sidebar .sidebar-link.active {
+  display: block;
+  color: #fff;
+  font-weight: 600;
+  background-color: rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  box-shadow: inset 3px 0 0 #00BE82;
+  padding: 2px 6px 2px 9px;
+  margin-left: -9px;
+}
+
+#quarto-sidebar .sidebar-link.active .chapter-number {
+  color: #fff;
+}
+
+// busca: caixa translúcida sobre o degradê
+#quarto-sidebar .aa-DetachedSearchButton,
+#quarto-sidebar .aa-Form {
+  background-color: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+#quarto-sidebar .aa-DetachedSearchButtonIcon,
+#quarto-sidebar .aa-DetachedSearchButtonPlaceholder,
+#quarto-sidebar .aa-SubmitIcon {
+  color: #E6E8EA;
 }
