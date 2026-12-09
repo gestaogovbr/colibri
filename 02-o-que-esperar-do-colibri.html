@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 
-<title>2&nbsp; O que esperar do colibri – Colibri</title>
+<title>2&nbsp; O que esperar do Colibri – Colibri</title>
 <style>
 code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
@@ -30,8 +30,9 @@ ul.task-list li input[type="checkbox"] {
 <script src="site_libs/quarto-search/fuse.min.js"></script>
 <script src="site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="./">
-<link href="./03-mvp-colibri.html" rel="next">
+<link href="./03-o-que-o-colibri-oferece.html" rel="next">
 <link href="./01-observatorio-nao-precisa-lakehouse.html" rel="prev">
+<link href="./images/colibri_favicon.svg" rel="icon" type="image/svg+xml">
 <script src="site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="site_libs/quarto-html/axe/axe-check.js" type="module"></script>
@@ -39,10 +40,10 @@ ul.task-list li input[type="checkbox"] {
 <script src="site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="site_libs/quarto-html/anchor.min.js"></script>
 <link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="site_libs/quarto-html/quarto-syntax-highlighting-ed96de9b727972fe78a7b5d16c58bf87.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-0fb8b276d7e3ca42614dbaddc7db8b2d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-a21d5c2b6b58b49fd86187613cedbfdf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-78c8c85a13e5a746a7daf4552faa615f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -71,6 +72,15 @@ ul.task-list li input[type="checkbox"] {
   }
 }</script>
 <style>html{ scroll-behavior: smooth; }</style>
+<!-- Barra de identidade do Governo Federal (IN SECOM-PR nº 8/2014), na versão Nova Barra Gov.br, a mesma da página de apresentação -->
+<script type="module" src="https://barra.sistema.gov.br/v1/barra-govbr-wc.iife.js"></script>
+<script>
+  // O Quarto insere o include-before-body dentro do <main>; a barra precisa ficar no topo da página, em toda a largura.
+  document.addEventListener("DOMContentLoaded", () => {
+    const barra = document.querySelector("barra-govbr");
+    if (barra) document.body.prepend(barra);
+  });
+</script>
 
 
 </head>
@@ -84,7 +94,7 @@ ul.task-list li input[type="checkbox"] {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./02-o-que-esperar-do-colibri.html"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">O que esperar do colibri</span></a></li></ol></nav>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./02-o-que-esperar-do-colibri.html"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">O que esperar do Colibri</span></a></li></ol></nav>
         <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
       <button type="button" class="btn quarto-search-button" aria-label="Procurar" onclick="window.quartoOpenSearch();">
@@ -97,10 +107,15 @@ ul.task-list li input[type="checkbox"] {
 <div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
 <!-- sidebar -->
   <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
-    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header sidebar-header-stacked">
+      <a href="../" class="sidebar-logo-link">
+      <img src="./images/colibri_vertical_negativa.svg" alt="Colibri: o ambiente de dados das compras públicas" class="sidebar-logo light-content py-0 d-lg-inline d-none">
+      <img src="./images/colibri_vertical_negativa.svg" alt="Colibri: o ambiente de dados das compras públicas" class="sidebar-logo dark-content py-0 d-lg-inline d-none">
+      </a>
     <div class="sidebar-title mb-0 py-0">
       <a href="./">Colibri</a> 
         <div class="sidebar-tools-main">
+    <a href="./../" title="" class="quarto-navigation-tool px-1" aria-label="Portal do Colibri"><i class="bi bi-house"></i></a>
     <a href="https://github.com/gestaogovbr/colibri" title="Código fonte" class="quarto-navigation-tool px-1" aria-label="Código fonte"><i class="bi bi-github"></i></a>
 </div>
     </div>
@@ -127,31 +142,31 @@ ul.task-list li input[type="checkbox"] {
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./02-o-que-esperar-do-colibri.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">O que esperar do colibri</span></span></a>
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">O que esperar do Colibri</span></span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./03-mvp-colibri.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">O Produto Minimamente Viável (MVP) do colibri</span></span></a>
+  <a href="./03-o-que-o-colibri-oferece.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">O que o Colibri oferece</span></span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./04-guia-instalacao.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Guia de instalação do colibri</span></span></a>
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Guia de instalação do Colibri</span></span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05-guia-desenvolvedor.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Guia do desenvolvedor do colibri</span></span></a>
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Guia do desenvolvedor do Colibri</span></span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./06-guia-analista.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Guia do analista de dados do colibri</span></span></a>
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Guia do analista de dados do Colibri</span></span></a>
   </div>
 </li>
     </ul>
@@ -165,18 +180,20 @@ ul.task-list li input[type="checkbox"] {
    
   <ul>
   <li><a href="#data-warehouse-data-lake-e-lakehouse" id="toc-data-warehouse-data-lake-e-lakehouse" class="nav-link active" data-scroll-target="#data-warehouse-data-lake-e-lakehouse"><span class="header-section-number">2.1</span> Data warehouse, data lake e lakehouse</a></li>
-  <li><a href="#por-que-mini-lakehouse" id="toc-por-que-mini-lakehouse" class="nav-link" data-scroll-target="#por-que-mini-lakehouse"><span class="header-section-number">2.2</span> Por que “mini” lakehouse?</a></li>
+  <li><a href="#um-lakehouse-que-roda-no-seu-computador" id="toc-um-lakehouse-que-roda-no-seu-computador" class="nav-link" data-scroll-target="#um-lakehouse-que-roda-no-seu-computador"><span class="header-section-number">2.2</span> Um lakehouse que roda no seu computador</a></li>
   <li><a href="#o-problema-de-estudar-contratações-públicas-hoje" id="toc-o-problema-de-estudar-contratações-públicas-hoje" class="nav-link" data-scroll-target="#o-problema-de-estudar-contratações-públicas-hoje"><span class="header-section-number">2.3</span> O problema de estudar contratações públicas hoje</a></li>
-  <li><a href="#para-onde-isso-aponta" id="toc-para-onde-isso-aponta" class="nav-link" data-scroll-target="#para-onde-isso-aponta"><span class="header-section-number">2.4</span> Para onde isso aponta</a></li>
+  <li><a href="#o-colibri-entre-outras-iniciativas" id="toc-o-colibri-entre-outras-iniciativas" class="nav-link" data-scroll-target="#o-colibri-entre-outras-iniciativas"><span class="header-section-number">2.4</span> O Colibri entre outras iniciativas</a></li>
+  <li><a href="#para-onde-isso-aponta" id="toc-para-onde-isso-aponta" class="nav-link" data-scroll-target="#para-onde-isso-aponta"><span class="header-section-number">2.5</span> Para onde isso aponta</a></li>
   </ul>
-</nav>
+<div class="toc-actions"><ul><li><a href="https://github.com/gestaogovbr/colibri/issues/new" class="toc-action"><i class="bi bi-github"></i>Criar uma issue</a></li></ul></div></nav>
     </div>
 <!-- main -->
 <main class="content" id="quarto-document-content">
+<barra-govbr class="shadow-none no-login" style="width:100%" titulo="Ministério da Gestão e da Inovação em Serviços Públicos" linklogo="https://www.gov.br/pt-br" linktitulo="https://www.gov.br/gestao/pt-br"></barra-govbr>
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">O que esperar do colibri</span></h1>
+<h1 class="title"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">O que esperar do Colibri</span></h1>
 </div>
 
 
@@ -203,9 +220,9 @@ ul.task-list li input[type="checkbox"] {
 </ul>
 <p>O Colibri é um lakehouse construído com <a href="https://ducklake.select/">DuckLake</a>: os dados modelados são salvos como arquivos Parquet no bucket de produção, e o DuckLake mantém um catálogo que organiza essas tabelas para o usuário, sabendo consultá-las com a mesma praticidade de um banco relacional comum — com a vantagem adicional de guardar o histórico de versões de cada tabela.</p>
 </section>
-<section id="por-que-mini-lakehouse" class="level2" data-number="2.2">
-<h2 data-number="2.2" class="anchored" data-anchor-id="por-que-mini-lakehouse"><span class="header-section-number">2.2</span> Por que “mini” lakehouse?</h2>
-<p>Diferente de um data warehouse ou lakehouse corporativo tradicional, que roda em um cluster de servidores dedicado, o Colibri é pensado para ser operado a partir do laptop de quem está analisando os dados — daí o “mini”. Isso é possível porque o DuckDB, o motor por trás do DuckLake, é um banco analítico <em>in-process</em>: ele processa consultas sobre bases de dados grandes usando os recursos da própria máquina do usuário, sem exigir um servidor de banco de dados rodando em algum outro lugar.</p>
+<section id="um-lakehouse-que-roda-no-seu-computador" class="level2" data-number="2.2">
+<h2 data-number="2.2" class="anchored" data-anchor-id="um-lakehouse-que-roda-no-seu-computador"><span class="header-section-number">2.2</span> Um lakehouse que roda no seu computador</h2>
+<p>Diferente de um data warehouse ou lakehouse corporativo tradicional, que roda em um cluster de servidores dedicado, o Colibri é pensado para ser operado a partir do laptop de quem está analisando os dados. Isso é possível porque o DuckDB, o motor por trás do DuckLake, é um banco analítico <em>in-process</em>: ele processa consultas sobre bases de dados grandes usando os recursos da própria máquina do usuário, sem exigir um servidor de banco de dados rodando em algum outro lugar.</p>
 <p>Essa arquitetura tem uma consequência prática importante: como as consultas rodam localmente, é possível mesclar as tabelas publicadas no servidor de arquivos do Colibri com tabelas que só existem no computador de quem está analisando — sem nunca precisar publicá-las em lugar nenhum. Dois exemplos:</p>
 <ul>
 <li>Uma base de dados confidencial, como a Relação Anual de Informações Sociais identificada (RAIS identificada) — que contém dados pessoais de todos os empregados formais do Brasil e por isso não pode ser publicada no lakehouse do Colibri —, pode ser cruzada localmente por quem já tem acesso a ela.</li>
@@ -224,9 +241,27 @@ ul.task-list li input[type="checkbox"] {
 </ul>
 <p>O efeito colateral mais custoso disso é sobre a <strong>replicabilidade</strong> dos estudos: quando cada análise depende de um pipeline de extração artesanal e não documentado, é difícil para outra pessoa — ou para o mesmo pesquisador, meses depois — reproduzir exatamente os mesmos números.</p>
 </section>
-<section id="para-onde-isso-aponta" class="level2" data-number="2.4">
-<h2 data-number="2.4" class="anchored" data-anchor-id="para-onde-isso-aponta"><span class="header-section-number">2.4</span> Para onde isso aponta</h2>
-<p>É esse o problema que o MVP do Colibri ataca: em vez de cada pessoa resolver, por conta própria, o mesmo problema de extração e integração de dados de contratações públicas, o Colibri disponibiliza um pequeno conjunto de tabelas já modeladas, com pipelines transparentes e atualização automática, prontas para consulta em SQL ou conexão direta via R ou Python. O capítulo seguinte detalha exatamente o que esse MVP entrega.</p>
+<section id="o-colibri-entre-outras-iniciativas" class="level2" data-number="2.4">
+<h2 data-number="2.4" class="anchored" data-anchor-id="o-colibri-entre-outras-iniciativas"><span class="header-section-number">2.4</span> O Colibri entre outras iniciativas</h2>
+<p>Outras iniciativas já tornam dados públicos brasileiros mais fáceis de usar, e o Colibri aprende com elas:</p>
+<ul>
+<li>A <a href="https://basedosdados.org">Base dos Dados</a> reúne tabelas tratadas de muitas fontes públicas, consultadas em SQL no BigQuery ou por bibliotecas em Python e R.</li>
+<li>O <a href="https://infogov.enap.gov.br">InfoGov</a>, da Enap, integra e documenta dados de sistemas estruturantes do governo federal, como SIAPE, SICONV e SIASG, com um dicionário de dados que explica em português a limpeza de cada base.</li>
+<li>O <a href="https://datazoom.com.br/pt/">Datazoom</a>, da PUC-Rio, oferece bibliotecas em R e Stata para ler microdados como os da PNAD Contínua e do DATASUS.</li>
+<li>O <a href="https://documents.worldbank.org/en/publication/documents-reports/documentdetail/099456511072320917">MiDES</a> (Microdados de Despesas de Entes Subnacionais) harmonizou dados de compras e de execução orçamentária de estados e municípios, coletados dos tribunais de contas, num estudo publicado pelo Banco Mundial.</li>
+<li>O <a href="https://standard.open-contracting.org/">Open Contracting Data Standard (OCDS)</a>, da Open Contracting Partnership, é o padrão internacional para publicar dados de todas as etapas da contratação, com ferramentas abertas para coletar e analisar esses dados.</li>
+</ul>
+<p>O Colibri ocupa um lugar específico nesse conjunto:</p>
+<ul>
+<li>é dedicado às <strong>compras públicas</strong> e às bases que ajudam a medir o seu efeito, como a NCM, as notas fiscais e as resoluções CICS de margens de preferência, integradas entre si;</li>
+<li><strong>atualiza</strong> as tabelas a cada nova extração e guarda o <strong>histórico de versões</strong> de cada uma, em vez de publicar uma extração pontual;</li>
+<li>roda no <strong>computador de quem analisa</strong>, com código e métodos abertos, sem custo de licença;</li>
+<li>é mantido pelo MGI para apoiar o monitoramento da ENCP, e por isso prioriza as bases de que essa política precisa.</li>
+</ul>
+</section>
+<section id="para-onde-isso-aponta" class="level2" data-number="2.5">
+<h2 data-number="2.5" class="anchored" data-anchor-id="para-onde-isso-aponta"><span class="header-section-number">2.5</span> Para onde isso aponta</h2>
+<p>É esse o problema que o Colibri ataca: em vez de cada pessoa resolver, por conta própria, o mesmo problema de extração e integração de dados de contratações públicas, o Colibri disponibiliza um conjunto de tabelas já modeladas, com pipelines transparentes e atualização automática, prontas para consulta em SQL ou conexão direta via R ou Python. O capítulo seguinte detalha exatamente o que o Colibri oferece.</p>
 
 
 </section>
@@ -305,7 +340,7 @@ ul.task-list li input[type="checkbox"] {
     }
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
-        var filterRegex = new RegExp('/' + window.location.host + '/');
+        var filterRegex = new RegExp("https:\/\/gestaogovbr\.github\.io\/colibri\/documentacao\/");
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }
@@ -639,8 +674,8 @@ ul.task-list li input[type="checkbox"] {
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="./03-mvp-colibri.html" class="pagination-link" aria-label="O Produto Minimamente Viável (MVP) do colibri">
-        <span class="nav-page-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">O Produto Minimamente Viável (MVP) do colibri</span></span> <i class="bi bi-arrow-right-short"></i>
+      <a href="./03-o-que-o-colibri-oferece.html" class="pagination-link" aria-label="O que o Colibri oferece">
+        <span class="nav-page-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">O que o Colibri oferece</span></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>
@@ -648,13 +683,13 @@ ul.task-list li input[type="checkbox"] {
 <footer class="footer">
   <div class="nav-footer">
     <div class="nav-footer-left">
-<p>Colibri — Observatório de Contratações Públicas</p>
+<p>Colibri · Observatório de Contratações Públicas · Ministério da Gestão e da Inovação em Serviços Públicos</p>
 </div>   
     <div class="nav-footer-center">
       &nbsp;
-    </div>
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/gestaogovbr/colibri/issues/new" class="toc-action"><i class="bi bi-github"></i>Criar uma issue</a></li></ul></div></div>
     <div class="nav-footer-right">
-<p>Construído com <a href="https://quarto.org">Quarto</a></p>
+<p><a href="../">Portal do Colibri</a> · <a href="https://github.com/gestaogovbr/colibri">Código no GitHub</a></p>
 </div>
   </div>
 </footer>

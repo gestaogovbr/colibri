@@ -32,6 +32,7 @@ ul.task-list li input[type="checkbox"] {
 <meta name="quarto:offset" content="./">
 <link href="./02-o-que-esperar-do-colibri.html" rel="next">
 <link href="./index.html" rel="prev">
+<link href="./images/colibri_favicon.svg" rel="icon" type="image/svg+xml">
 <script src="site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="site_libs/quarto-html/axe/axe-check.js" type="module"></script>
@@ -39,10 +40,10 @@ ul.task-list li input[type="checkbox"] {
 <script src="site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="site_libs/quarto-html/anchor.min.js"></script>
 <link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="site_libs/quarto-html/quarto-syntax-highlighting-ed96de9b727972fe78a7b5d16c58bf87.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-0fb8b276d7e3ca42614dbaddc7db8b2d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-a21d5c2b6b58b49fd86187613cedbfdf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-78c8c85a13e5a746a7daf4552faa615f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -71,6 +72,15 @@ ul.task-list li input[type="checkbox"] {
   }
 }</script>
 <style>html{ scroll-behavior: smooth; }</style>
+<!-- Barra de identidade do Governo Federal (IN SECOM-PR nº 8/2014), na versão Nova Barra Gov.br, a mesma da página de apresentação -->
+<script type="module" src="https://barra.sistema.gov.br/v1/barra-govbr-wc.iife.js"></script>
+<script>
+  // O Quarto insere o include-before-body dentro do <main>; a barra precisa ficar no topo da página, em toda a largura.
+  document.addEventListener("DOMContentLoaded", () => {
+    const barra = document.querySelector("barra-govbr");
+    if (barra) document.body.prepend(barra);
+  });
+</script>
 
 
 </head>
@@ -97,10 +107,15 @@ ul.task-list li input[type="checkbox"] {
 <div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
 <!-- sidebar -->
   <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
-    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header sidebar-header-stacked">
+      <a href="../" class="sidebar-logo-link">
+      <img src="./images/colibri_vertical_negativa.svg" alt="Colibri: o ambiente de dados das compras públicas" class="sidebar-logo light-content py-0 d-lg-inline d-none">
+      <img src="./images/colibri_vertical_negativa.svg" alt="Colibri: o ambiente de dados das compras públicas" class="sidebar-logo dark-content py-0 d-lg-inline d-none">
+      </a>
     <div class="sidebar-title mb-0 py-0">
       <a href="./">Colibri</a> 
         <div class="sidebar-tools-main">
+    <a href="./../" title="" class="quarto-navigation-tool px-1" aria-label="Portal do Colibri"><i class="bi bi-house"></i></a>
     <a href="https://github.com/gestaogovbr/colibri" title="Código fonte" class="quarto-navigation-tool px-1" aria-label="Código fonte"><i class="bi bi-github"></i></a>
 </div>
     </div>
@@ -127,31 +142,31 @@ ul.task-list li input[type="checkbox"] {
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./02-o-que-esperar-do-colibri.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">O que esperar do colibri</span></span></a>
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">O que esperar do Colibri</span></span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./03-mvp-colibri.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">O Produto Minimamente Viável (MVP) do colibri</span></span></a>
+  <a href="./03-o-que-o-colibri-oferece.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">O que o Colibri oferece</span></span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./04-guia-instalacao.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Guia de instalação do colibri</span></span></a>
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Guia de instalação do Colibri</span></span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05-guia-desenvolvedor.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Guia do desenvolvedor do colibri</span></span></a>
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Guia do desenvolvedor do Colibri</span></span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./06-guia-analista.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Guia do analista de dados do colibri</span></span></a>
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Guia do analista de dados do Colibri</span></span></a>
   </div>
 </li>
     </ul>
@@ -166,11 +181,13 @@ ul.task-list li input[type="checkbox"] {
   <ul>
   <li><a href="#uma-necessidade-nacional-não-de-um-observatório" id="toc-uma-necessidade-nacional-não-de-um-observatório" class="nav-link active" data-scroll-target="#uma-necessidade-nacional-não-de-um-observatório"><span class="header-section-number">1.1</span> Uma necessidade nacional, não de um observatório</a></li>
   <li><a href="#onde-entra-um-observatório-de-contratações-públicas" id="toc-onde-entra-um-observatório-de-contratações-públicas" class="nav-link" data-scroll-target="#onde-entra-um-observatório-de-contratações-públicas"><span class="header-section-number">1.2</span> Onde entra um Observatório de Contratações Públicas</a></li>
+  <li><a href="#a-base-institucional" id="toc-a-base-institucional" class="nav-link" data-scroll-target="#a-base-institucional"><span class="header-section-number">1.3</span> A base institucional</a></li>
   </ul>
-</nav>
+<div class="toc-actions"><ul><li><a href="https://github.com/gestaogovbr/colibri/issues/new" class="toc-action"><i class="bi bi-github"></i>Criar uma issue</a></li></ul></div></nav>
     </div>
 <!-- main -->
 <main class="content" id="quarto-document-content">
+<barra-govbr class="shadow-none no-login" style="width:100%" titulo="Ministério da Gestão e da Inovação em Serviços Públicos" linklogo="https://www.gov.br/pt-br" linktitulo="https://www.gov.br/gestao/pt-br"></barra-govbr>
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
@@ -201,24 +218,17 @@ ul.task-list li input[type="checkbox"] {
 <h2 data-number="1.2" class="anchored" data-anchor-id="onde-entra-um-observatório-de-contratações-públicas"><span class="header-section-number">1.2</span> Onde entra um Observatório de Contratações Públicas</h2>
 <p>Um Observatório de Contratações Públicas existe para <strong>usar</strong> esse tipo de infraestrutura de dados a serviço do monitoramento de política pública — não para ser dono dela. A lógica é a mesma de qualquer área de política pública que se apoia em estatísticas oficiais: quem produz e organiza a base de dados não precisa ser a mesma instituição que a utiliza para analisar tendências, detectar irregularidades ou avaliar impacto.</p>
 <p>Nesse desenho, o Colibri é a infraestrutura de dados compartilhada; o Observatório — e qualquer outro pesquisador, órgão ou parceiro com acesso — é um dos seus consumidores.</p>
-<div class="callout callout-style-default callout-warning callout-titled">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Aviso</span>Pendente de revisão
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<p>Esta seção ainda precisa da base normativa e institucional exata:</p>
+</section>
+<section id="a-base-institucional" class="level2" data-number="1.3">
+<h2 data-number="1.3" class="anchored" data-anchor-id="a-base-institucional"><span class="header-section-number">1.3</span> A base institucional</h2>
+<p>A <a href="https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm">Lei nº 14.133/2021</a>, a nova Lei de Licitações e Contratos, fez do desenvolvimento nacional sustentável um princípio (art. 5º) e um objetivo (art. 11, IV) das contratações públicas. Sobre essa base, o governo federal:</p>
 <ul>
-<li>O que é a <strong>DECS</strong> e qual norma/competência formal lhe atribui a criação de um Observatório de Contratações Públicas.</li>
-<li>Como a <strong>Estratégia Nacional de Contratações Públicas (ENCP)</strong> se conecta a esse movimento e o impulsionou.</li>
+<li>criou a Comissão Interministerial de Contratações Públicas para o Desenvolvimento Sustentável (CICS), pelo <a href="https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2024/decreto/d11890.htm">Decreto nº 11.890, de 22 de janeiro de 2024</a>, que também regulamenta as margens de preferência;</li>
+<li>instituiu a <strong>Estratégia Nacional de Contratações Públicas para o Desenvolvimento Sustentável (ENCP)</strong>, pelo <a href="https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/decreto/D12771.htm">Decreto nº 12.771, de 5 de dezembro de 2025</a>, organizada nos eixos econômico, social, ambiental e de gestão;</li>
+<li>criou a <strong>Diretoria de Estratégias em Contratações Públicas para o Desenvolvimento Sustentável (DECS)</strong> do Ministério da Gestão e da Inovação em Serviços Públicos (MGI), pelo Decreto nº 12.904, de 27 de março de 2026, que lhe atribui a competência de “fomentar a criação e coordenar um observatório de compras públicas, em articulação com a Diretoria de Normas e Sistemas de Logística” (art. 25, IV).</li>
 </ul>
-<p>Preencher com as referências corretas (decreto, portaria, plano da ENCP etc.) antes de publicar este capítulo.</p>
-</div>
-</div>
+<p>A ENCP reposiciona as compras públicas, historicamente pautadas pelo critério do “menor preço a qualquer custo”, como instrumento de desenvolvimento: o uso estratégico e coordenado do poder de compra do Estado para estimular a produção e a inovação nacionais, promover emprego e inclusão social, fortalecer pequenas e médias empresas e impulsionar a transformação ecológica e digital do país. Entre os objetivos da estratégia está a <strong>decisão informada por dados</strong>.</p>
+<p>Monitorar a ENCP exige transformar registros administrativos de compras em indicadores consistentes e comparáveis. É esse o papel do Observatório de Contratações Públicas, coordenado pela DECS. O Colibri é a infraestrutura de dados que sustenta esse trabalho e que fica aberta, com código e métodos públicos, para quem quiser acompanhar, replicar ou adaptar as análises.</p>
 
 
 </section>
@@ -297,7 +307,7 @@ ul.task-list li input[type="checkbox"] {
     }
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
-        var filterRegex = new RegExp('/' + window.location.host + '/');
+        var filterRegex = new RegExp("https:\/\/gestaogovbr\.github\.io\/colibri\/documentacao\/");
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }
@@ -631,8 +641,8 @@ ul.task-list li input[type="checkbox"] {
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="./02-o-que-esperar-do-colibri.html" class="pagination-link" aria-label="O que esperar do colibri">
-        <span class="nav-page-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">O que esperar do colibri</span></span> <i class="bi bi-arrow-right-short"></i>
+      <a href="./02-o-que-esperar-do-colibri.html" class="pagination-link" aria-label="O que esperar do Colibri">
+        <span class="nav-page-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">O que esperar do Colibri</span></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>
@@ -640,13 +650,13 @@ ul.task-list li input[type="checkbox"] {
 <footer class="footer">
   <div class="nav-footer">
     <div class="nav-footer-left">
-<p>Colibri — Observatório de Contratações Públicas</p>
+<p>Colibri · Observatório de Contratações Públicas · Ministério da Gestão e da Inovação em Serviços Públicos</p>
 </div>   
     <div class="nav-footer-center">
       &nbsp;
-    </div>
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/gestaogovbr/colibri/issues/new" class="toc-action"><i class="bi bi-github"></i>Criar uma issue</a></li></ul></div></div>
     <div class="nav-footer-right">
-<p>Construído com <a href="https://quarto.org">Quarto</a></p>
+<p><a href="../">Portal do Colibri</a> · <a href="https://github.com/gestaogovbr/colibri">Código no GitHub</a></p>
 </div>
   </div>
 </footer>

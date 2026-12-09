@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 
-<title>3&nbsp; O Produto Minimamente Viável (MVP) do colibri – Colibri</title>
+<title>3&nbsp; O que o Colibri oferece – Colibri</title>
 <style>
 code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
@@ -32,6 +32,7 @@ ul.task-list li input[type="checkbox"] {
 <meta name="quarto:offset" content="./">
 <link href="./04-guia-instalacao.html" rel="next">
 <link href="./02-o-que-esperar-do-colibri.html" rel="prev">
+<link href="./images/colibri_favicon.svg" rel="icon" type="image/svg+xml">
 <script src="site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="site_libs/quarto-html/axe/axe-check.js" type="module"></script>
@@ -39,10 +40,10 @@ ul.task-list li input[type="checkbox"] {
 <script src="site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="site_libs/quarto-html/anchor.min.js"></script>
 <link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="site_libs/quarto-html/quarto-syntax-highlighting-ed96de9b727972fe78a7b5d16c58bf87.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-0fb8b276d7e3ca42614dbaddc7db8b2d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-a21d5c2b6b58b49fd86187613cedbfdf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-78c8c85a13e5a746a7daf4552faa615f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -71,6 +72,15 @@ ul.task-list li input[type="checkbox"] {
   }
 }</script>
 <style>html{ scroll-behavior: smooth; }</style>
+<!-- Barra de identidade do Governo Federal (IN SECOM-PR nº 8/2014), na versão Nova Barra Gov.br, a mesma da página de apresentação -->
+<script type="module" src="https://barra.sistema.gov.br/v1/barra-govbr-wc.iife.js"></script>
+<script>
+  // O Quarto insere o include-before-body dentro do <main>; a barra precisa ficar no topo da página, em toda a largura.
+  document.addEventListener("DOMContentLoaded", () => {
+    const barra = document.querySelector("barra-govbr");
+    if (barra) document.body.prepend(barra);
+  });
+</script>
 
 
 </head>
@@ -84,7 +94,7 @@ ul.task-list li input[type="checkbox"] {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./03-mvp-colibri.html"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">O Produto Minimamente Viável (MVP) do colibri</span></a></li></ol></nav>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./03-o-que-o-colibri-oferece.html"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">O que o Colibri oferece</span></a></li></ol></nav>
         <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
       <button type="button" class="btn quarto-search-button" aria-label="Procurar" onclick="window.quartoOpenSearch();">
@@ -97,10 +107,15 @@ ul.task-list li input[type="checkbox"] {
 <div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
 <!-- sidebar -->
   <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
-    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header sidebar-header-stacked">
+      <a href="../" class="sidebar-logo-link">
+      <img src="./images/colibri_vertical_negativa.svg" alt="Colibri: o ambiente de dados das compras públicas" class="sidebar-logo light-content py-0 d-lg-inline d-none">
+      <img src="./images/colibri_vertical_negativa.svg" alt="Colibri: o ambiente de dados das compras públicas" class="sidebar-logo dark-content py-0 d-lg-inline d-none">
+      </a>
     <div class="sidebar-title mb-0 py-0">
       <a href="./">Colibri</a> 
         <div class="sidebar-tools-main">
+    <a href="./../" title="" class="quarto-navigation-tool px-1" aria-label="Portal do Colibri"><i class="bi bi-house"></i></a>
     <a href="https://github.com/gestaogovbr/colibri" title="Código fonte" class="quarto-navigation-tool px-1" aria-label="Código fonte"><i class="bi bi-github"></i></a>
 </div>
     </div>
@@ -127,31 +142,31 @@ ul.task-list li input[type="checkbox"] {
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./02-o-que-esperar-do-colibri.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">O que esperar do colibri</span></span></a>
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">O que esperar do Colibri</span></span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./03-mvp-colibri.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">O Produto Minimamente Viável (MVP) do colibri</span></span></a>
+  <a href="./03-o-que-o-colibri-oferece.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">O que o Colibri oferece</span></span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./04-guia-instalacao.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Guia de instalação do colibri</span></span></a>
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Guia de instalação do Colibri</span></span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05-guia-desenvolvedor.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Guia do desenvolvedor do colibri</span></span></a>
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Guia do desenvolvedor do Colibri</span></span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./06-guia-analista.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Guia do analista de dados do colibri</span></span></a>
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Guia do analista de dados do Colibri</span></span></a>
   </div>
 </li>
     </ul>
@@ -179,16 +194,17 @@ ul.task-list li input[type="checkbox"] {
   <li><a href="#tela-preta-cli" id="toc-tela-preta-cli" class="nav-link" data-scroll-target="#tela-preta-cli"><span class="header-section-number">3.2.4</span> “Tela Preta” (CLI)</a></li>
   </ul></li>
   <li><a href="#teste-com-parceiros" id="toc-teste-com-parceiros" class="nav-link" data-scroll-target="#teste-com-parceiros"><span class="header-section-number">3.3</span> Teste com parceiros</a></li>
-  <li><a href="#após-o-mvp" id="toc-após-o-mvp" class="nav-link" data-scroll-target="#após-o-mvp"><span class="header-section-number">3.4</span> Após o MVP</a></li>
+  <li><a href="#limites-atuais" id="toc-limites-atuais" class="nav-link" data-scroll-target="#limites-atuais"><span class="header-section-number">3.4</span> Limites atuais</a></li>
   </ul>
-</nav>
+<div class="toc-actions"><ul><li><a href="https://github.com/gestaogovbr/colibri/issues/new" class="toc-action"><i class="bi bi-github"></i>Criar uma issue</a></li></ul></div></nav>
     </div>
 <!-- main -->
 <main class="content" id="quarto-document-content">
+<barra-govbr class="shadow-none no-login" style="width:100%" titulo="Ministério da Gestão e da Inovação em Serviços Públicos" linklogo="https://www.gov.br/pt-br" linktitulo="https://www.gov.br/gestao/pt-br"></barra-govbr>
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">O Produto Minimamente Viável (MVP) do colibri</span></h1>
+<h1 class="title"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">O que o Colibri oferece</span></h1>
 </div>
 
 
@@ -205,110 +221,98 @@ ul.task-list li input[type="checkbox"] {
 </header>
 
 
-<p>O lançamento do MVP do Colibri está previsto para agosto de 2026. Já nessa primeira versão, pesquisadores que utilizam R ou Python vão conseguir se conectar aos dados de contratações públicas de forma mais rápida do que consumindo diretamente as APIs oficiais.</p>
-<p>O Ministério da Gestão e Inovação em Gestão Pública (MGI), em parceria com o Transparência Brasil e o Open Contracting Partnership (OCP), está construindo um MVP da plataforma Colibri, que disponibilizará um pequeno conjunto de bases de dados para usuários externos com perfil de analista ou cientista de dados acessarem de forma mais fácil do que por meio de uma API.</p>
-<p>O objetivo é disponibilizar tabelas que tenham atualização periódica automática, com métodos de extração e transformação transparentes, catálogo de dados com documentação de cada campo, possibilidade de download das tabelas em diferentes formatos (inclusive o formato internacional OCDS, sempre que possível), interface que permita ao usuário explorar as tabelas do catálogo e executar consultas em SQL.</p>
+<p>O Ministério da Gestão e da Inovação em Serviços Públicos (MGI), em parceria com o Transparência Brasil e o Open Contracting Partnership (OCP), mantém a plataforma Colibri, que disponibiliza um conjunto de bases de dados de contratações públicas para usuários externos com perfil de analista ou cientista de dados acessarem de forma mais fácil do que por meio de uma API.</p>
+<p>Pesquisadores que utilizam R ou Python conseguem se conectar aos dados de forma mais rápida do que consumindo diretamente as APIs oficiais. As tabelas têm atualização periódica automática, métodos de extração e transformação transparentes, catálogo de dados com documentação de cada campo, download em Parquet e uma interface que permite explorar o catálogo e executar consultas em SQL.</p>
 <section id="engenharia-de-dados" class="level2" data-number="3.1">
 <h2 data-number="3.1" class="anchored" data-anchor-id="engenharia-de-dados"><span class="header-section-number">3.1</span> Engenharia de dados</h2>
 <section id="fontes-dos-dados" class="level3" data-number="3.1.1">
 <h3 data-number="3.1.1" class="anchored" data-anchor-id="fontes-dos-dados"><span class="header-section-number">3.1.1</span> Fontes dos dados</h3>
-<p>As bases de disponibilização programada estão listadas abaixo. Dados já divulgados em outras plataformas estão sinalizados com 📣; dados ainda não divulgados estão marcados com 🆕.</p>
+<p>As bases disponíveis hoje estão listadas abaixo. Os nomes das tabelas e as instruções de consulta estão no <a href="./06-guia-analista.html">Guia do analista</a>.</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 10%">
-<col style="width: 28%">
-<col style="width: 21%">
-<col style="width: 39%">
+<col style="width: 20%">
+<col style="width: 36%">
+<col style="width: 33%">
 </colgroup>
 <thead>
 <tr class="header">
 <th style="text-align: center;">#</th>
-<th style="text-align: center;">Status de divulgação</th>
 <th style="text-align: center;">Base</th>
 <th>Descrição</th>
+<th>Situação</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td style="text-align: center;">1</td>
-<td style="text-align: center;">📣</td>
-<td style="text-align: center;"><strong>ComprasGov</strong></td>
-<td>Microdados de compras, itens e resultados</td>
+<td style="text-align: center;"><strong>Margens de preferência</strong></td>
+<td>NCMs cobertas por margem de preferência em cada Resolução CICS e CIIA-PAC</td>
+<td>Disponível</td>
 </tr>
 <tr class="even">
 <td style="text-align: center;">2</td>
-<td style="text-align: center;">📣</td>
-<td style="text-align: center;"><strong>CATMAT</strong></td>
-<td>Catálogo de materiais utilizado no ComprasGov</td>
+<td style="text-align: center;"><strong>NCM</strong></td>
+<td>Tabelas que facilitam o uso da Nomenclatura Comum do MERCOSUL</td>
+<td>Disponível</td>
 </tr>
 <tr class="odd">
 <td style="text-align: center;">3</td>
-<td style="text-align: center;">📣</td>
-<td style="text-align: center;"><strong>CATSER</strong></td>
-<td>Catálogo de serviços utilizado no ComprasGov</td>
+<td style="text-align: center;"><strong>CATMAT</strong></td>
+<td>Catálogo de materiais utilizado no ComprasGov</td>
+<td>Em breve</td>
 </tr>
 <tr class="even">
 <td style="text-align: center;">4</td>
-<td style="text-align: center;">🆕</td>
-<td style="text-align: center;"><strong>ComprasGov - Fase Externa</strong></td>
-<td>Propostas apresentadas pelos licitantes nos pregões eletrônicos do ComprasGov</td>
+<td style="text-align: center;"><strong>Mapeamento CATMAT → NCM</strong></td>
+<td>Mapeamento do catálogo de materiais para a NCM, feito manualmente e expandido por busca semântica com inteligência artificial</td>
+<td>Disponível</td>
 </tr>
 <tr class="odd">
 <td style="text-align: center;">5</td>
-<td style="text-align: center;">🆕</td>
-<td style="text-align: center;"><strong>PNCP em Números</strong></td>
-<td>Microdados que alimentam o painel PNCP em Números</td>
+<td style="text-align: center;"><strong>NF-e do Executivo Federal</strong></td>
+<td>Notas Fiscais Eletrônicas (NF-e) emitidas para o Executivo Federal durante a aquisição de bens, em uma tabela de notas fiscais, uma dos itens de cada nota e uma dos eventos</td>
+<td>Disponível; camada tratada em breve</td>
 </tr>
 <tr class="even">
 <td style="text-align: center;">6</td>
-<td style="text-align: center;">🆕</td>
-<td style="text-align: center;"><strong>Mapeamento CATMAT → NCM (v 0.1)</strong></td>
-<td>Expansão do mapeamento feito manualmente, baseada em busca semântica com inteligência artificial</td>
-</tr>
-<tr class="odd">
-<td style="text-align: center;">7</td>
-<td style="text-align: center;">📣</td>
-<td style="text-align: center;"><strong>NCM</strong></td>
-<td>Tabelas que facilitam o uso da Nomenclatura Comum do MERCOSUL</td>
-</tr>
-<tr class="even">
-<td style="text-align: center;">8</td>
-<td style="text-align: center;">🆕</td>
-<td style="text-align: center;"><strong>Margens de preferência</strong></td>
-<td>NCMs cobertas por margem de preferência em cada Resolução CICS</td>
-</tr>
-<tr class="odd">
-<td style="text-align: center;">9</td>
-<td style="text-align: center;">📣</td>
-<td style="text-align: center;"><strong>NF-e do Executivo Federal</strong></td>
-<td>Notas Fiscais Eletrônicas (NF-e) emitidas para o Executivo Federal durante a aquisição de bens, limpas e compiladas em uma tabela de notas fiscais e uma dos itens que compõem cada nota fiscal</td>
-</tr>
-<tr class="even">
-<td style="text-align: center;">10</td>
-<td style="text-align: center;">🆕</td>
-<td style="text-align: center;"><strong>Mapeamentos de grupos de produtos e serviços</strong></td>
-<td>Mapeamentos dos critérios (NCM, CNAE, CNPJ etc.) que caracterizam um grupo de produtos ou serviços. Exemplos: (i) mapeamento do MDIC dos produtos (NCM e CNAE do fornecedor) contemplados na Missão 1 do Nova Indústria Brasil (NIB); (ii) produtos (NCM) que compõem cada grupo de interesse do projeto EcoAdvance da GIZ; (iii) produtos e serviços (CATMAT e CATSER) que utilizam aço como insumo, conforme mapeado pela WRI</td>
+<td style="text-align: center;"><strong>ComprasGov</strong></td>
+<td>Microdados de compras, itens e resultados</td>
+<td>Disponível, com o alerta abaixo</td>
 </tr>
 </tbody>
 </table>
+<div class="callout callout-style-default callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Aviso</span>ComprasGov: dados de origem descontinuados
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>A fonte desses dados foi descontinuada pelo MGI, e um novo pipeline está sendo desenvolvido para a nova fonte. As tabelas disponíveis continuam no lake, com os dados extraídos até a descontinuação.</p>
+</div>
+</div>
 </section>
 <section id="pipelines-transparentes" class="level3" data-number="3.1.2">
 <h3 data-number="3.1.2" class="anchored" data-anchor-id="pipelines-transparentes"><span class="header-section-number">3.1.2</span> <em>Pipelines</em> transparentes</h3>
-<p>O repositório Colibri conterá os scripts que extraem os dados de cada fonte. Eles podem ser executados pelos usuários que possuírem as credenciais de acesso exigidas por cada fonte que não for aberta.</p>
+<p>O repositório Colibri contém os scripts que extraem os dados de cada fonte. Eles podem ser executados pelos usuários que possuírem as credenciais de acesso exigidas por cada fonte que não for aberta.</p>
 </section>
 <section id="armazenamento-em-s3" class="level3" data-number="3.1.3">
 <h3 data-number="3.1.3" class="anchored" data-anchor-id="armazenamento-em-s3"><span class="header-section-number">3.1.3</span> Armazenamento em S3</h3>
-<p>Todos os dados extraídos, modelados e disponibilizados serão salvos em uma plataforma tipo S3 (<em>Simple Storage Service</em>), tal como Cloudflare, AWS, GCS etc. Diversos <em>buckets</em> serão criados com o objetivo de organizar o desenvolvimento dos pipelines e garantir a governança dos dados. <em>Buckets</em> previstos:</p>
+<p>Todos os dados extraídos, modelados e disponibilizados são salvos em uma plataforma tipo S3 (<em>Simple Storage Service</em>), tal como Cloudflare, AWS, GCS etc. Diversos <em>buckets</em> organizam o desenvolvimento dos pipelines e garantem a governança dos dados:</p>
 <ol type="1">
-<li><code>raw</code>: para acúmulo dos dados brutos de cada fonte</li>
-<li><code>dev</code>: para modelagem dos dados (ambiente de desenvolvimento)</li>
-<li><code>prod</code>: para disponibilização dos dados modelados (ambiente de produção)</li>
+<li><code>colibri-arquivos</code>: para acúmulo dos arquivos brutos de cada fonte</li>
+<li><code>colibri-dev</code>: para modelagem dos dados (ambiente de desenvolvimento)</li>
+<li><code>colibri-prod</code>: para disponibilização dos dados modelados (ambiente de produção)</li>
 </ol>
 </section>
 <section id="lakehouse" class="level3" data-number="3.1.4">
 <h3 data-number="3.1.4" class="anchored" data-anchor-id="lakehouse"><span class="header-section-number">3.1.4</span> <em>Lakehouse</em></h3>
 <p>O bucket de produção é um <em>lakehouse</em>, mais especificamente um <a href="https://ducklake.select/">DuckLake</a>.</p>
-<p>Isso significa que as tabelas criadas serão salvas em formato parquet, portanto compactadas para economia de espaço e de acesso rápido para consultas de cientistas de dados.</p>
+<p>Isso significa que as tabelas criadas são salvas em formato parquet, portanto compactadas para economia de espaço e de acesso rápido para consultas de cientistas de dados.</p>
 <p>Para que os arquivos parquet não precisem ser acessados diretamente, o DuckLake cria um catálogo que torna os dados organizados para o usuário. Além disso, esse catálogo guarda informações sobre as diversas versões de cada tabela, permitindo que versões anteriores sejam recuperadas, sempre que uma análise de dados passados for necessária.</p>
 </section>
 </section>
@@ -317,7 +321,7 @@ ul.task-list li input[type="checkbox"] {
 <section id="acesso-via-sql" class="level3" data-number="3.2.1">
 <h3 data-number="3.2.1" class="anchored" data-anchor-id="acesso-via-sql"><span class="header-section-number">3.2.1</span> Acesso via SQL</h3>
 <p>O Colibri é uma plataforma que disponibiliza tabelas modeladas para analistas e cientistas de dados. Por se tratar de um <em>lakehouse</em>, o acesso a tais tabelas dá-se por SQL, que é a linguagem padrão internacional de acesso a bases de dados relacionais<a href="#fn1" class="footnote-ref" id="fnref1" role="doc-noteref"><sup>1</sup></a></p>
-<p>Grande parte das análises poderão ser feitas em SQL puro. Usuários mais familiarizados com outras linguagens de programação, como R ou Python, por exemplo, podem preferir fazer o download das tabelas inteiras ou resultantes de consultas SQL para seu computador, a fim de lê-las no ambiente de sua predileção. Alguns usuários de linguagens de programação como R ou Python também podem preferir a conexão direta ao ducklake utilizando bibliotecas específicas de cada linguagem, como <code>DBI</code> e <code>duckdb</code>, no caso do R, ou <code>duckdb</code> e <code>pyducklake</code> no Python.</p>
+<p>Grande parte das análises poderão ser feitas em SQL puro. Usuários mais familiarizados com outras linguagens de programação, como R ou Python, por exemplo, podem preferir fazer o download das tabelas inteiras ou resultantes de consultas SQL para seu computador, a fim de lê-las no ambiente de sua predileção. Alguns usuários de linguagens de programação como R ou Python também podem preferir a conexão direta ao ducklake utilizando bibliotecas específicas de cada linguagem, como <code>DBI</code> e <code>duckdb</code>, no caso do R, ou <code>duckdb</code> no Python.</p>
 </section>
 <section id="interface-gráfica" class="level3" data-number="3.2.2">
 <h3 data-number="3.2.2" class="anchored" data-anchor-id="interface-gráfica"><span class="header-section-number">3.2.2</span> Interface gráfica</h3>
@@ -331,17 +335,18 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="tela-preta-cli" class="level3" data-number="3.2.4">
 <h3 data-number="3.2.4" class="anchored" data-anchor-id="tela-preta-cli"><span class="header-section-number">3.2.4</span> “Tela Preta” (CLI)</h3>
-<p>Uma interface de linha de comando (ou CLI: <em>command line interface</em>) possibilitará ao usuário do Colibri acessar funcionalidades como, por exemplo:</p>
+<p>Uma interface de linha de comando (ou CLI: <em>command line interface</em>) possibilita ao usuário do Colibri acessar funcionalidades como, por exemplo:</p>
 <ul>
-<li><code>colibri lake tabelas</code>: Exibir catálogo.</li>
+<li><code>colibri lake tables</code>: Exibir catálogo.</li>
 <li><code>colibri docs</code>: Exibir documentação dos modelos dbt, com explicações sobre cada tabela e suas colunas.</li>
-<li><code>colibri lake query "SELECT * FROM lake.main_marts.mrt_pncp_comprasgov_compras LIMIT 10"</code>: Retorna o resultado de uma consulta em SQL</li>
-<li><code>colibri sincronizar</code>: Sincroniza o catálogo baixado com o disponível online</li>
+<li><code>colibri lake query "SELECT * FROM lake.main_marts.mrt_margem__ncms_cics LIMIT 10"</code>: Retorna o resultado de uma consulta em SQL</li>
+<li><code>colibri lake download &lt;tabela&gt;</code>: Exporta uma tabela para Parquet local</li>
 </ul>
 <p>Alguns comandos são exclusivos para desenvolvedores:</p>
 <ul>
 <li><code>colibri pipeline run</code>: Executar as pipelines manualmente</li>
-<li><code>colibri bucket list prod</code>: Lista os arquivos em um bucket</li>
+<li><code>colibri bucket list colibri-prod</code>: Lista os arquivos em um bucket</li>
+<li><code>colibri sincronizar</code>: Baixa os manifestos e o catálogo do bucket</li>
 </ul>
 <div class="callout callout-style-default callout-note callout-titled">
 <div class="callout-header d-flex align-content-center">
@@ -353,7 +358,7 @@ Nota
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>Os nomes exatos de comandos e subcomandos evoluem com a CLI. Veja o <a href="./06-guia-analista.html">Guia do analista de dados do colibri</a> e o <a href="./05-guia-desenvolvedor.html">Guia do desenvolvedor do colibri</a> para a lista de comandos efetivamente disponível hoje.</p>
+<p>Os nomes exatos de comandos e subcomandos evoluem com a CLI. Veja o <a href="./06-guia-analista.html">Guia do analista de dados do Colibri</a> e o <a href="./05-guia-desenvolvedor.html">Guia do desenvolvedor do Colibri</a> para a lista de comandos efetivamente disponível hoje.</p>
 </div>
 </div>
 </section>
@@ -365,18 +370,18 @@ Nota
 <li>Monitoramento da Estratégia Nacional de Contratações Públicas (ENCP)</li>
 <li>Taxonomia de Aquisições da Alimentação Escolar</li>
 </ul>
-<p>A CNI e a WRI também terão acesso à plataforma para conduzirem análises em projetos que envolvem análise dos mesmos dados e darem <em>feedback</em> sobre a experiência do usuário. Os projetos em questão são:</p>
+<p>A CNI e a WRI também tiveram acesso à plataforma para conduzir análises em projetos que envolviam os mesmos dados e dar <em>feedback</em> sobre a experiência do usuário. Os projetos em questão foram:</p>
 <ul>
 <li>Monitoramento da Política de Margens de Preferência <strong>Parceiro:</strong> <a href="https://cni.portaldaindustria.com.br/home">Confederação Nacional da Indústria - CNI</a> <strong>Executor:</strong> <a href="https://www.worldbank.org/en/about/unit/unit-dec/impactevaluation">Banco Mundial - Development Impact Group</a></li>
 <li>Estudo da Demanda por Aço de Baixo Carbono nas Contratações Públicas <strong>Parceiro:</strong> <a href="https://www.wri.org/">WRI</a> <strong>Executor:</strong> <a href="https://emaisenergia.org/">Instituto É+</a></li>
 </ul>
 </section>
-<section id="após-o-mvp" class="level2" data-number="3.4">
-<h2 data-number="3.4" class="anchored" data-anchor-id="após-o-mvp"><span class="header-section-number">3.4</span> Após o MVP</h2>
-<p>Algumas funcionalidades importantes estão fora do escopo do MVP, porque atrasariam seu desenvolvimento.</p>
+<section id="limites-atuais" class="level2" data-number="3.4">
+<h2 data-number="3.4" class="anchored" data-anchor-id="limites-atuais"><span class="header-section-number">3.4</span> Limites atuais</h2>
+<p>Algumas funcionalidades importantes estão fora do escopo, porque atrasariam o desenvolvimento.</p>
 <p>No âmbito da <strong>engenharia de dados</strong>, não pretendemos lidar com dados sigilosos no momento, por demandarem criptografia do lado do cliente, que teríamos de desenvolver por conta própria.</p>
 <p>Uma implicação prática dessa decisão é que uma base sigilosa como a <a href="https://www.gov.br/pt-br/servicos/solicitar-acesso-aos-dados-identificados-rais-e-caged">Relação Anual de Informações Sociais (RAIS)</a>, ainda que importante para estudo do impacto social de compras públicas a partir da análise da força de trabalho que fornece para o poder público, terá de ser deixada de fora do <em>lakehouse</em>. Os usuários que tiverem acesso à RAIS identificada, no entanto, poderão utilizar as tabelas do lakehouse e cruzá-las com a RAIS localmente em seus computadores.</p>
-<p>No âmbito da <strong>ciência de dados</strong>, a forma de acesso que está sendo priorizada no MVP é a da consulta em SQL. Prevemos que uma biblioteca em <a href="https://www.r-project.org/">R</a> ou <a href="https://www.python.org/">Python</a> poderá ampliar o uso das tabelas modeladas no <em>lakehouse</em>, mas a prova de conceito do MVP irá determinar o quanto esse desenvolvimento é pertinente.</p>
+<p>No âmbito da <strong>ciência de dados</strong>, a forma de acesso priorizada é a consulta em SQL. Uma biblioteca em <a href="https://www.r-project.org/">R</a> ou <a href="https://www.python.org/">Python</a> poderia ampliar o uso das tabelas modeladas no <em>lakehouse</em>, mas ainda não faz parte do escopo.</p>
 <p>Além disso, uma plataforma em Databricks está sendo <a href="https://ted.transferegov.sistema.gov.br/ted/plano-acao/detalhe/5748/plano-trabalho/metas-etapas">desenvolvida em parceria com a UnB</a> na infraestrutura de TI do MGI, para acesso de servidores e parceiros do MGI, com entrega do produto final prevista para março de 2027. Enquanto o desenvolvimento dessa plataforma robusta se desenrola, o Colibri possibilitará que o Observatório e seus parceiros analisem dados de contratações públicas com custo de entrada inferior ao da utilização direta de APIs, e com maior replicabilidade dos estudos. Terminado o desenvolvimento da plataforma em Databricks, espera-se que o Colibri possa ser usado para disponibilização de dados modelados a um público mais amplo que aquele que poderá ter acesso ao Databricks.</p>
 
 
@@ -462,7 +467,7 @@ Nota
     }
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
-        var filterRegex = new RegExp('/' + window.location.host + '/');
+        var filterRegex = new RegExp("https:\/\/gestaogovbr\.github\.io\/colibri\/documentacao\/");
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }
@@ -791,13 +796,13 @@ Nota
   </script>
 <nav class="page-navigation">
   <div class="nav-page nav-page-previous">
-      <a href="./02-o-que-esperar-do-colibri.html" class="pagination-link" aria-label="O que esperar do colibri">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">O que esperar do colibri</span></span>
+      <a href="./02-o-que-esperar-do-colibri.html" class="pagination-link" aria-label="O que esperar do Colibri">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">O que esperar do Colibri</span></span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="./04-guia-instalacao.html" class="pagination-link" aria-label="Guia de instalação do colibri">
-        <span class="nav-page-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Guia de instalação do colibri</span></span> <i class="bi bi-arrow-right-short"></i>
+      <a href="./04-guia-instalacao.html" class="pagination-link" aria-label="Guia de instalação do Colibri">
+        <span class="nav-page-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Guia de instalação do Colibri</span></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>
@@ -805,13 +810,13 @@ Nota
 <footer class="footer">
   <div class="nav-footer">
     <div class="nav-footer-left">
-<p>Colibri — Observatório de Contratações Públicas</p>
+<p>Colibri · Observatório de Contratações Públicas · Ministério da Gestão e da Inovação em Serviços Públicos</p>
 </div>   
     <div class="nav-footer-center">
       &nbsp;
-    </div>
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/gestaogovbr/colibri/issues/new" class="toc-action"><i class="bi bi-github"></i>Criar uma issue</a></li></ul></div></div>
     <div class="nav-footer-right">
-<p>Construído com <a href="https://quarto.org">Quarto</a></p>
+<p><a href="../">Portal do Colibri</a> · <a href="https://github.com/gestaogovbr/colibri">Código no GitHub</a></p>
 </div>
   </div>
 </footer>

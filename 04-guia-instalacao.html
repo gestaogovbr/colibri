@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 
-<title>4&nbsp; Guia de instalação do colibri – Colibri</title>
+<title>4&nbsp; Guia de instalação do Colibri – Colibri</title>
 <style>
 code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
@@ -66,7 +66,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="./">
 <link href="./05-guia-desenvolvedor.html" rel="next">
-<link href="./03-mvp-colibri.html" rel="prev">
+<link href="./03-o-que-o-colibri-oferece.html" rel="prev">
+<link href="./images/colibri_favicon.svg" rel="icon" type="image/svg+xml">
 <script src="site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="site_libs/quarto-html/axe/axe-check.js" type="module"></script>
@@ -74,10 +75,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="site_libs/quarto-html/anchor.min.js"></script>
 <link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="site_libs/quarto-html/quarto-syntax-highlighting-ed96de9b727972fe78a7b5d16c58bf87.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-0fb8b276d7e3ca42614dbaddc7db8b2d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-a21d5c2b6b58b49fd86187613cedbfdf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-78c8c85a13e5a746a7daf4552faa615f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -106,6 +107,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   }
 }</script>
 <style>html{ scroll-behavior: smooth; }</style>
+<!-- Barra de identidade do Governo Federal (IN SECOM-PR nº 8/2014), na versão Nova Barra Gov.br, a mesma da página de apresentação -->
+<script type="module" src="https://barra.sistema.gov.br/v1/barra-govbr-wc.iife.js"></script>
+<script>
+  // O Quarto insere o include-before-body dentro do <main>; a barra precisa ficar no topo da página, em toda a largura.
+  document.addEventListener("DOMContentLoaded", () => {
+    const barra = document.querySelector("barra-govbr");
+    if (barra) document.body.prepend(barra);
+  });
+</script>
 
 
 </head>
@@ -119,7 +129,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-guia-instalacao.html"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Guia de instalação do colibri</span></a></li></ol></nav>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./04-guia-instalacao.html"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Guia de instalação do Colibri</span></a></li></ol></nav>
         <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
       <button type="button" class="btn quarto-search-button" aria-label="Procurar" onclick="window.quartoOpenSearch();">
@@ -132,10 +142,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
 <!-- sidebar -->
   <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
-    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header sidebar-header-stacked">
+      <a href="../" class="sidebar-logo-link">
+      <img src="./images/colibri_vertical_negativa.svg" alt="Colibri: o ambiente de dados das compras públicas" class="sidebar-logo light-content py-0 d-lg-inline d-none">
+      <img src="./images/colibri_vertical_negativa.svg" alt="Colibri: o ambiente de dados das compras públicas" class="sidebar-logo dark-content py-0 d-lg-inline d-none">
+      </a>
     <div class="sidebar-title mb-0 py-0">
       <a href="./">Colibri</a> 
         <div class="sidebar-tools-main">
+    <a href="./../" title="" class="quarto-navigation-tool px-1" aria-label="Portal do Colibri"><i class="bi bi-house"></i></a>
     <a href="https://github.com/gestaogovbr/colibri" title="Código fonte" class="quarto-navigation-tool px-1" aria-label="Código fonte"><i class="bi bi-github"></i></a>
 </div>
     </div>
@@ -162,31 +177,31 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./02-o-que-esperar-do-colibri.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">O que esperar do colibri</span></span></a>
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">O que esperar do Colibri</span></span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./03-mvp-colibri.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">O Produto Minimamente Viável (MVP) do colibri</span></span></a>
+  <a href="./03-o-que-o-colibri-oferece.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">O que o Colibri oferece</span></span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./04-guia-instalacao.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Guia de instalação do colibri</span></span></a>
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Guia de instalação do Colibri</span></span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05-guia-desenvolvedor.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Guia do desenvolvedor do colibri</span></span></a>
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Guia do desenvolvedor do Colibri</span></span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./06-guia-analista.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Guia do analista de dados do colibri</span></span></a>
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Guia do analista de dados do Colibri</span></span></a>
   </div>
 </li>
     </ul>
@@ -214,14 +229,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#instalar-o-ambiente-em-um-s3-próprio" id="toc-instalar-o-ambiente-em-um-s3-próprio" class="nav-link" data-scroll-target="#instalar-o-ambiente-em-um-s3-próprio"><span class="header-section-number">4.4</span> Instalar o ambiente em um S3 próprio</a></li>
   <li><a href="#solução-de-problemas" id="toc-solução-de-problemas" class="nav-link" data-scroll-target="#solução-de-problemas"><span class="header-section-number">4.5</span> Solução de problemas</a></li>
   </ul>
-</nav>
+<div class="toc-actions"><ul><li><a href="https://github.com/gestaogovbr/colibri/issues/new" class="toc-action"><i class="bi bi-github"></i>Criar uma issue</a></li></ul></div></nav>
     </div>
 <!-- main -->
 <main class="content" id="quarto-document-content">
+<barra-govbr class="shadow-none no-login" style="width:100%" titulo="Ministério da Gestão e da Inovação em Serviços Públicos" linklogo="https://www.gov.br/pt-br" linktitulo="https://www.gov.br/gestao/pt-br"></barra-govbr>
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Guia de instalação do colibri</span></h1>
+<h1 class="title"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Guia de instalação do Colibri</span></h1>
 </div>
 
 
@@ -256,7 +272,7 @@ Aviso
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>O pipeline PNCP ComprasGOV transfere arquivos grandes e, em uma carga completa, exige conexão estável, espaço em disco e memória disponíveis. O projeto ainda não estabelece requisitos mínimos numéricos. Para uma primeira validação do ambiente, execute somente um pipeline por vez.</p>
+<p>Alguns pipelines transferem arquivos grandes — o do PNCP ComprasGOV, em uma carga completa, exige conexão estável, espaço em disco e memória disponíveis. O projeto ainda não estabelece requisitos mínimos numéricos. Para uma primeira validação do ambiente, execute somente um pipeline por vez, de preferência um leve, como o <code>ncm</code>.</p>
 </div>
 </div>
 </section>
@@ -301,22 +317,41 @@ Aviso
 <h3 data-number="4.2.3" class="anchored" data-anchor-id="instalar-a-cli-do-colibri"><span class="header-section-number">4.2.3</span> 3. Instalar a CLI do <code>colibri</code></h3>
 <p>Instala a CLI localmente, junto com as dependências Python do projeto.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="at">-e</span> .</span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Quem vai desenvolver (rodar <code>pytest</code> e <code>yamlfix</code>, como pede o <a href="./05-guia-desenvolvedor.html#checklist-antes-de-abrir-um-pr">checklist de PR</a>) instala também as dependências de desenvolvimento:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="at">-e</span> <span class="st">".[dev]"</span></span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Isso também instala o dbt do projeto: o <strong>dbt-core</strong> com o adaptador <code>dbt-duckdb</code>, dentro do <code>env</code>. Confira que é ele que responde:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="ex">dbt</span> <span class="at">--version</span>     <span class="co"># deve mostrar "Core:" e, em Plugins, "duckdb: 1.10.1"</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="fu">which</span> dbt         <span class="co"># Windows: where.exe dbt — deve apontar para o env do projeto</span></span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="callout callout-style-default callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Aviso</span>Use o dbt-core, não o dbt Fusion
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>O <strong>dbt Fusion</strong> (o instalador que o site do dbt oferece hoje como padrão) ainda não é compatível com o lake. Ele traz uma extensão <code>ducklake</code> mais nova, que só abre o catálogo depois de migrá-lo — e a migração não tem volta: depois dela, o dbt-core do projeto, o CI e os pipelines deixam de abrir o lake.</p>
+<p>Se <code>dbt --version</code> começar com <code>dbt-fusion</code>, o binário do Fusion (em geral em <code>~/.local/bin</code>) está na frente do <code>env</code> no <code>PATH</code>: desinstale-o ou ajuste o <code>PATH</code>. Se algum erro sugerir <code>AUTOMATIC_MIGRATION</code>, não force a migração.</p>
+</div>
+</div>
 </section>
 <section id="instalar-as-dependências-do-dbt" class="level3" data-number="4.2.4">
 <h3 data-number="4.2.4" class="anchored" data-anchor-id="instalar-as-dependências-do-dbt"><span class="header-section-number">4.2.4</span> 4. Instalar as dependências do dbt</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> dbt</span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="ex">dbt</span> deps</span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> ..</span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> dbt</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="ex">dbt</span> deps</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> ..</span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
 <section id="configurar-os-segredos-do-bucket-r2" class="level3" data-number="4.2.5">
 <h3 data-number="4.2.5" class="anchored" data-anchor-id="configurar-os-segredos-do-bucket-r2"><span class="header-section-number">4.2.5</span> 5. Configurar os segredos do bucket R2</h3>
 <p>Copie o template e preencha com suas credenciais:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> .segredos_template.yml .segredos.yml</span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> .segredos_template.yml .segredos.yml     <span class="co"># Windows: copy .segredos_template.yml .segredos.yml</span></span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
 <section id="configurar-o-profiles.yml-do-dbt" class="level3" data-number="4.2.6">
 <h3 data-number="4.2.6" class="anchored" data-anchor-id="configurar-o-profiles.yml-do-dbt"><span class="header-section-number">4.2.6</span> 6. Configurar o <code>profiles.yml</code> do dbt</h3>
 <p>O template já vem pronto, sem caminhos para editar — os caminhos são relativos ao diretório <code>dbt/</code>:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> dbt/profiles_template.yml dbt/profiles.yml</span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> dbt/profiles_template.yml dbt/profiles.yml</span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
 <section id="target-teste" class="level4" data-number="4.2.6.1">
 <h4 data-number="4.2.6.1" class="anchored" data-anchor-id="target-teste"><span class="header-section-number">4.2.6.1</span> Target <code>teste</code>: rodar o dbt numa cópia do lake</h4>
 <p>Para testar modelos sem risco de gravar em produção, o template traz o target <code>teste</code>, que aponta o DuckLake para um bucket com uma cópia do lake. Preencha os campos <code>&lt;...&gt;</code> do bloco <code>teste</code> e observe três cuidados:</p>
@@ -326,13 +361,13 @@ Aviso
 <li><strong><code>http_retries: 1</code></strong> faz um acesso indevido a produção falhar em segundos, em vez de parecer travado durante as novas tentativas.</li>
 </ul>
 <p>Antes de rodar, baixe o catálogo do bucket de teste para a raiz do repositório, com o nome <code>meta_teste.ducklake</code>. O arquivo próprio evita sobrescrever a cópia local do catálogo de produção (<code>meta.ducklake</code>):</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="ex">colibri</span> bucket download meta.ducklake <span class="op">&lt;</span>BUCKET_DE_TESTE<span class="op">&gt;</span> --destino meta_teste.ducklake</span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> dbt <span class="kw">&amp;&amp;</span> <span class="ex">dbt</span> run <span class="at">--target</span> teste <span class="at">--vars</span> <span class="st">'{bucket_lake: &lt;BUCKET_DE_TESTE&gt;}'</span> <span class="at">--select</span> <span class="op">&lt;</span>modelo<span class="op">&gt;</span></span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="ex">colibri</span> bucket download meta.ducklake <span class="op">&lt;</span>BUCKET_DE_TESTE<span class="op">&gt;</span> --destino meta_teste.ducklake</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> dbt <span class="kw">&amp;&amp;</span> <span class="ex">dbt</span> run <span class="at">--target</span> teste <span class="at">--vars</span> <span class="st">'{bucket_lake: &lt;BUCKET_DE_TESTE&gt;}'</span> <span class="at">--select</span> <span class="op">&lt;</span>modelo<span class="op">&gt;</span></span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
 </section>
 <section id="desinstalação-da-cli" class="level3" data-number="4.2.7">
 <h3 data-number="4.2.7" class="anchored" data-anchor-id="desinstalação-da-cli"><span class="header-section-number">4.2.7</span> Desinstalação da CLI</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> uninstall colibri</span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> uninstall colibri</span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
 </section>
 <section id="credenciais-de-acesso" class="level2" data-number="4.3">
@@ -352,7 +387,7 @@ Importante
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>Enquanto o Colibri está sendo testado, <strong>ambas as credenciais ainda são concedidas apenas a usuários selecionados</strong>. Se você não recebeu as suas, entre em contato com a equipe do projeto — ou monte seu próprio ambiente apontando para um bucket S3 próprio, como descrito a seguir.</p>
+<p>Enquanto o Colibri está sendo testado, <strong>ambas as credenciais ainda são concedidas apenas a usuários selecionados</strong>. Se você não recebeu as suas, peça acesso pelo e-mail do Observatório, <a href="mailto:seges.decs.observatorio@gestao.gov.br">seges.decs.observatorio@gestao.gov.br</a> — ou monte seu próprio ambiente apontando para um bucket S3 próprio, como descrito a seguir.</p>
 </div>
 </div>
 </section>
@@ -362,30 +397,30 @@ Importante
 <ol type="1">
 <li><p>Crie um bucket (ou dois: um para dados brutos, outro para o lakehouse) na plataforma de sua escolha e gere uma chave de acesso com permissão de leitura e escrita.</p></li>
 <li><p>Em <code>.segredos.yml</code>, preencha os campos do template com esses dados:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">colibri-token-desenvolvedor</span><span class="kw">:</span></span>
-<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">endpoint</span><span class="kw">:</span><span class="at"> </span><span class="st">"https://&lt;ACCOUNTID&gt;.r2.cloudflarestorage.com"</span></span>
-<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">access_key</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;SUA ACCESS KEY&gt;"</span></span>
-<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">secret_key</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;SUA SECRET KEY&gt;"</span></span>
-<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">bucket_raw</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;NOME DO SEU BUCKET RAW&gt;"</span></span>
-<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">bucket_lake</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;NOME DO SEU BUCKET LAKE&gt;"</span></span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div></li>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="fu">colibri-token-desenvolvedor</span><span class="kw">:</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">endpoint</span><span class="kw">:</span><span class="at"> </span><span class="st">"https://&lt;ACCOUNTID&gt;.r2.cloudflarestorage.com"</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">access_key</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;SUA ACCESS KEY&gt;"</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">secret_key</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;SUA SECRET KEY&gt;"</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">bucket_raw</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;NOME DO SEU BUCKET RAW&gt;"</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">bucket_lake</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;NOME DO SEU BUCKET LAKE&gt;"</span></span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div></li>
 <li><p>Em <code>dbt/profiles.yml</code>, ajuste o bloco de segredo S3 e o <code>attach</code> para apontar para o mesmo bucket:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="fu">secrets</span><span class="kw">:</span></span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="fu">type</span><span class="kw">:</span><span class="at"> s3</span></span>
-<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">provider</span><span class="kw">:</span><span class="at"> config</span></span>
-<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">key_id</span><span class="kw">:</span><span class="at"> &lt;SUA ACCESS KEY&gt;</span></span>
-<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">secret</span><span class="kw">:</span><span class="at"> &lt;SUA SECRET KEY&gt;</span></span>
-<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">endpoint</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;ACCOUNTID&gt;.r2.cloudflarestorage.com"</span></span>
-<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">region</span><span class="kw">:</span><span class="at"> auto</span></span>
-<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">url_style</span><span class="kw">:</span><span class="at"> path</span></span>
-<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">use_ssl</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
-<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a><span class="fu">attach</span><span class="kw">:</span></span>
-<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="fu">path</span><span class="kw">:</span><span class="at"> </span><span class="st">"ducklake:../meta.ducklake"</span></span>
-<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">alias</span><span class="kw">:</span><span class="at"> lake</span></span>
-<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">options</span><span class="kw">:</span></span>
-<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">data_path</span><span class="kw">:</span><span class="at"> </span><span class="st">"s3://&lt;NOME DO SEU BUCKET LAKE&gt;/lake/"</span></span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div></li>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">secrets</span><span class="kw">:</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="fu">type</span><span class="kw">:</span><span class="at"> s3</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">provider</span><span class="kw">:</span><span class="at"> config</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">key_id</span><span class="kw">:</span><span class="at"> &lt;SUA ACCESS KEY&gt;</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">secret</span><span class="kw">:</span><span class="at"> &lt;SUA SECRET KEY&gt;</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">endpoint</span><span class="kw">:</span><span class="at"> </span><span class="st">"&lt;ACCOUNTID&gt;.r2.cloudflarestorage.com"</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">region</span><span class="kw">:</span><span class="at"> auto</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">url_style</span><span class="kw">:</span><span class="at"> path</span></span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">use_ssl</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a><span class="fu">attach</span><span class="kw">:</span></span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="fu">path</span><span class="kw">:</span><span class="at"> </span><span class="st">"ducklake:../meta.ducklake"</span></span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">alias</span><span class="kw">:</span><span class="at"> lake</span></span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">options</span><span class="kw">:</span></span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">data_path</span><span class="kw">:</span><span class="at"> </span><span class="st">"s3://&lt;NOME DO SEU BUCKET LAKE&gt;/lake/"</span></span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div></li>
 <li><p>Execute um pipeline por vez, informando explicitamente o nome do bucket do lake. O <code>meta.ducklake</code> local é criado automaticamente na primeira execução:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="ex">colibri</span> pipeline run <span class="at">--apenas</span> ncm <span class="at">--bucket</span> <span class="op">&lt;</span>NOME_DO_BUCKET_LAKE<span class="op">&gt;</span></span>
-<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="ex">colibri</span> pipeline run <span class="at">--apenas</span> pncp-comprasgov <span class="at">--bucket</span> <span class="op">&lt;</span>NOME_DO_BUCKET_LAKE<span class="op">&gt;</span></span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div></li>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="ex">colibri</span> pipeline run <span class="at">--apenas</span> ncm <span class="at">--bucket</span> <span class="op">&lt;</span>NOME_DO_BUCKET_LAKE<span class="op">&gt;</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="ex">colibri</span> pipeline run <span class="at">--apenas</span> catmats <span class="at">--bucket</span> <span class="op">&lt;</span>NOME_DO_BUCKET_LAKE<span class="op">&gt;</span></span></code></pre></div><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></div></li>
 </ol>
 <div class="callout callout-style-default callout-important callout-titled">
 <div class="callout-header d-flex align-content-center">
@@ -434,11 +469,16 @@ Importante
 <td>Execute novamente <code>dbt deps</code> e confira a configuração do profile.</td>
 </tr>
 <tr class="even">
-<td>Falta de espaço ou memória</td>
-<td>Carga completa do ComprasGOV</td>
-<td>Libere recursos e teste um pipeline por vez.</td>
+<td>Todos os testes do dbt falham em menos de 0,1 s, com menção a <code>AUTOMATIC_MIGRATION</code></td>
+<td>O <code>dbt</code> no <code>PATH</code> é o dbt Fusion, não o dbt-core do <code>env</code></td>
+<td>Confira <code>dbt --version</code> e <code>which dbt</code> (passo 3). Não force a migração do catálogo.</td>
 </tr>
 <tr class="odd">
+<td>Falta de espaço ou memória</td>
+<td>Carga completa de um pipeline grande (como o do ComprasGOV)</td>
+<td>Libere recursos e teste um pipeline por vez.</td>
+</tr>
+<tr class="even">
 <td>Falha de rede</td>
 <td>Downloads grandes ou conexão instável</td>
 <td>Execute novamente; o manifesto permite ignorar arquivos já processados e com o mesmo hash.</td>
@@ -523,7 +563,7 @@ Importante
     }
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
-        var filterRegex = new RegExp('/' + window.location.host + '/');
+        var filterRegex = new RegExp("https:\/\/gestaogovbr\.github\.io\/colibri\/documentacao\/");
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }
@@ -852,13 +892,13 @@ Importante
   </script>
 <nav class="page-navigation">
   <div class="nav-page nav-page-previous">
-      <a href="./03-mvp-colibri.html" class="pagination-link" aria-label="O Produto Minimamente Viável (MVP) do colibri">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">O Produto Minimamente Viável (MVP) do colibri</span></span>
+      <a href="./03-o-que-o-colibri-oferece.html" class="pagination-link" aria-label="O que o Colibri oferece">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">O que o Colibri oferece</span></span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="./05-guia-desenvolvedor.html" class="pagination-link" aria-label="Guia do desenvolvedor do colibri">
-        <span class="nav-page-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Guia do desenvolvedor do colibri</span></span> <i class="bi bi-arrow-right-short"></i>
+      <a href="./05-guia-desenvolvedor.html" class="pagination-link" aria-label="Guia do desenvolvedor do Colibri">
+        <span class="nav-page-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Guia do desenvolvedor do Colibri</span></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>
@@ -866,13 +906,13 @@ Importante
 <footer class="footer">
   <div class="nav-footer">
     <div class="nav-footer-left">
-<p>Colibri — Observatório de Contratações Públicas</p>
+<p>Colibri · Observatório de Contratações Públicas · Ministério da Gestão e da Inovação em Serviços Públicos</p>
 </div>   
     <div class="nav-footer-center">
       &nbsp;
-    </div>
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/gestaogovbr/colibri/issues/new" class="toc-action"><i class="bi bi-github"></i>Criar uma issue</a></li></ul></div></div>
     <div class="nav-footer-right">
-<p>Construído com <a href="https://quarto.org">Quarto</a></p>
+<p><a href="../">Portal do Colibri</a> · <a href="https://github.com/gestaogovbr/colibri">Código no GitHub</a></p>
 </div>
   </div>
 </footer>

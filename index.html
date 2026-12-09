@@ -6,7 +6,6 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="author" content="MGI, Transparência Brasil e Open Contracting Partnership (OCP)">
 
 <title>Colibri</title>
 <style>
@@ -32,6 +31,7 @@ ul.task-list li input[type="checkbox"] {
 <script src="site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="./">
 <link href="./01-observatorio-nao-precisa-lakehouse.html" rel="next">
+<link href="./images/colibri_favicon.svg" rel="icon" type="image/svg+xml">
 <script src="site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="site_libs/quarto-html/axe/axe-check.js" type="module"></script>
@@ -39,10 +39,10 @@ ul.task-list li input[type="checkbox"] {
 <script src="site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="site_libs/quarto-html/anchor.min.js"></script>
 <link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="site_libs/quarto-html/quarto-syntax-highlighting-ed96de9b727972fe78a7b5d16c58bf87.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-0fb8b276d7e3ca42614dbaddc7db8b2d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-a21d5c2b6b58b49fd86187613cedbfdf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-78c8c85a13e5a746a7daf4552faa615f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -71,6 +71,15 @@ ul.task-list li input[type="checkbox"] {
   }
 }</script>
 <style>html{ scroll-behavior: smooth; }</style>
+<!-- Barra de identidade do Governo Federal (IN SECOM-PR nº 8/2014), na versão Nova Barra Gov.br, a mesma da página de apresentação -->
+<script type="module" src="https://barra.sistema.gov.br/v1/barra-govbr-wc.iife.js"></script>
+<script>
+  // O Quarto insere o include-before-body dentro do <main>; a barra precisa ficar no topo da página, em toda a largura.
+  document.addEventListener("DOMContentLoaded", () => {
+    const barra = document.querySelector("barra-govbr");
+    if (barra) document.body.prepend(barra);
+  });
+</script>
 
 
 </head>
@@ -97,10 +106,15 @@ ul.task-list li input[type="checkbox"] {
 <div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
 <!-- sidebar -->
   <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
-    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header sidebar-header-stacked">
+      <a href="../" class="sidebar-logo-link">
+      <img src="./images/colibri_vertical_negativa.svg" alt="Colibri: o ambiente de dados das compras públicas" class="sidebar-logo light-content py-0 d-lg-inline d-none">
+      <img src="./images/colibri_vertical_negativa.svg" alt="Colibri: o ambiente de dados das compras públicas" class="sidebar-logo dark-content py-0 d-lg-inline d-none">
+      </a>
     <div class="sidebar-title mb-0 py-0">
       <a href="./">Colibri</a> 
         <div class="sidebar-tools-main">
+    <a href="./../" title="" class="quarto-navigation-tool px-1" aria-label="Portal do Colibri"><i class="bi bi-house"></i></a>
     <a href="https://github.com/gestaogovbr/colibri" title="Código fonte" class="quarto-navigation-tool px-1" aria-label="Código fonte"><i class="bi bi-github"></i></a>
 </div>
     </div>
@@ -127,31 +141,31 @@ ul.task-list li input[type="checkbox"] {
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./02-o-que-esperar-do-colibri.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">O que esperar do colibri</span></span></a>
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">O que esperar do Colibri</span></span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./03-mvp-colibri.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">O Produto Minimamente Viável (MVP) do colibri</span></span></a>
+  <a href="./03-o-que-o-colibri-oferece.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">O que o Colibri oferece</span></span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./04-guia-instalacao.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Guia de instalação do colibri</span></span></a>
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Guia de instalação do Colibri</span></span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./05-guia-desenvolvedor.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Guia do desenvolvedor do colibri</span></span></a>
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Guia do desenvolvedor do Colibri</span></span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./06-guia-analista.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Guia do analista de dados do colibri</span></span></a>
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Guia do analista de dados do Colibri</span></span></a>
   </div>
 </li>
     </ul>
@@ -166,37 +180,26 @@ ul.task-list li input[type="checkbox"] {
   <ul>
   <li><a href="#boas-vindas" id="toc-boas-vindas" class="nav-link active" data-scroll-target="#boas-vindas">Boas-vindas</a>
   <ul class="collapse">
-  <li><a href="#como-este-book-está-organizado" id="toc-como-este-book-está-organizado" class="nav-link" data-scroll-target="#como-este-book-está-organizado">Como este book está organizado</a></li>
+  <li><a href="#como-este-livro-está-organizado" id="toc-como-este-livro-está-organizado" class="nav-link" data-scroll-target="#como-este-livro-está-organizado">Como este livro está organizado</a></li>
   </ul></li>
   </ul>
-</nav>
+<div class="toc-actions"><ul><li><a href="https://github.com/gestaogovbr/colibri/issues/new" class="toc-action"><i class="bi bi-github"></i>Criar uma issue</a></li></ul></div></nav>
     </div>
 <!-- main -->
 <main class="content" id="quarto-document-content">
+<barra-govbr class="shadow-none no-login" style="width:100%" titulo="Ministério da Gestão e da Inovação em Serviços Públicos" linklogo="https://www.gov.br/pt-br" linktitulo="https://www.gov.br/gestao/pt-br"></barra-govbr>
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
 <h1 class="title">Colibri</h1>
-<p class="subtitle lead">Documentação do mini lakehouse do Observatório de Contratações Públicas</p>
+<p class="subtitle lead">Documentação do lakehouse do Observatório de Contratações Públicas</p>
 </div>
 
 
 
 <div class="quarto-title-meta">
 
-    <div>
-    <div class="quarto-title-meta-heading">Autor</div>
-    <div class="quarto-title-meta-contents">
-             <p>MGI, Transparência Brasil e Open Contracting Partnership (OCP) </p>
-          </div>
-  </div>
     
-    <div>
-    <div class="quarto-title-meta-heading">Data de Publicação</div>
-    <div class="quarto-title-meta-contents">
-      <p class="date">dezembro de 2026</p>
-    </div>
-  </div>
   
     
   </div>
@@ -206,26 +209,25 @@ ul.task-list li input[type="checkbox"] {
 </header>
 
 
-
 <section id="boas-vindas" class="level1 unnumbered">
-<h1 class="unnumbered">Boas-vindas</h1><p><img src="images/colibri_fundo_verde.png" title="Colibri" class="quarto-cover-image nolightbox img-fluid"></p>
-<p>O <strong>Colibri</strong> é o mini lakehouse do Observatório de Contratações Públicas: uma plataforma que reúne, modela e disponibiliza bases de dados sobre compras públicas brasileiras em formato tabular, pronto para consulta em SQL e para conexão direta a partir de R ou Python — sem exigir que cada pesquisador reescreva sua própria integração com APIs.</p>
-<p>Este book documenta o projeto de ponta a ponta: por que ele existe, o que o seu Produto Minimamente Viável (MVP) entrega, e como instalar, desenvolver e analisar dados nele. É voltado a quatro públicos:</p>
+<h1 class="unnumbered">Boas-vindas</h1>
+<p>O <strong>Colibri</strong> é o lakehouse do Observatório de Contratações Públicas: uma plataforma que reúne, modela e disponibiliza bases de dados sobre compras públicas brasileiras em formato tabular, pronto para consulta em SQL e para conexão direta a partir de R ou Python — sem exigir que cada pesquisador reescreva sua própria integração com APIs.</p>
+<p>Este livro documenta o projeto de ponta a ponta: por que ele existe, o que ele oferece e como instalar, desenvolver e analisar dados nele. É voltado a quatro públicos:</p>
 <ul>
 <li><strong>Pesquisadores, jornalistas e sociedade civil</strong> que querem entender o que o Colibri se propõe a resolver e o que podem esperar dele.</li>
 <li><strong>Gestores públicos</strong> avaliando por que a infraestrutura de dados de contratações públicas deve ser pensada para o Brasil como um todo, não como uma ferramenta interna de um observatório específico.</li>
 <li><strong>Desenvolvedores</strong> que vão contribuir com pipelines e modelos dbt no repositório.</li>
 <li><strong>Analistas e cientistas de dados</strong> que vão se conectar ao lakehouse para explorar, consultar e baixar tabelas.</li>
 </ul>
-<section id="como-este-book-está-organizado" class="level2">
-<h2 class="anchored" data-anchor-id="como-este-book-está-organizado">Como este book está organizado</h2>
+<section id="como-este-livro-está-organizado" class="level2">
+<h2 class="anchored" data-anchor-id="como-este-livro-está-organizado">Como este livro está organizado</h2>
 <ol type="1">
 <li><strong><a href="./01-observatorio-nao-precisa-lakehouse.html">O Observatório não precisa de um lakehouse</a></strong> — por que essa infraestrutura de dados é uma necessidade do Brasil, não de um observatório específico.</li>
-<li><strong><a href="./02-o-que-esperar-do-colibri.html">O que esperar do colibri</a></strong> — data warehouse, data lake, lakehouse, e por que consultar dados públicos via API é uma barreira para estudos replicáveis.</li>
-<li><strong><a href="./03-mvp-colibri.html">O Produto Minimamente Viável (MVP) do colibri</a></strong> — o projeto do MVP, suas fontes de dados, arquitetura e parceiros de teste.</li>
-<li><strong><a href="./04-guia-instalacao.html">Guia de instalação do colibri</a></strong> — passo a passo para instalar o ambiente no Windows ou no Mac.</li>
-<li><strong><a href="./05-guia-desenvolvedor.html">Guia do desenvolvedor do colibri</a></strong> — o ritual de desenvolvimento de pipelines e modelos dbt.</li>
-<li><strong><a href="./06-guia-analista.html">Guia do analista de dados do colibri</a></strong> — como se conectar ao lakehouse para visualizar, baixar e consultar tabelas.</li>
+<li><strong><a href="./02-o-que-esperar-do-colibri.html">O que esperar do Colibri</a></strong> — data warehouse, data lake, lakehouse, e por que consultar dados públicos via API é uma barreira para estudos replicáveis.</li>
+<li><strong><a href="./03-o-que-o-colibri-oferece.html">O que o Colibri oferece</a></strong> — as fontes de dados disponíveis, a arquitetura e os parceiros de teste.</li>
+<li><strong><a href="./04-guia-instalacao.html">Guia de instalação do Colibri</a></strong> — passo a passo para instalar o ambiente no Windows ou no Mac.</li>
+<li><strong><a href="./05-guia-desenvolvedor.html">Guia do desenvolvedor do Colibri</a></strong> — o ritual de desenvolvimento de pipelines e modelos dbt.</li>
+<li><strong><a href="./06-guia-analista.html">Guia do analista de dados do Colibri</a></strong> — como se conectar ao lakehouse para visualizar, baixar e consultar tabelas.</li>
 </ol>
 
 
@@ -306,7 +308,7 @@ ul.task-list li input[type="checkbox"] {
     }
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
-        var filterRegex = new RegExp('/' + window.location.host + '/');
+        var filterRegex = new RegExp("https:\/\/gestaogovbr\.github\.io\/colibri\/documentacao\/");
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }
@@ -646,13 +648,13 @@ ul.task-list li input[type="checkbox"] {
 <footer class="footer">
   <div class="nav-footer">
     <div class="nav-footer-left">
-<p>Colibri — Observatório de Contratações Públicas</p>
+<p>Colibri · Observatório de Contratações Públicas · Ministério da Gestão e da Inovação em Serviços Públicos</p>
 </div>   
     <div class="nav-footer-center">
       &nbsp;
-    </div>
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/gestaogovbr/colibri/issues/new" class="toc-action"><i class="bi bi-github"></i>Criar uma issue</a></li></ul></div></div>
     <div class="nav-footer-right">
-<p>Construído com <a href="https://quarto.org">Quarto</a></p>
+<p><a href="../">Portal do Colibri</a> · <a href="https://github.com/gestaogovbr/colibri">Código no GitHub</a></p>
 </div>
   </div>
 </footer>
