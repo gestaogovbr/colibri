@@ -21,7 +21,7 @@ models:
       - name: _source_file
         description: Caminho do arquivo CSV de origem (inclui timestamp da versão).
         data_tests: [not_null]
-  - name: int_ncm
+  - name: int_ncm__versoes_codigos
     description: >
       Histórico de versões de cada código NCM, montado a partir de stg_ncm: uma linha
       por código e carga, com o período de validade (valido_de, valido_ate) e a marca
@@ -39,7 +39,7 @@ models:
     columns:
       - name: codigo
         description: Código NCM, com os pontos da fonte (ex. "0101.21.00").
-        # Uma única versão vigente por código: é o que int_ncm_prefixos assume ao
+        # Uma única versão vigente por código: é o que int_ncm__prefixos assume ao
         # cruzar a tabela consigo mesma filtrando is_current.
         data_tests:
           - not_null
@@ -88,18 +88,19 @@ models:
         description: Indica se esta é a versão mais recente carregada para o código.
           Não garante que ele ainda exista na NCM oficial.
         data_tests: [not_null]
-  - name: int_ncm_prefixos
+  - name: int_ncm__prefixos
     description: >
       Tabela de lookup prefixo→subitem: para cada código de prefixo NCM
       (capítulo 2 dígitos, posição 4, subposição 5/6, item 7), lista todos
-      os subitens (8 dígitos) que pertencem a ele. Derivada de int_ncm via
-      self-joins por prefixo de código (sem pontos), usando as linhas com is_current.
+      os subitens (8 dígitos) que pertencem a ele. Derivada de
+      int_ncm__versoes_codigos via self-joins por prefixo de código (sem pontos),
+      usando as linhas com is_current.
       Inclui o próprio subitem como prefixo de si mesmo. Um prefixo só aparece se
       existir como nó na NCM e tiver ao menos um subitem. Usada pelos marts de margem
       de preferência.
     data_tests:
       # Os seis blocos do UNION ALL usam prefixos de comprimentos diferentes, então
-      # nenhum par (prefixo, codigo) pode sair repetido. Se sair, ou int_ncm ganhou
+      # nenhum par (prefixo, codigo) pode sair repetido. Se sair, ou int_ncm__versoes_codigos ganhou
       # mais de uma versão vigente para o mesmo código, ou um dos blocos mudou.
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -128,7 +129,7 @@ unit_tests:
       Duas cargas do NCM com 6h de diferença: a versão anterior deve fechar 1
       microssegundo antes da carga seguinte (valido_ate >= valido_de), e não 1 dia
       antes, o que deixaria valido_ate < valido_de.
-    model: int_ncm
+    model: int_ncm__versoes_codigos
     given:
       - input: ref('stg_ncm')
         rows:

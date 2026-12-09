@@ -16,7 +16,7 @@ WITH ncm_raw AS (
         capitulo_codigo,
         capitulo_descricao,
         caminho
-    FROM {{ ref('int_ncm') }}
+    FROM {{ ref('int_ncm__versoes_codigos') }}
     WHERE is_current
 ),
 
