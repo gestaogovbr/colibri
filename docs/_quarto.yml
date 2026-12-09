@@ -12,14 +12,15 @@ book:
   sidebar:
     logo: images/colibri_vertical_negativa.svg
     logo-alt: 'Colibri: o ambiente de dados das compras públicas'
+    logo-href: ../
     tools:
       - icon: house
         href: ../
-        aria-label: Página do Colibri
+        aria-label: Portal do Colibri
   page-footer:
     left: Colibri · Observatório de Contratações Públicas · Ministério da Gestão e
       da Inovação em Serviços Públicos
-    right: '[Página do Colibri](../) · [Código no GitHub](https://github.com/gestaogovbr/colibri)'
+    right: '[Portal do Colibri](../) · [Código no GitHub](https://github.com/gestaogovbr/colibri)'
   chapters:
     - index.qmd
     - 01-observatorio-nao-precisa-lakehouse.qmd
