@@ -10,7 +10,9 @@ repositório, com variações para Windows (PowerShell) e Mac/Linux.
 - **git** instalado.
 - Credenciais do Colibri (veja [Credenciais de acesso](#credenciais-de-acesso)
   abaixo) — ou, alternativamente, um bucket S3-compatível próprio (veja
-  [Instalar o ambiente em um S3 próprio](#instalar-o-ambiente-em-um-s3-próprio)).
+  [Instalar o ambiente em um S3 próprio](#instalar-o-ambiente-em-um-s3-próprio))
+  ou um ambiente local, na sua máquina (veja
+  [Montar um ambiente local](#ambiente-local)).
 
 ::: {.callout-warning}
 Alguns pipelines transferem arquivos grandes — o do PNCP ComprasGOV, em uma
@@ -227,6 +229,180 @@ pipelines podem tentar usar o bucket padrão `colibri-prod`.
 A partir daí, todos os comandos da CLI e do dbt operam normalmente contra o
 seu próprio bucket, sem depender da infraestrutura oficial do Colibri.
 
+## Montar um ambiente local, isolado da produção {#ambiente-local}
+
+Para desenvolver pipelines e modelos dbt sem credenciais e sem risco de tocar o
+bucket oficial, dá para rodar um armazenamento compatível com S3 na sua própria
+máquina, com Docker, e executar um pipeline de ponta a ponta contra ele. O
+roteiro abaixo usa o [RustFS](https://rustfs.com), de código aberto, e o
+pipeline do NCM, que é leve e lê uma API pública.
+
+::: {.callout-note}
+## Por que não o MinIO?
+
+O MinIO era a opção mais comum para esse papel, mas deixou de publicar as
+imagens Docker da edição comunitária: `minio/minio` não existe mais no Docker
+Hub. O RustFS ocupa o mesmo lugar, com a mesma API S3, as mesmas portas e um
+console web.
+:::
+
+### O que você vai precisar
+
+- [Docker](https://docs.docker.com/get-docker/) com o `docker compose` (já vem
+  no Docker Desktop).
+- **Um clone separado do repositório**, só para o ambiente local, com os passos
+  1 a 4 do [passo a passo](#passo-a-passo) feitos nele. O `.segredos.yml` e o
+  catálogo local (`meta.ducklake`) são um só por clone: no mesmo clone, o
+  ambiente local e a produção sobrescreveriam um ao outro.
+
+### Subir o armazenamento local
+
+Crie uma pasta **fora do repositório**, para que os arquivos do ambiente nunca
+apareçam no `git status`, e dentro dela um `docker-compose.yml`:
+
+```yaml
+# docker-compose.yml
+# Armazenamento S3 local para o ambiente de desenvolvimento do Colibri (substitui o R2).
+# Portas expostas só em 127.0.0.1: inacessível de fora da máquina.
+#   API S3:  http://localhost:9000
+#   Console: http://localhost:9001  (login = credenciais abaixo)
+services:
+  rustfs:
+    image: rustfs/rustfs:latest
+    container_name: colibri-s3
+    environment:
+      RUSTFS_ACCESS_KEY: colibri-local
+      RUSTFS_SECRET_KEY: troque-esta-senha
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - dados:/data
+    restart: unless-stopped
+volumes:
+  dados:
+```
+
+```bash
+docker compose up -d       # sobe o armazenamento
+docker compose ps          # o container colibri-s3 deve aparecer como "running"
+```
+
+`docker compose down` para o armazenamento e mantém os dados;
+`docker compose down -v` apaga também os dados.
+
+### Criar os buckets
+
+Use os **mesmos nomes da produção**, `colibri-prod` (lake) e `colibri-arquivos`
+(arquivos brutos). Eles são os padrões da CLI, dos pipelines e do target `prod`
+do dbt, e com eles nenhum comando precisa de `--bucket`.
+
+Crie os dois pelo console, em <http://localhost:9001>, ou, com o `env` do
+Colibri ativo, pelo `boto3`, que já vem instalado com a CLI:
+
+```bash
+python -c "import boto3; s3 = boto3.client('s3', endpoint_url='http://localhost:9000', aws_access_key_id='colibri-local', aws_secret_access_key='troque-esta-senha', region_name='us-east-1'); [s3.create_bucket(Bucket=b) for b in ('colibri-prod', 'colibri-arquivos')]; print([b['Name'] for b in s3.list_buckets()['Buckets']])"
+```
+
+### Credenciais
+
+No `.segredos.yml` do clone local, aponte **os dois perfis** para o
+armazenamento local. Os pipelines usam o perfil de desenvolvedor, e os comandos
+`colibri lake`, o de visualizador. No ambiente local, os dois podem ser a mesma
+credencial (a âncora `&local` evita repetir):
+
+```yaml
+---
+colibri-token-desenvolvedor: &local
+  endpoint: http://localhost:9000
+  access_key: colibri-local
+  secret_key: troque-esta-senha
+  bucket_raw: colibri-arquivos
+  bucket_lake: colibri-prod
+colibri-token-visualizador: *local
+```
+
+O `http://` do endpoint importa: é por ele que a CLI desliga o SSL na conexão
+com o lake.
+
+### Ajustar o `profiles.yml`
+
+No `dbt/profiles.yml` do clone local, copiado do template no passo 6, troque o
+bloco `secrets` do target `dev`:
+
+```yaml
+      secrets:
+        - type: s3
+          provider: config
+          key_id: colibri-local            # credenciais do armazenamento local
+          secret: troque-esta-senha
+          endpoint: localhost:9000         # sem http:// e sem barra final
+          region: auto
+          url_style: path
+          use_ssl: false                   # o armazenamento local fala http
+```
+
+O target `prod` herda esse bloco do `dev` (`<<: *default`) e já grava em
+`s3://colibri-prod/lake/`, que agora é o bucket local. É ele que os pipelines
+usam.
+
+### Rodar um pipeline de ponta a ponta
+
+```bash
+colibri pipeline run --apenas ncm
+```
+
+Na primeira execução, o pipeline avisa que ainda não há manifesto nem catálogo
+no bucket (`[ducklake] Catálogo não existe no R2. Será criado.`), baixa a NCM do
+Portal Único Siscomex, roda os modelos `stg_ncm`, `int_ncm__versoes_codigos` e
+`int_ncm__prefixos` e envia o manifesto e o catálogo ao bucket local.
+
+Rode de novo, e o pipeline reconhece que nada mudou:
+
+```
+Sem mudanças nos dados de NCM. Ingestão encerrada.
+[dbt] Sem dados novos na extração, pulando dbt run.
+```
+
+### Consultar o resultado
+
+```bash
+colibri lake tables
+colibri lake query "SELECT count(*) FROM lake.main_intermediate.int_ncm__versoes_codigos"
+```
+
+`download` e `ui` também funcionam contra o armazenamento local.
+
+### O que roda no ambiente local
+
+| Pipeline | No ambiente local | Observação |
+|----------|-------------------|------------|
+| `ncm` | sim | o roteiro desta seção |
+| `catmats` | sim | percorre a API inteira do Compras.gov.br a cada execução |
+| `nfe-cgu` | sim | baixa os arquivos mensais do Portal da Transparência |
+| `pncp-comprasgov` | não | a fonte foi descontinuada pelo MGI; um novo pipeline está sendo desenvolvido |
+| `margem-preferencia` | não | lê planilhas que só existem no bucket oficial `colibri-arquivos` |
+| `tradutor-catmat-ncm` | não | idem |
+
+### Zerar o ambiente
+
+Na pasta do `docker-compose.yml`:
+
+```bash
+docker compose down -v
+```
+
+E, na raiz do clone local:
+
+```bash
+rm -f meta.ducklake ducklake_session.duckdb   # catálogo e sessão locais
+rm -rf dados/                                 # extrações e manifestos locais
+```
+
+Depois de `docker compose up -d` e de recriar os buckets, o próximo
+`colibri pipeline run --apenas ncm` parte do zero.
+
 ## Solução de problemas
 
 | Sintoma | Causa provável | Orientação |
@@ -235,5 +411,7 @@ seu próprio bucket, sem depender da infraestrutura oficial do Colibri.
 | Segredo ausente | `.segredos.yml` inexistente ou nome incorreto | Copie o template e confira a configuração de `colibri-token-desenvolvedor`. |
 | Falha do dbt | `profiles.yml` ou dependências ausentes | Execute novamente `dbt deps` e confira a configuração do profile. |
 | Todos os testes do dbt falham em menos de 0,1 s, com menção a `AUTOMATIC_MIGRATION` | O `dbt` no `PATH` é o dbt Fusion, não o dbt-core do `env` | Confira `dbt --version` e `which dbt` (passo 3). Não force a migração do catálogo. |
+| `Could not connect to the endpoint URL: "http://localhost:9000/..."` | Armazenamento local parado | Na pasta do `docker-compose.yml`, rode `docker compose up -d`. |
+| `dbt: command not found` durante um pipeline | O pipeline chama o `dbt` do `PATH`, e o `env` não está ativo | Ative o `env` (passo 2) e rode de novo. |
 | Falta de espaço ou memória | Carga completa de um pipeline grande (como o do ComprasGOV) | Libere recursos e teste um pipeline por vez. |
 | Falha de rede | Downloads grandes ou conexão instável | Execute novamente; o manifesto permite ignorar arquivos já processados e com o mesmo hash. |
