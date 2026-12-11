@@ -1557,7 +1557,6 @@ def pipeline_backup(
 
 
 _MANIFESTOS = [
-    "ncm_manifesto.csv",
     "pncp_comprasgov_manifesto.csv",
     "catmats_manifesto.csv",
     "nfe_cgu_manifesto.csv",

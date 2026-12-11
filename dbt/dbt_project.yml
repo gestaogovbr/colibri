@@ -7,6 +7,12 @@ vars:
   bucket_lake: colibri-prod
   bucket_arquivos: colibri-arquivos
   margem_arquivo_resolucoes: 2026-12-06 resolucoes_cics_e_ciia_pac.xlsx
+  # Separador dos níveis em int_ncm__lookup_prefixo_subitem.caminho. Não pode aparecer em nenhuma
+  # descrição da NCM (testado em int_ncm__prefixos_versoes.descricao).
+  ncm_separador_caminho: ' > '
+  # A API da NCM informa 31/12/9999 como data_fim de um código sem fim de vigência
+  # previsto. Em int_ncm__prefixos_versoes, datas depois desta ficam nulas.
+  ncm_data_fim_maxima: '2099-12-31'
 model-paths: [modelos]
 models:
   colibri:
