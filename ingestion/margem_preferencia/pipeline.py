@@ -14,8 +14,8 @@ from utils.criar_cliente import criar_cliente
 from utils.salvar_arquivo_no_bucket import salvar_arquivo_no_bucket
 
 MODELOS_DBT = (
-    "stg_margem__resolucoes stg_margem__eventos int_margem__ncm_prefixos "
-    "mrt_margem__ncms_cics mrt_margem__ncms_ciiapac"
+    "stg_margem__resolucoes stg_margem__itens_resolucao int_margem__vigencia_prefixos "
+    "int_margem__inicio_cobertura_ncm mrt_margem__ncms_cics mrt_margem__ncms_ciiapac"
 )
 
 

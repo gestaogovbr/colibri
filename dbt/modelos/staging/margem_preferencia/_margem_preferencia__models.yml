@@ -1,25 +1,23 @@
 ---
 version: 2
 # Documentação e testes dos modelos staging do pipeline de margem de
-# preferência. Os domínios de tipo_evento_margem e tipo_margem são literais
-# fixos nos macros margem_eventos_cics/margem_eventos_ciiapac, então
-# accepted_values aqui pega regressão nesses macros.
+# preferência.
 models:
   - name: stg_margem__resolucoes
     description: >
       Cadastro das resoluções da CICS (Comissão Interministerial de Contratações
       Públicas para o Desenvolvimento Sustentável) e da CIIA-PAC (Comissão
       Interministerial de Inovações e Aquisições do PAC), uma linha por
-      resolução. Lido das abas 'resolucoes_cics' e 'resolucoes_ciia_pac' da
-      planilha de resoluções (variável margem_arquivo_resolucoes em profiles.yml).
+      resolução. Lido das abas 'resolucoes_cics' e 'resolucoes_ciiapac' da
+      planilha de resoluções (variável margem_arquivo_resolucoes em dbt_project.yml).
       Inclui resoluções que não instituem margens (ex. regimentos internos), que
-      por isso não geram eventos em stg_margem__eventos. A vigencia_inicio deste
-      modelo é a data_evento de stg_margem__eventos.
+      por isso não geram itens em stg_margem__itens_resolucao. A data_inicio deste
+      modelo é repetida na data_inicio de stg_margem__itens_resolucao.
     columns:
-      - name: id
+      - name: resolucao
         data_type: varchar
         description: Identificador da resolução, no formato '<comissão>_<número>'
-          (ex. 'cics_1', 'ciiapac_3'). Relaciona com stg_margem__eventos.resolucao.
+          (ex. 'cics_1', 'ciiapac_3'). Relaciona com stg_margem__itens_resolucao.resolucao.
         data_tests:
           - not_null
           - unique
@@ -30,7 +28,7 @@ models:
       - name: comissao
         data_type: varchar
         description: Comissão que editou a resolução, em minúsculas, igual ao prefixo
-          do id ('cics' ou 'ciiapac').
+          do identificador em resolucao ('cics' ou 'ciiapac').
         data_tests:
           - not_null
           - accepted_values:
@@ -38,22 +36,22 @@ models:
                 values: [cics, ciiapac]
           - dbt_utils.expression_is_true:
               arguments:
-                expression: = regexp_extract(id, '^[a-z]+')
+                expression: = regexp_extract(resolucao, '^[a-z]+')
       - name: numero
         data_type: integer
         description: Número da resolução dentro da comissão, igual ao sufixo numérico
-          do id (ex. 10 para 'cics_10').
+          do identificador em resolucao (ex. 10 para 'cics_10').
         data_tests:
           - not_null
           - dbt_utils.expression_is_true:
               arguments:
-                expression: = CAST(regexp_extract(id, '[0-9]+$') AS INTEGER)
+                expression: = CAST(regexp_extract(resolucao, '[0-9]+$') AS INTEGER)
       - name: nome
         data_type: varchar
         description: Nome oficial da resolução, com número e data do ato (ex. 'Resolução
           SEGES-CICS/MGI Nº 1, de 2 de julho de 2024').
         data_tests: [not_null, unique]
-      - name: data
+      - name: data_assinatura
         data_type: date
         description: Data de assinatura do ato, a que aparece no nome da resolução.
         data_tests:
@@ -74,7 +72,7 @@ models:
           - dbt_utils.expression_is_true:
               arguments:
                 expression: '>= 0'
-      - name: vigencia_inicio
+      - name: data_inicio
         data_type: date
         description: Data de início de vigência da resolução, igual à publicação mais
           o vacatio legis (ex. publicação em 03/07/2024 com 60 dias de vacatio legis
@@ -98,83 +96,69 @@ models:
                 expression: SIMILAR TO 'https?://.+'
       - name: qtd_prefixos_ncm
         data_type: integer
-        description: Quantidade de prefixos NCM da resolução, conforme informada na
-          planilha de origem (0 nas resoluções que não listam NCMs, como regimentos
-          internos). Não é, necessariamente, igual ao número de eventos da resolução
-          em stg_margem__eventos, que ignora algumas resoluções e expande prefixos.
+        description: Número de linhas da lista de NCMs da resolução, conforme informado
+          na planilha (0 nas que não listam NCMs). Conta linhas, e não prefixos distintos.
+          Deve ser igual ao número de linhas em stg_margem__itens_resolucao, exceto
+          em ciiapac_1 e ciiapac_5, que tratam de conteúdo local e ficam fora daquele
+          modelo.
         data_tests:
           - not_null
           - dbt_utils.expression_is_true:
               arguments:
                 expression: '>= 0'
-  - name: stg_margem__eventos
-    description: >
-      Eventos de habilitação/desabilitação de margens de preferência por prefixo NCM,
-      extraídos das resoluções CICS e CIIA-PAC (pelas macros margem_eventos_cics e
-      margem_eventos_ciiapac). Cada linha é um evento pontual — os intervalos de
-      vigência contínuos são calculados a partir daqui em int_margem__ncm_prefixos.
-      Historicamente, uma resolução CICS desabilita os códigos NCM da resolução anterior
-      e institui uma nova lista, que tem sido incremental (com raras exceções).
-      Resoluções CIIA-PAC, por sua vez, não geram eventos de desabilitação.
-      Além do instrumento da margem de preferência, a CIIA-PAC também instituiu
-      requisito de conteúdo local como instrumento de compra, nas Resoluções Nº 1
-      e 5 até o momento (tais resoluções são ignoradas aqui).
+  - name: stg_margem__itens_resolucao
+    description: |
+      Linhas das listas de NCMs das resoluções CICS e CIIA-PAC (macro margem_itens_resolucao), uma
+      por linha da planilha, sem deduplicação. Cada linha habilita uma margem para um
+      prefixo NCM a partir da vigência da resolução. O fim da vigência e a escolha entre
+      linhas repetidas são calculados em int_margem__vigencia_prefixos.
+      As Resoluções CIIA-PAC Nº 1 e 5 instituem requisito de conteúdo local, e não margem
+      de preferência, por isso não entram aqui.
+      Para incluir uma resolução nova: (1) cadastrá-la na aba resolucoes_cics ou
+      resolucoes_ciiapac, com qtd_prefixos_ncm; (2) criar a aba res_<resolucao>, por
+      exemplo res_cics_11; (3) acrescentar o identificador à lista resolucoes em
+      stg_margem__itens_resolucao.sql; (4) se o arquivo mudar de nome, atualizar
+      margem_arquivo_resolucoes em dbt_project.yml. O teste margem_linhas_por_resolucao
+      acusa uma resolução cadastrada que ficou fora da lista.
     data_tests:
-      # Grão garantido pelo dedup do próprio modelo (ROW_NUMBER sobre estas três
-      # colunas, mantendo a margem de maior valor).
       - dbt_utils.unique_combination_of_columns:
           arguments:
-            combination_of_columns: [prefixo_ncm, data_evento, tipo_evento_margem]
+            combination_of_columns: [resolucao, num_linha]
     columns:
-      - name: id_evento_margem
+      - name: id_item_resolucao
         data_type: bigint
-        description: Identificador sequencial sintético do evento, gerado por ROW_NUMBER
+        description: Identificador sequencial sintético do item, gerado por ROW_NUMBER
           (não é uma chave natural nem estável entre execuções).
         data_tests: [not_null, unique]
-      - name: tipo_evento_margem
-        data_type: varchar
-        description: "Tipo do evento: 'habilita' (resolução passa a valer para o prefixo_ncm)\
-          \ ou 'desabilita' (resolução deixa de valer)."
-        data_tests:
-          - accepted_values:
-              arguments:
-                values: [habilita, desabilita]
-      - name: tipo_margem
-        data_type: varchar
-        description: "Tipo de margem de preferência do evento: 'conteudo_nacional'\
-          \ ou 'tecnologia_nacional'."
-        data_tests:
-          - accepted_values:
-              arguments:
-                values: [conteudo_nacional, tecnologia_nacional]
       - name: resolucao
         data_type: varchar
-        description: Identificador da resolução (CICS ou CIIA-PAC) associada ao evento,
-          no mesmo formato de stg_margem__resolucoes.id (ex. 'cics_1', 'ciiapac_3').
+        description: Identificador da resolução (CICS ou CIIA-PAC) do item, no mesmo
+          formato de stg_margem__resolucoes.resolucao (ex. 'cics_1', 'ciiapac_3').
         data_tests:
           - not_null
           - relationships:
               arguments:
                 to: ref('stg_margem__resolucoes')
-                field: id
-      - name: data_evento
+                field: resolucao
+      - name: num_linha
+        data_type: integer
+        description: Número da linha dentro da resolução, conforme a planilha.
+        data_tests: [not_null]
+      - name: data_inicio
         data_type: date
-        description: Data de vigência da resolução associada ao evento (vigencia_inicio
-          de stg_margem__resolucoes).
+        description: Início de vigência da resolução do item (data_inicio de stg_margem__resolucoes).
         data_tests: [not_null]
       - name: prefixo_ncm
         data_type: varchar
         description: Prefixo do código NCM (Nomenclatura Comum do Mercosul) ao qual
-          o evento se aplica.
+          o item se aplica.
         data_tests: [not_null]
       - name: margem_normal_comprovante
         data_type: varchar
-        description: Comprovante/regra de origem exigido para aplicação da margem
-          de preferência normal.
+        description: '{{ doc("margem_normal_comprovante") }}'
       - name: margem_normal_pct
         data_type: double
-        description: Percentual da margem de preferência normal, já dividido por 100
-          (ex. 0.08 para 8%).
+        description: '{{ doc("margem_normal_pct") }}'
         data_tests:
           - not_null
           - dbt_utils.expression_is_true:
@@ -182,33 +166,29 @@ models:
                 expression: BETWEEN 0 AND 1
       - name: margem_adicional_comprovante
         data_type: varchar
-        description: Comprovante/regra de qualificação exigido para aplicação da margem
-          de preferência adicional (nulo quando o evento não prevê margem adicional).
+        description: '{{ doc("margem_adicional_comprovante") }}'
         data_tests:
           # margem_adicional_comprovante e margem_adicional_pct são preenchidos juntos
-          # ou nulos juntos, pela lógica das macros margem_eventos_cics/margem_eventos_ciiapac.
+          # ou nulos juntos, como estão na planilha.
           - dbt_utils.expression_is_true:
               arguments:
                 expression: IS NULL = (margem_adicional_pct IS NULL)
       - name: margem_adicional_pct
         data_type: double
-        description: Percentual da margem de preferência adicional, já dividido por
-          100 (nulo quando o evento não prevê margem adicional).
+        description: '{{ doc("margem_adicional_pct") }}'
         data_tests:
           - dbt_utils.expression_is_true:
               arguments:
                 expression: IS NULL OR margem_adicional_pct BETWEEN 0 AND 1
+      - name: margem_sustentabilidade_comprovante
+        data_type: varchar
+        description: '{{ doc("margem_sustentabilidade_comprovante") }}'
       - name: margem_sustentabilidade_pct
-        data_type: decimal(3,2)
-        description: Percentual da margem de preferência de sustentabilidade (sempre
-          nulo nesta fonte; preenchido em modelos posteriores quando aplicável).
+        data_type: double
+        description: '{{ doc("margem_sustentabilidade_pct") }}'
       - name: grupo_de_produtos
         data_type: varchar
-        description: Categoria a que o produto pertence, atribuída informalmente (não
-          pertence necessariamente à Resolução). Para as resoluções CIIA-PAC, pode
-          indicar o anexo da resolução.
+        description: '{{ doc("grupo_de_produtos") }}'
       - name: comentario
         data_type: varchar
-        description: Comentário livre associado ao NCM na planilha de origem da resolução,
-          quando presente. Indica NCMs duplicadas na mesma resolução ou que deixaram
-          de existir entre uma resolução e a seguinte, por exemplo.
+        description: '{{ doc("comentario_margem") }}'
