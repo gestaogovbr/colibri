@@ -1,54 +1,27 @@
 import os
-import subprocess
 
 from ingestion.ncm.extract import (
     executar_ingestao,
     subir_manifesto,
 )
-from utils.baixar_catalogo import baixar_catalogo
-from utils.carregar_segredo import carregar_segredo
-from utils.constantes import (
-    BUCKET_PRODUCAO,
-    CATALOGO_LOCAL,
-    DBT_DIR,
-    NOME_SEGREDO_DESENVOLVEDOR,
-    RAIZ_PROJETO,
-)
-from utils.criar_cliente import criar_cliente
-from utils.salvar_arquivo_no_bucket import salvar_arquivo_no_bucket
+from utils.constantes import RAIZ_PROJETO, TARGET_PRODUCAO
+from utils.lake_do_target import enviar_catalogo, preparar_pipeline, rodar_dbt
+
+MODELOS_DBT = "stg_ncm int_ncm__versoes_codigos int_ncm__prefixos"
 
 
-def main(bucket: str | None = None):
+def main(target: str = TARGET_PRODUCAO):
     os.chdir(RAIZ_PROJETO)
-    bucket = bucket or BUCKET_PRODUCAO
-    config = carregar_segredo(NOME_SEGREDO_DESENVOLVEDOR)
-    cliente = criar_cliente(config)
-
-    baixar_catalogo(cliente, bucket, CATALOGO_LOCAL)
-    houve_mudanca = executar_ingestao(bucket=bucket)
+    lake, catalogo_existia = preparar_pipeline(target)
+    houve_mudanca = executar_ingestao(bucket=lake.bucket)
 
     if houve_mudanca:
-        subprocess.run(
-            [
-                "dbt",
-                "run",
-                "--select",
-                "stg_ncm int_ncm__versoes_codigos int_ncm__prefixos",
-                "--project-dir",
-                str(DBT_DIR),
-                "--profiles-dir",
-                str(DBT_DIR),
-                "--target",
-                "prod",
-            ],
-            cwd=str(DBT_DIR),
-            check=True,
-        )
+        rodar_dbt(lake, MODELOS_DBT, catalogo_novo=not catalogo_existia)
     else:
         print("[dbt] Sem dados novos na extração, pulando dbt run.")
 
-    subir_manifesto(bucket=bucket)
-    salvar_arquivo_no_bucket(CATALOGO_LOCAL, bucket, NOME_SEGREDO_DESENVOLVEDOR, CATALOGO_LOCAL)
+    subir_manifesto(bucket=lake.bucket)
+    enviar_catalogo(lake)
 
 
 if __name__ == "__main__":

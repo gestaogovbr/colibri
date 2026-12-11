@@ -2,11 +2,20 @@
 colibri:
   target: dev  # dev é selecionado como o target padrão quando --target não é informado
   outputs:
+    # Como a CLI usa cada target (colibri pipeline run, sincronizar, bucket clone --target):
+    # - o bucket é o do data_path (s3://<bucket>/lake/);
+    # - no bucket, o catálogo se chama sempre meta.ducklake; na máquina, ele é baixado para o
+    #   arquivo do attach.path do target. Para um ambiente seu, ex. um target bruno, basta
+    #   copiar o dev, trocar o bucket do data_path e o nome do catálogo (meta_bruno.ducklake) e rodar:
+    #     colibri bucket clone colibri-prod --target bruno  # copia o lake e baixa o catálogo
+    # - fora da produção, o target precisa de override_data_path: true (a CLI recusa sem ele).
+    # - o dbt recusa gravar num catálogo vazio (macro exigir_catalogo_existente): baixe-o antes.
+    #
     # Target de desenvolvimento, no bucket colibri-dev.
     # - Catálogo em arquivo próprio (meta_dev.ducklake): alternar entre dev e prod
     #   não mistura no mesmo arquivo catálogos com data paths diferentes.
     # Uso (a partir da raiz do repositório):
-    #   colibri bucket download meta.ducklake colibri-dev --destino meta_dev.ducklake
+    #   colibri sincronizar --target dev
     dev: &default
       type: duckdb
       path: ../dados/lakehouse_dev.duckdb
@@ -62,8 +71,9 @@ colibri:
     # - http_retries baixo: com o token restrito, um acesso indevido ao bucket de
     #   produção falha logo, em vez de parecer travado durante os retries.
     # Uso (a partir da raiz do repositório):
-    #   colibri bucket download meta.ducklake <BUCKET_DE_TESTE> --destino meta_teste.ducklake
-    #   cd dbt && dbt run --target teste --vars '{bucket_lake: <BUCKET_DE_TESTE>}' ...
+    #   colibri bucket clone colibri-prod --target teste  # ou, se já clonado: colibri sincronizar --target teste
+    #   colibri pipeline run --target teste --apenas <fonte>
+    #   ou: cd dbt && dbt run --target teste --vars '{bucket_lake: <BUCKET_DE_TESTE>}' ...
     teste:
       <<: *default
       path: ../dados/lakehouse_teste.duckdb

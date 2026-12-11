@@ -8,6 +8,8 @@ vars:
   bucket_arquivos: colibri-arquivos
   margem_arquivo_resolucoes: 2026-12-06 resolucoes_cics_e_ciia_pac.xlsx
 model-paths: [modelos]
+# Não deixa o dbt gravar num catálogo vazio, criado porque o do target não foi baixado
+on-run-start: ['{{ exigir_catalogo_existente() }}']
 models:
   colibri:
     staging:

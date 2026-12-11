@@ -2,17 +2,22 @@ import os
 
 from botocore.exceptions import ClientError
 
-from utils.constantes import CATALOGO_LOCAL
 
+def baixar_catalogo(cliente, bucket: str, chave: str, destino: str) -> bool:
+    """Baixa o catálogo `s3://bucket/chave` para o arquivo local `destino`.
 
-def baixar_catalogo(cliente, bucket: str, chave: str):
+    Devolve False se o catálogo não existe no bucket (lake novo): nesse caso apaga o
+    `destino`, para o DuckLake criar um catálogo vazio, e não reaproveitar um antigo.
+    """
     try:
-        cliente.download_file(bucket, chave, CATALOGO_LOCAL)
-        print(f"[ducklake] Catálogo baixado de s3://{bucket}/{chave}")
+        os.makedirs(os.path.dirname(destino) or ".", exist_ok=True)
+        cliente.download_file(bucket, chave, destino)
+        print(f"[ducklake] Catálogo baixado de s3://{bucket}/{chave} para {destino}")
+        return True
     except ClientError as e:
         if e.response["Error"]["Code"] in ("404", "NoSuchKey"):
-            print("[ducklake] Catálogo não existe no R2. Será criado.")
-            if os.path.exists(CATALOGO_LOCAL):
-                os.remove(CATALOGO_LOCAL)
-        else:
-            raise
+            print(f"[ducklake] Catálogo não existe em s3://{bucket}/{chave}. Será criado.")
+            if os.path.exists(destino):
+                os.remove(destino)
+            return False
+        raise
