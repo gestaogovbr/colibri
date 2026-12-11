@@ -77,15 +77,15 @@ models:
       - name: extraido_em
         description: Momento da consulta à API que originou a mudança.
         data_tests: [not_null]
-  - name: int_ncm__versoes_codigos
+  - name: int_ncm__prefixos_versoes
     description: >
       Versões de cada código NCM, montadas a partir do histórico de
       stg_ncm__mudancas_codigos: uma linha por código e mudança, com o período
       de validade (valido_de, valido_ate) e a marca da versão vigente
-      (is_current). Um código excluído da NCM tem a última versão encerrada na
+      (vigente). Um código excluído da NCM tem a última versão encerrada na
       carga em que deixou de vir na API, e nenhuma versão vigente. A hierarquia
       completa (caminho, descrição do capítulo) da NCM vigente está em
-      int_ncm__prefixos.
+      int_ncm__lookup_prefixo_subitem.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -95,23 +95,23 @@ models:
             expression: valido_ate >= valido_de
           config:
             where: valido_ate IS NOT NULL
-      # O separador de int_ncm__prefixos.caminho não pode aparecer numa descrição
+      # O separador de int_ncm__lookup_prefixo_subitem.caminho não pode aparecer numa descrição
       # vigente: se aparecer, não dá mais para separar os níveis do caminho.
       - dbt_utils.expression_is_true:
           arguments:
             expression: NOT CONTAINS(descricao, '{{ var("ncm_separador_caminho") }}')
           config:
-            where: is_current
+            where: vigente
     columns:
       - name: codigo
         description: Código NCM, só com os algarismos (ex. "01012100").
-        # Uma única versão vigente por código: é o que int_ncm__prefixos assume ao
-        # cruzar a tabela consigo mesma filtrando is_current.
+        # Uma única versão vigente por código: é o que int_ncm__lookup_prefixo_subitem assume ao
+        # cruzar a tabela consigo mesma filtrando vigente.
         data_tests:
           - not_null
           - unique:
               config:
-                where: is_current
+                where: vigente
       - name: codigo_formatado
         description: Código NCM com os pontos, para exibição (ex. "0101.21.00").
         data_tests: [not_null]
@@ -122,6 +122,17 @@ models:
           Posição, Subposição 1/2, Item, Subitem).
       - name: capitulo_codigo
         description: Código do capítulo (2 primeiros dígitos).
+      - name: posicao_codigo
+        description: Código da posição (4 primeiros dígitos). Nulo para um capítulo.
+      - name: subposicao1_codigo
+        description: Código da subposição 1 (5 primeiros dígitos). Nulo se o código
+          tem menos de 5 dígitos.
+      - name: subposicao2_codigo
+        description: Código da subposição 2 (6 primeiros dígitos). Nulo se o código
+          tem menos de 6 dígitos.
+      - name: item_codigo
+        description: Código do item (7 primeiros dígitos). Nulo se o código tem menos
+          de 7 dígitos.
       - name: data_inicio
         description: >
           Início da vigência do código na NCM, pelo ato de início. Não confundir com
@@ -150,21 +161,21 @@ models:
           Momento até o qual esta versão é válida, inclusive: 1 microssegundo
           antes da carga seguinte que alterou ou excluiu o código (nulo se
           vigente).
-      - name: is_current
+      - name: vigente
         description: Indica se esta versão está na NCM vigente (a última carga).
         data_tests: [not_null]
-  - name: int_ncm__prefixos
+  - name: int_ncm__lookup_prefixo_subitem
     description: >
       Tabela de lookup prefixo→subitem: para cada código de prefixo NCM
       (capítulo 2 dígitos, posição 4, subposição 5/6, item 7), lista todos
       os subitens (8 dígitos) que pertencem a ele. Derivada das linhas vigentes
-      (is_current) de int_ncm__versoes_codigos, cruzadas por prefixo de código.
+      (vigente) de int_ncm__prefixos_versoes, cruzadas por prefixo de código.
       Inclui o próprio subitem como prefixo de si mesmo. Um prefixo só aparece se
       existir como nó na NCM e tiver ao menos um subitem. Usada pelos marts de margem
       de preferência.
     data_tests:
       # Cada nó abrange um subitem uma única vez. Um par repetido indica que
-      # int_ncm__versoes_codigos ganhou mais de uma versão vigente para o mesmo código.
+      # int_ncm__prefixos_versoes ganhou mais de uma versão vigente para o mesmo código.
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [prefixo, codigo]
@@ -195,11 +206,11 @@ models:
           Descrições dos nós do capítulo até o subitem, separadas pela variável
           ncm_separador_caminho do dbt_project.yml (hoje " > ").
 unit_tests:
-  - name: int_ncm__versoes_codigos_data_fim_sem_prazo_fica_nula
+  - name: int_ncm__prefixos_versoes_data_fim_sem_prazo_fica_nula
     description: >
       A API informa 31/12/9999 como fim de vigência de um código sem fim previsto:
       a data fica nula. Uma data de fim real, até ncm_data_fim_maxima, é mantida.
-    model: int_ncm__versoes_codigos
+    model: int_ncm__prefixos_versoes
     given:
       - input: ref('stg_ncm__mudancas_codigos')
         rows:
@@ -223,12 +234,12 @@ unit_tests:
         - codigo: '01012900'
           data_inicio: '2022-04-01'
           data_fim: '2026-12-31'
-  - name: int_ncm__versoes_codigos_duas_cargas_no_mesmo_dia
+  - name: int_ncm__prefixos_versoes_duas_cargas_no_mesmo_dia
     description: >
       Duas cargas do NCM com 6h de diferença: a versão anterior deve fechar 1
       microssegundo antes da carga seguinte (valido_ate >= valido_de), e não 1 dia
       antes, o que deixaria valido_ate < valido_de.
-    model: int_ncm__versoes_codigos
+    model: int_ncm__prefixos_versoes
     given:
       - input: ref('stg_ncm__mudancas_codigos')
         rows:
@@ -246,18 +257,18 @@ unit_tests:
           descricao: Cavalos
           valido_de: '2026-11-25 09:00:00+00'
           valido_ate: '2026-11-25 14:59:59.999999+00'
-          is_current: false
+          vigente: false
         - codigo: '0101'
           descricao: Cavalos vivos
           valido_de: '2026-11-25 15:00:00+00'
           valido_ate:
-          is_current: true
-  - name: int_ncm__versoes_codigos_codigo_excluido_e_reincluido
+          vigente: true
+  - name: int_ncm__prefixos_versoes_codigo_excluido_e_reincluido
     description: >
       Um código excluído tem a última versão encerrada na carga da exclusão e não
       fica vigente; se voltar depois, ganha uma versão nova, vigente. Códigos sem
       mudança não ganham versões novas.
-    model: int_ncm__versoes_codigos
+    model: int_ncm__prefixos_versoes
     given:
       - input: ref('stg_ncm__mudancas_codigos')
         rows:
@@ -282,18 +293,30 @@ unit_tests:
         - codigo: '01012100'
           nivel: Subitem
           capitulo_codigo: '01'
+          posicao_codigo: '0101'
+          subposicao1_codigo: '01012'
+          subposicao2_codigo: '010121'
+          item_codigo: '0101210'
           valido_de: '2026-01-01 00:00:00+00'
           valido_ate: '2026-01-31 23:59:59.999999+00'
-          is_current: false
+          vigente: false
         - codigo: '01012100'
           nivel: Subitem
           capitulo_codigo: '01'
+          posicao_codigo: '0101'
+          subposicao1_codigo: '01012'
+          subposicao2_codigo: '010121'
+          item_codigo: '0101210'
           valido_de: '2026-03-01 00:00:00+00'
           valido_ate:
-          is_current: true
+          vigente: true
         - codigo: '01012900'
           nivel: Subitem
           capitulo_codigo: '01'
+          posicao_codigo: '0101'
+          subposicao1_codigo: '01012'
+          subposicao2_codigo: '010129'
+          item_codigo: '0101290'
           valido_de: '2026-01-01 00:00:00+00'
           valido_ate:
-          is_current: true
+          vigente: true

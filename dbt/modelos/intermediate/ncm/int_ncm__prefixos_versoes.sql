@@ -39,6 +39,11 @@ SELECT
         WHEN 8 THEN 'Subitem'
     END                                  AS nivel,
     LEFT(codigo, 2)                      AS capitulo_codigo,
+    -- Prefixo de cada nível acima do código; nulo se o código é mais curto que o nível
+    CASE WHEN LENGTH(codigo) >= 4 THEN LEFT(codigo, 4) END AS posicao_codigo,
+    CASE WHEN LENGTH(codigo) >= 5 THEN LEFT(codigo, 5) END AS subposicao1_codigo,
+    CASE WHEN LENGTH(codigo) >= 6 THEN LEFT(codigo, 6) END AS subposicao2_codigo,
+    CASE WHEN LENGTH(codigo) >= 7 THEN LEFT(codigo, 7) END AS item_codigo,
     data_inicio,
     -- A API usa uma data muito distante (31/12/9999) para "sem fim previsto"
     CASE
@@ -49,6 +54,6 @@ SELECT
     ano_ato_inicio,
     valido_de,
     valido_ate,
-    valido_ate IS NULL                   AS is_current
+    valido_ate IS NULL                   AS vigente
 FROM versoes
 WHERE NOT excluido

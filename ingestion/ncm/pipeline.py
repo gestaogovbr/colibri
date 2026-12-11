@@ -29,7 +29,7 @@ from utils.constantes import (
 from utils.criar_cliente import criar_cliente
 from utils.salvar_arquivo_no_bucket import salvar_arquivo_no_bucket
 
-MODELOS_DBT = "stg_ncm__mudancas_codigos int_ncm__versoes_codigos int_ncm__prefixos"
+MODELOS_DBT = "stg_ncm__mudancas_codigos int_ncm__prefixos_versoes int_ncm__lookup_prefixo_subitem"
 
 
 def _conectar_ao_estado() -> tuple[duckdb.DuckDBPyConnection, str | None]:

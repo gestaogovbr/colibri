@@ -4,7 +4,7 @@
 ) }}
 
 {# Separador dos níveis em `caminho`, definido em dbt_project.yml. O teste em
-   int_ncm__versoes_codigos.descricao garante que ele não aparece em nenhuma descrição. #}
+   int_ncm__prefixos_versoes.descricao garante que ele não aparece em nenhuma descrição. #}
 {% set separador_caminho = var('ncm_separador_caminho') %}
 
 -- Lookup prefixo → subitem: para cada nó da NCM vigente (capítulo, posição, subposições,
@@ -12,8 +12,8 @@
 
 WITH nos AS (
     SELECT codigo, codigo_formatado, descricao, nivel
-    FROM {{ ref('int_ncm__versoes_codigos') }}
-    WHERE is_current AND nivel IS NOT NULL
+    FROM {{ ref('int_ncm__prefixos_versoes') }}
+    WHERE vigente AND nivel IS NOT NULL
 ),
 
 subitens AS (
