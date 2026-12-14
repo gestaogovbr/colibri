@@ -218,7 +218,9 @@ A skill segue o roteiro do seu `SKILL.md`:
    no código;
 6. renderiza o capítulo e confere, em capturas de tela, se nada vaza para trás
    do índice à direita;
-7. faz o commit e pergunta antes de dar push e abrir o PR para a
+7. monta uma prévia da página com uma caixa de seleção que marca o que o PR
+   mudou em relação à página publicada (blocos novos, alterados e removidos);
+8. faz o commit e pergunta antes de dar push e abrir o PR para a
    `docs-projeto-mvp`.
 
 A skill usa o ambiente do colibri (`env/`), o `dbt/profiles.yml` e o catálogo
@@ -245,9 +247,14 @@ python $SCRIPTS/verificar_mencoes.py --fonte ncm --ref-codigo origin/main
 # consultas colibri lake query da página, só para leitura
 # (--copiar se o catálogo estiver aberto em outro processo, como o lake ui-local)
 python $SCRIPTS/testar_consultas.py docs/pipelines/ncm.qmd --target dev
+
+# cópia da página renderizada com as alterações marcadas em relação à publicada
+python $SCRIPTS/marcar_alteracoes.py docs/_book/pipelines/ncm.html \
+  /tmp/ncm-marcado.html --publicada origin/gh-pages:pipelines/ncm.html
 ```
 
-Cada script explica as opções com `--help`. O `verificar_mencoes.py` e o
+Cada script explica as opções com `--help`. A cópia marcada serve só à
+revisão: não a publique no livro. O `verificar_mencoes.py` e o
 `testar_consultas.py` terminam com erro quando acham um problema.
 
 ## Validação local do PNCP ComprasGOV
