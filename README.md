@@ -194,7 +194,7 @@ Rodar pipelines, escrever no bucket e manter o lake exigem o
 e, para não tocar a produção, um ambiente próprio. Os comandos:
 
 ```bash
-colibri pipeline run --apenas <fonte> [--target prod]  # ncm, pncp-comprasgov, catmats, nfe-cgu, margem-preferencia, tradutor-catmat-ncm
+colibri pipeline run --apenas <fonte> [--target dev]   # ncm, pncp-comprasgov, catmats, nfe-cgu, margem-preferencia, tradutor-catmat-ncm
 colibri bucket <comando>                # list, download, upload, delete, purge, clone
 colibri sincronizar [--target dev]      # baixa manifestos e o catálogo do target, antes do `dbt run`
 colibri lake drop-table <tabela>        # exclusão lógica (recuperável via time travel)

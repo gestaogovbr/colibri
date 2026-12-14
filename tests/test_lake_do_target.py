@@ -227,14 +227,14 @@ def test_pipeline_run_repassa_o_target_a_todos_os_pipelines(raiz, monkeypatch):
     assert "colibri-dev-bruno" in r.output
 
 
-def test_pipeline_run_padrao_e_prod(raiz, monkeypatch):
+def test_pipeline_run_padrao_e_dev(raiz, monkeypatch):
     import ingestion.ncm.pipeline as ncm
 
     chamadas = []
     monkeypatch.setattr(ncm, "main", lambda target: chamadas.append(target))
     r = CliRunner().invoke(cli.cli, ["pipeline", "run", "--apenas", "ncm"])
     assert r.exit_code == 0, r.output
-    assert chamadas == ["prod"]
+    assert chamadas == ["dev"]
 
 
 def test_pipeline_run_recusa_target_incoerente_antes_de_rodar(raiz, monkeypatch):
