@@ -154,7 +154,7 @@ Views em `lake.main_marts`:
 | `mrt_pncp_comprasgov_compras` | compras do ComprasGOV/PNCP — versão atual de cada compra |
 | `mrt_pncp_comprasgov_itens` | itens dessas compras — versão atual |
 | `mrt_pncp_comprasgov_resultados` | resultados dos itens — versão atual |
-| `mrt_margem__ncms_cics`, `mrt_margem__ncms_ciiapac` | NCMs com margem de preferência em vigor, por resolução (CICS / CIIAPAC) |
+| `mrt_margem__ncms_cics`, `mrt_margem__ncms_ciiapac` | NCMs com margem de preferência em vigor, um modelo por comissão (CICS / CIIA-PAC) |
 | `mrt_tradutor_catmat_ncm__mapeamento_ia` | tradutor CATMAT → NCM (classificação humana com apoio de IA) |
 
 A lista completa e atual é a do `colibri lake tables`. O histórico de cada

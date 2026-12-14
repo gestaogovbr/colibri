@@ -4,8 +4,8 @@ from utils.constantes import RAIZ_PROJETO, TARGET_PADRAO
 from utils.lake_do_target import enviar_catalogo, preparar_pipeline, rodar_dbt
 
 MODELOS_DBT = (
-    "stg_margem__resolucoes stg_margem__eventos int_margem__ncm_prefixos "
-    "mrt_margem__ncms_cics mrt_margem__ncms_ciiapac"
+    "stg_margem__resolucoes stg_margem__itens_resolucao int_margem__vigencia_prefixos "
+    "int_margem__inicio_cobertura_ncm mrt_margem__ncms_cics mrt_margem__ncms_ciiapac"
 )
 
 
