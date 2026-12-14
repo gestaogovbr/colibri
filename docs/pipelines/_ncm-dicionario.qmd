@@ -1,0 +1,86 @@
+<!-- Gerado por .claude/skills/documentar-pipeline/scripts/gerar_dicionario.py a partir dos .yml do dbt em origin/refactor/ncm-delta. Não edite à mão: mude o YAML e gere de novo. -->
+
+### `stg_ncm__mudancas_codigos` {.unnumbered}
+
+Camada staging, esquema `main_staging`.
+
+Histórico de mudanças da Nomenclatura Comum do Mercosul (NCM), só com acréscimos. A cada execução, ingestion/ncm/pipeline.py baixa a NCM da API do Siscomex, compara com a última linha de cada código aqui e acrescenta só o que mudou: códigos novos ou com algum campo alterado (descrição, datas de vigência ou ato de início; excluido falso) e códigos que deixaram de vir na API (excluido verdadeiro, com os demais campos nulos). Sem mudança, nada é gravado. Só roda pelo pipeline, que informa o arquivo do delta em \-\-vars ncm_delta.
+
+Testes do modelo:
+
+- única por `codigo` + `extraido_em`
+- `REGEXP_FULL_MATCH(codigo, '[0-9]{2}|[0-9]{4,8}')`
+- `REPLACE(codigo_formatado, '.', '') = codigo` (onde `NOT excluido`)
+
+| Coluna | Tipo | Descrição | Testes |
+|---|---|---|---|
+| `codigo` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Código NCM, só com os algarismos (ex. \"01012100\"). É a chave do código em todo o lake. | `not_null` |
+| `codigo_formatado` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Código NCM com os pontos, como vem da API (ex. \"0101.21.00\"), para exibição (nulo na exclusão). | `not_null` (onde `NOT excluido`) |
+| `descricao` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Descrição do código a partir desta carga (nula na exclusão). | `not_null` (onde `NOT excluido`) |
+| `data_inicio` | <i class="bi bi-calendar3 tipo-icone" title="data" aria-hidden="true"></i> `DATE` | Início da vigência do código, como informado pela API. | `not_null` (onde `NOT excluido`) |
+| `data_fim` | <i class="bi bi-calendar3 tipo-icone" title="data" aria-hidden="true"></i> `DATE` | Fim da vigência do código, como informado pela API. A API usa 31/12/9999 para um código sem fim de vigência previsto. | `not_null` (onde `NOT excluido`) |
+| `tipo_ato_inicio` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Tipo do ato que iniciou a vigência do código nesta versão (ex. \"Res Gecex\"). | `not_null` (onde `NOT excluido`) |
+| `numero_ato_inicio` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Número do ato que iniciou a vigência (texto, ex. \"272\"). | `not_null` (onde `NOT excluido`) |
+| `ano_ato_inicio` | <i class="bi bi-123 tipo-icone" title="número inteiro" aria-hidden="true"></i> `INTEGER` | Ano do ato que iniciou a vigência. | `not_null` (onde `NOT excluido`) |
+| `excluido` | <i class="bi bi-toggle-on tipo-icone" title="booleano" aria-hidden="true"></i> `BOOLEAN` | Verdadeiro se o código deixou de vir na API nesta carga. | `not_null` |
+| `extraido_em` | <i class="bi bi-clock-history tipo-icone" title="data e hora" aria-hidden="true"></i> `TIMESTAMP WITH TIME ZONE` | Momento da consulta à API que originou a mudança. | `not_null` |
+
+### `int_ncm__prefixos_versoes` {.unnumbered}
+
+Camada intermediate, esquema `main_intermediate`.
+
+Versões de cada código NCM, montadas a partir do histórico de stg_ncm__mudancas_codigos: uma linha por código e mudança, com o período de validade (valido_de, valido_ate) e a marca da versão vigente (vigente). Um código excluído da NCM tem a última versão encerrada na carga em que deixou de vir na API, e nenhuma versão vigente. A hierarquia completa (caminho, descrição do capítulo) da NCM vigente está em int_ncm__tradutor_prefixo_subitem.
+
+Testes do modelo:
+
+- única por `prefixo_codigo` + `valido_de`
+- `valido_ate >= valido_de` (onde `valido_ate IS NOT NULL`)
+- `REPLACE(prefixo_formatado, '.', '') = prefixo_codigo`
+- `nivel = CASE LENGTH(prefixo_codigo) WHEN 2 THEN 1 WHEN 4 THEN 2 WHEN 5 THEN 3 WHEN 6 THEN 4 WHEN 7 THEN 5 WHEN 8 THEN 6 END`
+- `nivel_descricao = CASE nivel WHEN 1 THEN 'Capítulo' WHEN 2 THEN 'Posição' WHEN 3 THEN 'Subposição 1' WHEN 4 THEN 'Subposição 2' WHEN 5 THEN 'Item' WHEN 6 THEN 'Subitem' END`
+- `NOT CONTAINS(descricao, '{{ var("ncm_separador_caminho") }}')` (onde `vigente`)
+
+| Coluna | Tipo | Descrição | Testes |
+|---|---|---|---|
+| `prefixo_codigo` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Código NCM, só com os algarismos (ex. \"01012100\"). | `not_null`; `unique` (onde `vigente`) |
+| `prefixo_formatado` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Código NCM com os pontos, para exibição (ex. \"0101.21.00\"). | `not_null` |
+| `descricao` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Descrição do código nesta versão. | — |
+| `nivel_descricao` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Nome do nível hierárquico, pelo número de dígitos do código (Capítulo, Posição, Subposição 1/2, Item, Subitem). | `not_null` |
+| `nivel` | <i class="bi bi-123 tipo-icone" title="número inteiro" aria-hidden="true"></i> `INTEGER` | Número do nível hierárquico, de 1 a 6 (1 Capítulo, 2 Posição, 3 Subposição 1, 4 Subposição 2, 5 Item, 6 Subitem). | `not_null`; `accepted_values`: `1`, `2`, `3`, `4`, `5`, `6` |
+| `capitulo_codigo` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Código do capítulo (2 primeiros dígitos). | — |
+| `posicao_codigo` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Código da posição (4 primeiros dígitos). Nulo para um capítulo. | — |
+| `subposicao1_codigo` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Código da subposição 1 (5 primeiros dígitos). Nulo se o código tem menos de 5 dígitos. | — |
+| `subposicao2_codigo` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Código da subposição 2 (6 primeiros dígitos). Nulo se o código tem menos de 6 dígitos. | — |
+| `item_codigo` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Código do item (7 primeiros dígitos). Nulo se o código tem menos de 7 dígitos. | — |
+| `caminho` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Descrições dos níveis, do capítulo até o próprio código, separadas por ncm_separador_caminho (dbt_project.yml). Cada nível entra com a descrição vigente no fim desta versão, ou hoje, se ela é a vigente. | — |
+| `data_inicio` | <i class="bi bi-calendar3 tipo-icone" title="data" aria-hidden="true"></i> `DATE` | Início da vigência do código na NCM, pelo ato de início. Não confundir com valido_de, que é o momento da carga no lake. | `not_null` |
+| `data_fim` | <i class="bi bi-calendar3 tipo-icone" title="data" aria-hidden="true"></i> `DATE` | Fim da vigência do código na NCM. Nulo quando não há fim previsto: a API informa 31/12/9999, e datas depois da variável ncm_data_fim_maxima do dbt_project.yml ficam nulas. | — |
+| `tipo_ato_inicio` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Tipo do ato que iniciou a vigência do código nesta versão (ex. \"Res Gecex\"). | `not_null` |
+| `numero_ato_inicio` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Número do ato que iniciou a vigência (texto, ex. \"272\"). | `not_null` |
+| `ano_ato_inicio` | <i class="bi bi-123 tipo-icone" title="número inteiro" aria-hidden="true"></i> `INTEGER` | Ano do ato que iniciou a vigência. | `not_null` |
+| `valido_de` | <i class="bi bi-clock-history tipo-icone" title="data e hora" aria-hidden="true"></i> `TIMESTAMP WITH TIME ZONE` | Momento da carga a partir da qual esta versão é válida. | `not_null` |
+| `valido_ate` | <i class="bi bi-clock-history tipo-icone" title="data e hora" aria-hidden="true"></i> `TIMESTAMP WITH TIME ZONE` | Momento até o qual esta versão é válida, inclusive: 1 microssegundo antes da carga seguinte que alterou ou excluiu o código (nulo se vigente). | — |
+| `vigente` | <i class="bi bi-toggle-on tipo-icone" title="booleano" aria-hidden="true"></i> `BOOLEAN` | Indica se esta versão está na NCM vigente (a última carga). | `not_null` |
+
+### `int_ncm__tradutor_prefixo_subitem` {.unnumbered}
+
+Camada intermediate, esquema `main_intermediate`.
+
+Tabela tradutora de prefixo→subitem: para cada código de prefixo NCM (capítulo 2 dígitos, posição 4, subposição 5/6, item 7), lista todos os subitens (8 dígitos) que pertencem a ele. Derivada das linhas vigentes (vigente) de int_ncm__prefixos_versoes, cruzadas por prefixo de código. Inclui o próprio subitem como prefixo de si mesmo. Um prefixo só aparece se existir como nó na NCM e tiver ao menos um subitem. Usada pelos marts de margem de preferência.
+
+Testes do modelo:
+
+- única por `prefixo_codigo` + `subitem_codigo`
+
+| Coluna | Tipo | Descrição | Testes |
+|---|---|---|---|
+| `prefixo_codigo` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Código do nó que abrange o subitem, sem pontos (2, 4, 5, 6, 7 ou 8 dígitos). | `not_null`; `dbt_utils.at_least_one` |
+| `prefixo_descricao` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Descrição do nó que abrange o subitem. | — |
+| `prefixo_nivel_descricao` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Nome do nível do nó (Capítulo, Posição, Subposição 1/2, Item ou Subitem). | `not_null` |
+| `prefixo_nivel` | <i class="bi bi-123 tipo-icone" title="número inteiro" aria-hidden="true"></i> `INTEGER` | Número do nível do nó, de 1 (Capítulo) a 6 (Subitem). | `not_null`; `accepted_values`: `1`, `2`, `3`, `4`, `5`, `6` |
+| `prefixo_caminho` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Descrições dos níveis, do capítulo até o nó, separadas por ncm_separador_caminho do dbt_project.yml (hoje \" \> \"). | — |
+| `subitem_codigo` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Código do subitem (8 dígitos, sem pontos). | `not_null` |
+| `subitem_descricao` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Descrição do subitem. | — |
+| `subitem_nivel_descricao` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Nome do nível do subitem (sempre \"Subitem\"). | `accepted_values`: `Subitem` |
+| `subitem_nivel` | <i class="bi bi-123 tipo-icone" title="número inteiro" aria-hidden="true"></i> `INTEGER` | Número do nível do subitem (sempre 6). | `accepted_values`: `6` |
+| `subitem_caminho` | <i class="bi bi-fonts tipo-icone" title="texto" aria-hidden="true"></i> `VARCHAR` | Descrições dos níveis, do capítulo até o subitem, separadas por ncm_separador_caminho. | — |
