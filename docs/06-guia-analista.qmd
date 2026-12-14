@@ -68,6 +68,10 @@ dbt:
   (SCD2);
 - `main_staging`: dados como chegaram da fonte, já com tipos corrigidos.
 
+A parte **Pipelines** deste livro tem um capítulo por pipeline, com o
+dicionário de dados de cada tabela, consultas prontas e os cuidados na leitura
+dos dados, como o da [NCM](pipelines/ncm.qmd).
+
 | Tema | Tabelas | Schema |
 |------|---------|--------|
 | Margens de preferência | `mrt_margem__ncms_cics`, `mrt_margem__ncms_ciiapac` | `main_marts` |
