@@ -187,8 +187,9 @@ Helpers compartilhados entre pipelines vivem em `utils/` (raiz do repo, não
 Cada pipeline tem um capítulo na parte **Pipelines** deste livro, em
 `docs/pipelines/<nome>.qmd`, com o mesmo nome de
 `colibri pipeline run --apenas <nome>`. O capítulo explica a fonte, o fluxo, os
-modelos, o dicionário de dados, consultas prontas e os cuidados. O da NCM serve
-de modelo. Ao criar um pipeline, ou mudar modelos e colunas de um que já
+modelos, o dicionário de dados, consultas prontas e os cuidados. Ele é lido
+tanto por desenvolvedores quanto por analistas, e por isso não faz parte deste
+guia. O da NCM serve de modelo. Ao criar um pipeline, ou mudar modelos e colunas de um que já
 existe, atualize o capítulo dele.
 
 ### Com o Claude Code
