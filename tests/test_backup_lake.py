@@ -81,7 +81,7 @@ def test_modelos_do_pipeline_usa_as_tags_dos_modelos():
     modelos = bk.modelos_do_pipeline("margem-preferencia")
     assert "stg_margem__resolucoes" in modelos
     assert "int_margem__ncm_prefixos" in modelos
-    assert "stg_ncm" not in modelos
+    assert "stg_ncm__mudancas_codigos" not in modelos
 
 
 def test_modelos_do_pipeline_pasta_propria(tmp_path):
