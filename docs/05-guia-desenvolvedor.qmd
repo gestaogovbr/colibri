@@ -100,6 +100,49 @@ cd ..
 Cole o YAML gerado no arquivo `_<fonte>__models.yml` correspondente e
 complete as descrições e testes manualmente.
 
+## Catálogo e bucket de cada target
+
+Todo comando que baixa, lê ou envia o catálogo do lake (`meta.ducklake`) o
+resolve a partir de um target do `dbt/profiles.yml`, em
+`utils/lake_do_target.py`:
+
+- **bucket**: o do `data_path` do target (`s3://<bucket>/lake/`);
+- **arquivo local**: o do `attach.path` do target (`meta.ducklake` no `prod`,
+  `meta_dev.ducklake` no `dev`, `meta_bruno.ducklake` num target `bruno`);
+- **no bucket**, o catálogo se chama sempre `meta.ducklake`. O nome muda só
+  no download, então baixar o catálogo de um bucket nunca sobrescreve o de
+  outro target.
+
+`colibri pipeline run` usa `--target` (padrão: `TARGET_PADRAO`, hoje o
+`dev`, definido em `utils/constantes.py`). Para gravar na produção, passe
+`--target prod`. A opção `--bucket` foi removida desse comando: o bucket vem
+do target. Fora da produção, a CLI recusa um target sem
+`override_data_path: true`, porque um catálogo clonado da produção mandaria
+os parquets novos para `colibri-prod`.
+
+### Proteção contra catálogo vazio
+
+O macro `dbt/macros/exigir_catalogo_existente.sql` roda como hook
+`on-run-start` e interrompe o dbt quando o catálogo anexado como `lake` não
+tem nenhuma tabela nem view. Isso acontece quando o arquivo do `attach.path`
+do target ainda não existe na máquina: o DuckLake cria um catálogo vazio, sem
+avisar, e o dbt gravaria nele um lake novo em vez de usar o do bucket. É o
+caso, por exemplo, de `dbt run --target bruno` antes de baixar o catálogo do
+bucket do target `bruno`.
+
+- **Quando vale**: só nos comandos que gravam (`dbt run`, `build`, `seed` e
+  `snapshot`). `dbt test`, `compile` e `docs` não são afetados.
+- **O erro** diz o target e como resolver: baixe o catálogo com
+  `colibri sincronizar --target <target>` (ou `colibri bucket clone --target
+  <target>`) e rode de novo.
+- **Começar um lake do zero de propósito**: passe
+  `--vars '{permitir_catalogo_vazio: true}'`. Os pipelines fazem isso sozinhos
+  (`catalogo_novo=True` em `rodar_dbt`) quando o bucket do target ainda não
+  tem catálogo.
+- **Rodando o dbt direto**: se o target usa um catálogo local, baixe-o antes
+  do primeiro `dbt run`. O macro existe para que esse esquecimento vire um
+  erro e não um lake vazio.
+
 ## Adicionar uma pipeline de ingestão nova
 
 Cada fonte de dados tem um pacote próprio em `ingestion/<fonte>/`, em geral
@@ -111,12 +154,13 @@ com dois arquivos:
   extrair — se o hash não mudou, a extração é pulada. O manifesto é
   sincronizado com o bucket para persistir entre execuções e ambientes.
 - **`pipeline.py`**: orquestra a extração e o dbt. Expõe uma função
-  `main(bucket=None)` que carrega o segredo de desenvolvedor, baixa o
-  catálogo, roda `executar_ingestao()`, e — só se houve mudança — dispara
-  `dbt run --select <modelos da fonte>` via `subprocess`, e por fim
-  reenvia o manifesto e o catálogo atualizados para o bucket. Essa ordem
-  (dbt roda antes do reupload) garante que o estado do bucket só avança se
-  o `dbt run` tiver sucesso.
+  `main(target=TARGET_PADRAO)` que resolve o lake do target com
+  `preparar_pipeline(target)` (bucket e catálogo local, ver
+  [Catálogo e bucket de cada target](#catálogo-e-bucket-de-cada-target)),
+  roda `executar_ingestao()`, e — só se houve mudança — dispara
+  `rodar_dbt(lake, <modelos da fonte>)`, e por fim reenvia o manifesto e o
+  catálogo atualizados para o bucket. Essa ordem (dbt roda antes do reupload)
+  garante que o estado do bucket só avança se o `dbt run` tiver sucesso.
 
 Nem toda fonte tem extração: `margem_preferencia` e `tradutor_catmat_ncm` só
 têm `pipeline.py`, porque os modelos dbt leem as planilhas direto do bucket
@@ -169,7 +213,7 @@ Três salvaguardas importantes já fazem parte da implementação atual:
 Para validar o pipeline manualmente em um bucket de teste, execute:
 
 ```bash
-colibri pipeline run --apenas pncp-comprasgov --bucket <BUCKET_DE_TESTE>
+colibri pipeline run --apenas pncp-comprasgov --target teste
 colibri lake tables --bucket <BUCKET_DE_TESTE>
 colibri lake query "SELECT * FROM lake.main_marts.mrt_pncp_comprasgov_compras LIMIT 10" --bucket <BUCKET_DE_TESTE>
 ```
