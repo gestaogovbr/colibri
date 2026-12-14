@@ -33,6 +33,7 @@ e leem o código de um ref do git, não do disco:
 | `gerar_dicionario.py` | gera o dicionário de dados (`_<fonte>-dicionario.qmd`) a partir dos `.yml` do dbt e, com `--target`, dos tipos do catálogo |
 | `verificar_mencoes.py` | confere se portal, README e livro citam modelos e colunas que existem no código |
 | `testar_consultas.py` | roda, só para leitura, cada `colibri lake query "..."` da página e mostra a saída |
+| `marcar_alteracoes.py` | põe na página renderizada uma caixa de seleção que marca o que o PR mudou em relação à página publicada |
 | `posprocessar_artifact.py` | prepara o HTML do Quarto para publicar como artefato no claude.ai (opcional) |
 
 ## 1. Onde trabalhar
@@ -174,7 +175,30 @@ na URL não rolam a página; para achar as seções, procure o quadradinho verde
    gh-pages` em `docs/`, e em seguida `gh workflow run pages.yml` (o workflow copia o
    gh-pages para `/documentacao/` do portal).
 
-## 9. Prévia como artefato (opcional)
+## 9. Marcar o que o PR mudou
+
+Para a revisão, gere uma cópia da página com as alterações marcadas em relação à versão
+publicada (a da branch `gh-pages`; faça `git fetch` antes). Rode dentro do repositório:
+
+```bash
+python $SCRIPTS/marcar_alteracoes.py \
+  docs/_book/pipelines/<nome>.html /tmp/<nome>-marcado.html \
+  --publicada origin/gh-pages:pipelines/<nome>.html
+```
+
+A cópia ganha, no canto inferior direito, a caixa "Marcar alterações em relação à página
+publicada" (marcada ao abrir), a contagem de blocos novos (verde), alterados (amarelo) e
+removidos (vermelho, riscados, no lugar onde estavam) e botões ▲ ▼ para ir de uma
+alteração a outra. A comparação é por bloco (título, parágrafo, item, linha de tabela,
+bloco de código) e ignora a numeração das seções. Uma página que ainda não está na
+`gh-pages` aparece toda como nova. `--publicada` também aceita a URL da página no portal
+ou um arquivo.
+
+Nunca publique no livro a cópia marcada: ela serve à prévia como artefato (passo 10) e a
+quem abre o HTML localmente. Confira a marcação numa captura de tela, como no passo 7, com `--virtual-time-budget=3000`
+no Chrome para o script rodar antes da captura.
+
+## 10. Prévia como artefato (opcional)
 
 Para mostrar a página antes do merge, gere um HTML autocontido: copie o capítulo e o
 dicionário para uma pasta de rascunho com um `_quarto.yml` de tipo `default`, tema
@@ -186,9 +210,13 @@ Depois:
 
 ```bash
 quarto render <nome>.qmd
+# dentro do repositório, para o git achar a gh-pages:
+python $SCRIPTS/marcar_alteracoes.py <pasta>/<nome>.html <pasta>/<nome>-marcado.html \
+  --publicada origin/gh-pages:pipelines/<nome>.html
 python $SCRIPTS/posprocessar_artifact.py \
-  <nome>.html index.html --busca "Documentação do pipeline ... do Colibri, para desenvolvedores e analistas. ..."
+  <nome>-marcado.html index.html --busca "Documentação do pipeline ... do Colibri, para desenvolvedores e analistas. ..."
 ```
 
 O visualizador bloqueia CSS e scripts em `data:` (a página sairia sem estilo); o script os
-torna inline e põe a meta `claude:search`. Publique o `index.html` com `publish_files`.
+torna inline e põe a meta `claude:search`. Publique o `index.html` com `publish_files` e
+ponha o link da prévia na descrição do PR.
