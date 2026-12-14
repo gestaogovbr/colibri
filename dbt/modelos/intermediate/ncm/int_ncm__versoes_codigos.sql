@@ -1,35 +1,54 @@
 {{ config(
-    materialized='table',
     database='lake',
     tags=['intermediate', 'ncm']
 ) }}
 
-WITH staging AS (
-    SELECT * FROM {{ ref('stg_ncm') }}
-),
+-- Versões de cada código NCM a partir do histórico de deltas (stg_ncm__mudancas_codigos).
+-- Cada evento abre uma versão e fecha a anterior do mesmo código; um evento de exclusão
+-- só fecha.
 
-dedup AS (
-    SELECT * EXCLUDE (_source_file)
-    FROM staging
-    GROUP BY ALL
-),
-
-scd2 AS (
+WITH versoes AS (
     SELECT
-        * EXCLUDE (_dbt_loaded_at),
-        _dbt_loaded_at::TIMESTAMP                    AS valido_de,
-        LEAD(_dbt_loaded_at::TIMESTAMP) OVER (
-            PARTITION BY codigo
-            ORDER BY _dbt_loaded_at
-        -- valido_de é TIMESTAMP (momento da carga): subtrair 1 dia, como nos modelos com
-        -- data_atualizacao DATE, faria valido_ate < valido_de quando duas cargas ocorrem
-        -- a menos de 24h. 1 microssegundo (a precisão do TIMESTAMP) mantém o fim inclusivo.
-        ) - INTERVAL '1 microsecond'                AS valido_ate,
-        LEAD(_dbt_loaded_at::TIMESTAMP) OVER (
-            PARTITION BY codigo
-            ORDER BY _dbt_loaded_at
-        ) IS NULL                                   AS is_current
-    FROM dedup
+        codigo,
+        codigo_formatado,
+        descricao,
+        data_inicio,
+        data_fim,
+        tipo_ato_inicio,
+        numero_ato_inicio,
+        ano_ato_inicio,
+        excluido,
+        extraido_em AS valido_de,
+        -- 1 microssegundo (a precisão do TIMESTAMP) antes da carga seguinte: mantém o fim
+        -- inclusivo sem deixar valido_ate < valido_de quando duas cargas caem no mesmo dia.
+        LEAD(extraido_em) OVER (PARTITION BY codigo ORDER BY extraido_em)
+            - INTERVAL '1 microsecond' AS valido_ate
+    FROM {{ ref('stg_ncm__mudancas_codigos') }}
 )
 
-SELECT * FROM scd2
+SELECT
+    codigo,
+    codigo_formatado,
+    descricao,
+    CASE LENGTH(codigo)
+        WHEN 2 THEN 'Capítulo'
+        WHEN 4 THEN 'Posição'
+        WHEN 5 THEN 'Subposição 1'
+        WHEN 6 THEN 'Subposição 2'
+        WHEN 7 THEN 'Item'
+        WHEN 8 THEN 'Subitem'
+    END                                  AS nivel,
+    LEFT(codigo, 2)                      AS capitulo_codigo,
+    data_inicio,
+    -- A API usa uma data muito distante (31/12/9999) para "sem fim previsto"
+    CASE
+        WHEN data_fim <= DATE '{{ var("ncm_data_fim_maxima") }}' THEN data_fim
+    END                                  AS data_fim,
+    tipo_ato_inicio,
+    numero_ato_inicio,
+    ano_ato_inicio,
+    valido_de,
+    valido_ate,
+    valido_ate IS NULL                   AS is_current
+FROM versoes
+WHERE NOT excluido
