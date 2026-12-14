@@ -51,7 +51,7 @@ jobs:
           if grep -n 'class="pendente"' _site/index.html; then
             echo "::warning::A página ainda tem trechos marcados como pendentes."
           fi
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
