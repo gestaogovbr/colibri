@@ -6,7 +6,7 @@
 
 {% set path = 's3://' ~ var('bucket_arquivos') ~ '/raw/resolucoes_cics_e_ciia_pac/' ~ var('margem_arquivo_resolucoes') %}
 
-{% for aba in ['resolucoes_cics', 'resolucoes_ciia_pac'] %}
+{% for aba in ['resolucoes_cics', 'resolucoes_ciiapac'] %}
 
 SELECT
     trim(id) AS id,

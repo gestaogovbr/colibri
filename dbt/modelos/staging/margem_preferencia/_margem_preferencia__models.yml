@@ -10,7 +10,7 @@ models:
       Cadastro das resoluções da CICS (Comissão Interministerial de Contratações
       Públicas para o Desenvolvimento Sustentável) e da CIIA-PAC (Comissão
       Interministerial de Inovações e Aquisições do PAC), uma linha por
-      resolução. Lido das abas 'resolucoes_cics' e 'resolucoes_ciia_pac' da
+      resolução. Lido das abas 'resolucoes_cics' e 'resolucoes_ciiapac' da
       planilha de resoluções (variável margem_arquivo_resolucoes em profiles.yml).
       Inclui resoluções que não instituem margens (ex. regimentos internos), que
       por isso não geram eventos em stg_margem__eventos. A vigencia_inicio deste
