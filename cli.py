@@ -42,6 +42,7 @@ from utils.constantes import (
     NOME_SEGREDO_DESENVOLVEDOR,
     NOME_SEGREDO_VISUALIZADOR,
     RAIZ_PROJETO,
+    TARGET_PADRAO,
 )
 
 console = Console()
@@ -1543,7 +1544,7 @@ def manutencao(dias: int, dry_run: bool, bucket: str, segredo: str):
 )
 @click.option(
     "--target",
-    default="dev",
+    default=TARGET_PADRAO,
     show_default=True,
     help="Target do dbt/profiles.yml (para produção, passe --target prod). Define o target do dbt, "
     "o bucket (o do data_path) e o catálogo local (o do attach.path) que o pipeline baixa e envia",

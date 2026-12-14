@@ -1,6 +1,6 @@
 import os
 
-from utils.constantes import RAIZ_PROJETO, TARGET_PRODUCAO
+from utils.constantes import RAIZ_PROJETO, TARGET_PADRAO
 from utils.lake_do_target import enviar_catalogo, preparar_pipeline, rodar_dbt
 
 MODELOS_DBT = (
@@ -9,7 +9,7 @@ MODELOS_DBT = (
 )
 
 
-def main(target: str = TARGET_PRODUCAO):
+def main(target: str = TARGET_PADRAO):
     """Sem extração: os modelos leem a planilha de resoluções direto do bucket colibri-arquivos"""
     os.chdir(RAIZ_PROJETO)
     lake, catalogo_existia = preparar_pipeline(target)

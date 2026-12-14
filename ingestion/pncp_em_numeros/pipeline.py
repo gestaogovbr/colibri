@@ -4,13 +4,13 @@ from ingestion.pncp_em_numeros.extract import (
     executar_ingestao,
     subir_manifesto,
 )
-from utils.constantes import RAIZ_PROJETO, TARGET_PRODUCAO
+from utils.constantes import RAIZ_PROJETO, TARGET_PADRAO
 from utils.lake_do_target import enviar_catalogo, preparar_pipeline, rodar_dbt
 
 MODELOS_DBT = "stg_pncp_em_numeros__agg_compra int_pncp_em_numeros__agg_compra"
 
 
-def main(target: str = TARGET_PRODUCAO):
+def main(target: str = TARGET_PADRAO):
     os.chdir(RAIZ_PROJETO)
     lake, catalogo_existia = preparar_pipeline(target)
     houve_mudanca = executar_ingestao(bucket=lake.bucket)
