@@ -157,10 +157,10 @@ def resetar_dados_locais() -> None:
     (DIRETORIO_ALTERACOES / NOME_ALTERACOES).unlink(missing_ok=True)
 
 
-def subir_manifesto() -> None:
+def subir_manifesto(bucket: str | None = None) -> None:
     """Sobe o manifesto e os snapshots de referência pro bucket. Só deve ser
     chamado depois do dbt rodar com sucesso"""
-    bucket = carregar_segredo(NOME_SEGREDO_DESENVOLVEDOR)["bucket_lake"]
+    bucket = bucket or carregar_segredo(NOME_SEGREDO_DESENVOLVEDOR)["bucket_lake"]
     _subir_manifesto(
         DIRETORIO_MANIFESTOS / NOME_MANIFESTO,
         NOME_MANIFESTO,
@@ -177,7 +177,7 @@ def subir_manifesto() -> None:
                 logger.warning(f"Não foi possível salvar snapshot {caminho.name} no bucket: {e}")
 
 
-def executar_ingestao() -> bool:
+def executar_ingestao(bucket: str | None = None) -> bool:
     """Retorna True se algum dado novo foi extraído, False se nada mudou"""
     DIRETORIO_SAIDA.mkdir(parents=True, exist_ok=True)
     DIRETORIO_MANIFESTOS.mkdir(parents=True, exist_ok=True)
@@ -185,7 +185,7 @@ def executar_ingestao() -> bool:
 
     caminho_manifesto = DIRETORIO_MANIFESTOS / NOME_MANIFESTO
     caminho_alteracoes = DIRETORIO_ALTERACOES / NOME_ALTERACOES
-    bucket = carregar_segredo(NOME_SEGREDO_DESENVOLVEDOR)["bucket_lake"]
+    bucket = bucket or carregar_segredo(NOME_SEGREDO_DESENVOLVEDOR)["bucket_lake"]
 
     baixar_manifesto(caminho_manifesto, NOME_MANIFESTO, bucket, NOME_SEGREDO_DESENVOLVEDOR, logger)
     manifesto = carregar_manifesto(caminho_manifesto)

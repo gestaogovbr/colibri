@@ -32,7 +32,7 @@ import click
 import duckdb
 import yaml
 
-from utils.constantes import BUCKET_PRODUCAO, RAIZ_PROJETO
+from utils.constantes import BUCKET_PRODUCAO, RAIZ_PROJETO, TARGET_PRODUCAO
 
 PASTA_PROFILES = os.path.join(RAIZ_PROJETO, "dbt")
 # O script não consegue alterar o ambiente do terminal que o chamou, então o
@@ -41,7 +41,6 @@ ARQUIVO_ULTIMO_TARGET = os.path.join(RAIZ_PROJETO, "dados", ".ultimo_target_lake
 PYPROJECT = os.path.join(RAIZ_PROJETO, "pyproject.toml")
 
 PROFILE_PADRAO = "colibri"
-TARGET_PRODUCAO = "prod"
 ORIGEM_INFORMADO = "informado"
 ORIGEM_ULTIMO = "ultimo"
 ORIGEM_PADRAO = "padrao"
@@ -100,12 +99,14 @@ def _salvar_ultimo_target(profile: str, target: str) -> None:
         click.secho(f"Aviso: não foi possível guardar o target usado: {e}", fg="yellow")
 
 
-def _ler_target(pasta_profiles: str, profile: str, target: str | None) -> tuple[str, str, dict]:
+def _ler_target(
+    pasta_profiles: str, profile: str, target: str | None, usar_ultimo: bool = True
+) -> tuple[str, str, dict]:
     """Lê o target do profiles.yml (o yaml.safe_load resolve âncoras e `<<`).
 
-    Ordem de escolha: o target informado, o último target usado ou o `target`
-    padrão do profile. Devolve o nome resolvido, a origem da escolha
-    (ORIGEM_*) e a configuração.
+    Ordem de escolha: o target informado, o último target usado (só com
+    `usar_ultimo`) ou o `target` padrão do profile. Devolve o nome resolvido, a
+    origem da escolha (ORIGEM_*) e a configuração.
     """
     caminho = Path(pasta_profiles) / "profiles.yml"
     if not caminho.is_file():
@@ -120,7 +121,7 @@ def _ler_target(pasta_profiles: str, profile: str, target: str | None) -> tuple[
 
     if target:
         origem = ORIGEM_INFORMADO
-    elif (ultimo := _ler_ultimo_target(profile)) in outputs:
+    elif usar_ultimo and (ultimo := _ler_ultimo_target(profile)) in outputs:
         target, origem = ultimo, ORIGEM_ULTIMO
     else:
         target, origem = perfis[profile].get("target"), ORIGEM_PADRAO
@@ -228,9 +229,20 @@ class ConfigTarget:
     varios_itens: bool  # attach ou secrets têm mais de um item; só o primeiro é usado
 
 
-def carregar_config_target(pasta_profiles: str, profile: str, target: str | None) -> ConfigTarget:
-    """Lê e valida o target do profiles.yml. Levanta ClickException se faltar algo."""
-    target, origem, saida = _ler_target(pasta_profiles, profile, target)
+def carregar_config_target(
+    pasta_profiles: str,
+    profile: str,
+    target: str | None,
+    *,
+    usar_ultimo: bool = True,
+    exigir_catalogo: bool = True,
+) -> ConfigTarget:
+    """Lê e valida o target do profiles.yml. Levanta ClickException se faltar algo.
+
+    Sem `exigir_catalogo`, aceita um catálogo local que ainda não existe: é o caso de
+    quem vai baixá-lo do bucket em seguida (pipelines, `sincronizar`, `bucket clone`).
+    """
+    target, origem, saida = _ler_target(pasta_profiles, profile, target, usar_ultimo)
 
     anexos = saida.get("attach") or []
     if not anexos:
@@ -249,7 +261,7 @@ def carregar_config_target(pasta_profiles: str, profile: str, target: str | None
         raise click.ClickException(f"secrets[0] do target '{target}' não tem: {', '.join(faltam)}")
 
     catalogo = _caminho_catalogo(anexo["path"], pasta_profiles)
-    if "://" not in catalogo and not os.path.isfile(catalogo):
+    if exigir_catalogo and "://" not in catalogo and not os.path.isfile(catalogo):
         raise click.ClickException(f"Catálogo não encontrado: {catalogo}")
 
     return ConfigTarget(
