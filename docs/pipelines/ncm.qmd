@@ -8,12 +8,6 @@ O pipeline da NCM baixa a Nomenclatura Comum do Mercosul do Portal Único Siscom
 colibri pipeline run --apenas ncm
 ```
 
-::: {.callout-note}
-## Esta página descreve o pipeline refatorado
-
-O texto segue o código do [PR #157](https://github.com/gestaogovbr/colibri/pull/157), que ainda não foi mesclado na `main`. Até o merge, a `main` tem o pipeline antigo, com manifesto, hash e um snapshot inteiro por carga (`stg_ncm`, `int_ncm__versoes_codigos` e `int_ncm__prefixos`).
-:::
-
 ## Visão geral
 
 | Etapa | Onde | O que acontece |
@@ -207,7 +201,7 @@ Se a NCM mudar duas vezes entre duas cargas, só o estado final fica registrado.
 ::: {.callout-warning}
 ## A `stg_ncm` antiga continua no lake
 
-Depois do merge, a primeira execução faz uma carga completa em `stg_ncm__mudancas_codigos`, que começa do zero. As tabelas antigas (`stg_ncm`, `int_ncm__versoes_codigos` e `int_ncm__prefixos`) ficam no lake até alguém removê-las, e o histórico antigo não é importado. Faça um backup antes de apagá-las.
+A primeira execução deste pipeline num lake faz uma carga completa em `stg_ncm__mudancas_codigos`, que começa do zero. O pipeline anterior gravava um snapshot inteiro da NCM a cada carga. As tabelas antigas (`stg_ncm`, `int_ncm__versoes_codigos` e `int_ncm__prefixos`) ficam no lake até alguém removê-las, e o histórico antigo não é importado. Faça um backup antes de apagá-las.
 :::
 
 ::: {.callout-note}
