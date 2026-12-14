@@ -10,7 +10,7 @@ depois do <title>.
 Uso:
 
     python posprocessar_artifact.py pagina.html index.html \
-        --busca "Guia do desenvolvedor sobre o pipeline X do Colibri. ..."
+        --busca "Documentação do pipeline X do Colibri, para desenvolvedores e analistas. ..."
 """
 
 import argparse

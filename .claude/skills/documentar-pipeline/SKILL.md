@@ -10,6 +10,12 @@ Cada pipeline tem um capítulo no livro (`docs/`, branch `docs-projeto-mvp`), na
 de onde vêm os dados, como o pipeline funciona, o que cada modelo e coluna significa, como
 consultar e o que pode dar errado. O exemplo de referência é `docs/pipelines/ncm.qmd`.
 
+O capítulo serve **a desenvolvedores e a analistas**: não o apresente como parte do guia do
+desenvolvedor (nem em título, subtítulo, descrição ou texto de busca) nem do guia do
+analista. Escreva cada seção para quem vai usá-la: as consultas, o dicionário e os cuidados
+de leitura sem pressupor que o leitor conhece o código; o fluxo, o passo a passo da primeira
+execução e os arquivos para quem vai rodar ou alterar o pipeline.
+
 A skill e seus scripts vivem na `main`; o livro, na `docs-projeto-mvp`. Trabalhe num worktree
 do livro (passo 1) e chame os scripts pelo caminho do clone da `main`, que tem `utils/` e o
 `dbt/profiles.yml` que eles usam:
@@ -173,13 +179,15 @@ na URL não rolam a página; para achar as seções, procure o quadradinho verde
 Para mostrar a página antes do merge, gere um HTML autocontido: copie o capítulo e o
 dicionário para uma pasta de rascunho com um `_quarto.yml` de tipo `default`, tema
 `[cosmo, colibri.scss]`, `toc: true`, `number-sections: true` e `embed-resources: true`;
-tire o `# título` (vai para o front matter) e troque links relativos por URLs do portal.
+tire o `# título` (vai para o `title:` do front matter, com `subtitle: "Pipelines do Colibri"`)
+e troque links relativos por URLs do portal. Título do artefato: `Pipeline de <fonte> ·
+Pipelines do Colibri`.
 Depois:
 
 ```bash
 quarto render <nome>.qmd
 python $SCRIPTS/posprocessar_artifact.py \
-  <nome>.html index.html --busca "Guia do desenvolvedor sobre o pipeline ... do Colibri."
+  <nome>.html index.html --busca "Documentação do pipeline ... do Colibri, para desenvolvedores e analistas. ..."
 ```
 
 O visualizador bloqueia CSS e scripts em `data:` (a página sairia sem estilo); o script os
