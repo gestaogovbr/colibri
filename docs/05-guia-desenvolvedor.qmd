@@ -182,6 +182,73 @@ Helpers compartilhados entre pipelines vivem em `utils/` (raiz do repo, não
 `baixar_catalogo.py`, `manifesto_bucket.py`, `salvar_arquivo_no_bucket.py`,
 `csv_para_parquet.py`, `ducklake.py`, entre outros.
 
+## Documentar um pipeline
+
+Cada pipeline tem um capítulo na parte **Pipelines** deste livro, em
+`docs/pipelines/<nome>.qmd`, com o mesmo nome de
+`colibri pipeline run --apenas <nome>`. O capítulo explica a fonte, o fluxo, os
+modelos, o dicionário de dados, consultas prontas e os cuidados. O da NCM serve
+de modelo. Ao criar um pipeline, ou mudar modelos e colunas de um que já
+existe, atualize o capítulo dele.
+
+### Com o Claude Code
+
+A skill
+[`documentar-pipeline`](https://github.com/gestaogovbr/colibri/tree/main/.claude/skills/documentar-pipeline)
+vem com o repositório: quem abre o Claude Code num clone atualizado da `main`
+já a tem. Peça em linguagem natural ("documente o pipeline da NF-e",
+"atualize o capítulo da NCM depois do PR #157") ou chame-a direto:
+
+```text
+/documentar-pipeline nfe_cgu
+```
+
+A skill segue o roteiro do seu `SKILL.md`:
+
+1. cria uma branch da `docs-projeto-mvp` num worktree à parte, sem mexer na
+   branch em que você está;
+2. lê o código do pipeline (da `main` ou da branch de um PR ainda aberto) e
+   escreve ou atualiza o capítulo;
+3. gera o dicionário de dados a partir dos `.yml` do dbt, com os tipos das
+   colunas lidos do catálogo local;
+4. roda cada consulta da página no lake, só para leitura, e confere se a saída
+   é legível;
+5. confere se o portal, o README e o livro citam modelos e colunas que existem
+   no código;
+6. renderiza o capítulo e confere, em capturas de tela, se nada vaza para trás
+   do índice à direita;
+7. faz o commit e pergunta antes de dar push e abrir o PR para a
+   `docs-projeto-mvp`.
+
+A skill usa o ambiente do colibri (`env/`), o `dbt/profiles.yml` e o catálogo
+local do target (`dev`, por padrão) para ler os tipos e rodar as consultas.
+Ela também precisa do [Quarto](https://quarto.org) para renderizar a página e
+do Google Chrome para as capturas (o caminho do Chrome na skill é o do macOS).
+
+### Sem o Claude Code
+
+Os scripts da skill rodam sozinhos, com o Python do ambiente do colibri, de
+dentro do worktree do livro:
+
+```bash
+SCRIPTS=<clone da main>/.claude/skills/documentar-pipeline/scripts
+
+# dicionário de dados: nunca edite o _<nome>-dicionario.qmd à mão;
+# corrija o .yml do dbt e gere de novo
+python $SCRIPTS/gerar_dicionario.py --fonte ncm --ref-codigo origin/main \
+  --saida docs/pipelines/_ncm-dicionario.qmd --target dev
+
+# modelos e colunas citados no portal, README e livro que não existem no código
+python $SCRIPTS/verificar_mencoes.py --fonte ncm --ref-codigo origin/main
+
+# consultas colibri lake query da página, só para leitura
+# (--copiar se o catálogo estiver aberto em outro processo, como o lake ui-local)
+python $SCRIPTS/testar_consultas.py docs/pipelines/ncm.qmd --target dev
+```
+
+Cada script explica as opções com `--help`. O `verificar_mencoes.py` e o
+`testar_consultas.py` terminam com erro quando acham um problema.
+
 ## Validação local do PNCP ComprasGOV
 
 ::: {.callout-warning}
@@ -256,3 +323,7 @@ Além dos testes automatizados, faça a validação manual descrita em
 [Validação local do PNCP ComprasGOV](#validação-local-do-pncp-comprasgov)
 quando a alteração envolver extração, manifesto, conversão para Parquet,
 acesso ao bucket ou modelos do ComprasGOV.
+
+Se a alteração cria um pipeline ou muda modelos e colunas de um que já
+existe, atualize também o capítulo dele na parte Pipelines (ver
+[Documentar um pipeline](#documentar-um-pipeline)).
