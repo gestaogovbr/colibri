@@ -1,0 +1,9 @@
+<!-- Barra de identidade do Governo Federal (IN SECOM-PR nº 8/2014), na versão Nova Barra Gov.br, a mesma da página de apresentação -->
+<script type="module" src="https://barra.sistema.gov.br/v1/barra-govbr-wc.iife.js"></script>
+<script>
+  // O Quarto insere o include-before-body dentro do <main>; a barra precisa ficar no topo da página, em toda a largura.
+  document.addEventListener("DOMContentLoaded", () => {
+    const barra = document.querySelector("barra-govbr");
+    if (barra) document.body.prepend(barra);
+  });
+</script>
