@@ -189,8 +189,12 @@ Cada pipeline tem um capítulo na parte **Pipelines** deste livro, em
 `colibri pipeline run --apenas <nome>`. O capítulo explica a fonte, o fluxo, os
 modelos, o dicionário de dados, consultas prontas e os cuidados. Ele é lido
 tanto por desenvolvedores quanto por analistas, e por isso não faz parte deste
-guia. O da NCM serve de modelo. Ao criar um pipeline, ou mudar modelos e colunas de um que já
-existe, atualize o capítulo dele.
+guia. O da NCM serve de modelo.
+
+O livro fica em `docs/`, na `main`, junto com o código. Ao criar um pipeline, ou mudar
+modelos e colunas de um que já existe, atualize o capítulo dele no mesmo PR. Em PRs que
+mexem em `docs/`, o workflow da página confere se o livro renderiza. Depois do merge, o
+mesmo workflow o publica no portal.
 
 ### Com o Claude Code
 
@@ -206,10 +210,9 @@ já a tem. Peça em linguagem natural ("documente o pipeline da NF-e",
 
 A skill segue o roteiro do seu `SKILL.md`:
 
-1. cria uma branch da `docs-projeto-mvp` num worktree à parte, sem mexer na
-   branch em que você está;
-2. lê o código do pipeline (da `main` ou da branch de um PR ainda aberto) e
-   escreve ou atualiza o capítulo;
+1. trabalha na branch do PR que muda o pipeline ou, se só falta a
+   documentação, numa branch nova da `main`;
+2. lê o código do pipeline nessa branch e escreve ou atualiza o capítulo;
 3. gera o dicionário de dados a partir dos `.yml` do dbt, com os tipos das
    colunas lidos do catálogo local;
 4. roda cada consulta da página no lake, só para leitura, e confere se a saída
@@ -220,8 +223,7 @@ A skill segue o roteiro do seu `SKILL.md`:
    do índice à direita;
 7. monta uma prévia da página com uma caixa de seleção que marca o que o PR
    mudou em relação à página publicada (blocos novos, alterados e removidos);
-8. faz o commit e pergunta antes de dar push e abrir o PR para a
-   `docs-projeto-mvp`.
+8. faz o commit e pergunta antes de dar push e abrir o PR para a `main`.
 
 A skill usa o ambiente do colibri (`env/`), o `dbt/profiles.yml` e o catálogo
 local do target (`dev`, por padrão) para ler os tipos e rodar as consultas.
@@ -230,19 +232,20 @@ do Google Chrome para as capturas (o caminho do Chrome na skill é o do macOS).
 
 ### Sem o Claude Code
 
-Os scripts da skill rodam sozinhos, com o Python do ambiente do colibri, de
-dentro do worktree do livro:
+Os scripts da skill rodam sozinhos, com o Python do ambiente do colibri, da
+raiz do repositório. Eles leem o código do `HEAD`, a branch em que você está;
+use `--ref-codigo` para ler de outro ref:
 
 ```bash
-SCRIPTS=<clone da main>/.claude/skills/documentar-pipeline/scripts
+SCRIPTS=.claude/skills/documentar-pipeline/scripts
 
 # dicionário de dados: nunca edite o _<nome>-dicionario.qmd à mão;
 # corrija o .yml do dbt e gere de novo
-python $SCRIPTS/gerar_dicionario.py --fonte ncm --ref-codigo origin/main \
+python $SCRIPTS/gerar_dicionario.py --fonte ncm \
   --saida docs/pipelines/_ncm-dicionario.qmd --target dev
 
 # modelos e colunas citados no portal, README e livro que não existem no código
-python $SCRIPTS/verificar_mencoes.py --fonte ncm --ref-codigo origin/main
+python $SCRIPTS/verificar_mencoes.py --fonte ncm
 
 # consultas colibri lake query da página, só para leitura
 # (--copiar se o catálogo estiver aberto em outro processo, como o lake ui-local)
@@ -250,7 +253,8 @@ python $SCRIPTS/testar_consultas.py docs/pipelines/ncm.qmd --target dev
 
 # cópia da página renderizada com as alterações marcadas em relação à publicada
 python $SCRIPTS/marcar_alteracoes.py docs/_book/pipelines/ncm.html \
-  /tmp/ncm-marcado.html --publicada origin/gh-pages:pipelines/ncm.html
+  /tmp/ncm-marcado.html \
+  --publicada https://gestaogovbr.github.io/colibri/documentacao/pipelines/ncm.html
 ```
 
 Cada script explica as opções com `--help`. A cópia marcada serve só à
@@ -333,5 +337,5 @@ quando a alteração envolver extração, manifesto, conversão para Parquet,
 acesso ao bucket ou modelos do ComprasGOV.
 
 Se a alteração cria um pipeline ou muda modelos e colunas de um que já
-existe, atualize também o capítulo dele na parte Pipelines (ver
+existe, atualize também, no mesmo PR, o capítulo dele na parte Pipelines (ver
 [Documentar um pipeline](#documentar-um-pipeline)).
