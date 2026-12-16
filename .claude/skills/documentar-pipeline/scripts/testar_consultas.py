@@ -5,7 +5,7 @@ catálogo local de um target do dbt, só para leitura: nada é gravado nem envia
 Para cada consulta, mostra o número de linhas e as primeiras, para conferir se a saída
 é legível (colunas que cabem no terminal, ordem que faz sentido, LIMIT presente).
 
-Uso, de dentro do repositório (o worktree do livro, por exemplo):
+Uso, de dentro do repositório:
 
     python <clone>/.claude/skills/documentar-pipeline/scripts/testar_consultas.py \
         docs/pipelines/ncm.qmd --target dev
@@ -28,7 +28,7 @@ import tempfile
 from pathlib import Path
 
 # raiz do clone em que este script está (scripts/ fica 4 níveis abaixo dela): tem utils/
-# e o dbt/profiles.yml, que um worktree do livro não tem
+# e o dbt/profiles.yml, que não é versionado e por isso falta num worktree
 CLONE = str(Path(__file__).resolve().parents[4])
 
 CONSULTA = re.compile(r'colibri lake query(?:\s+--?[\w-]+(?:[ =][^\s"]+)?)*\s+"(.*?)"', re.DOTALL)

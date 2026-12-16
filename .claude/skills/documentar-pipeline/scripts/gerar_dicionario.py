@@ -11,7 +11,7 @@ Assim a página segue o YAML: quando uma coluna muda, basta gerar de novo.
 Uso, da raiz do repositório:
 
     python <clone>/.claude/skills/documentar-pipeline/scripts/gerar_dicionario.py \
-        --fonte ncm --ref-codigo origin/main --saida docs/pipelines/_ncm-dicionario.qmd
+        --fonte ncm --saida docs/pipelines/_ncm-dicionario.qmd
 
 Com --target, os tipos das colunas vêm do catálogo local desse target do
 dbt/profiles.yml (somente leitura; o catálogo precisa estar atualizado e sem outro
@@ -19,7 +19,9 @@ processo segurando o arquivo, como o `colibri lake ui-local`):
 
     ... --target dev
 
-O profiles.yml lido é o do clone em que este script está; --pasta-codigo aponta outro.
+Os modelos vêm do ref --ref-codigo (padrão: HEAD, o código da branch em que está o
+capítulo). O profiles.yml lido é o do clone em que este script está; --pasta-codigo
+aponta outro.
 """
 
 import argparse
@@ -32,7 +34,7 @@ from pathlib import Path
 import yaml
 
 # raiz do clone em que este script está (scripts/ fica 4 níveis abaixo dela): tem utils/
-# e o dbt/profiles.yml, que um worktree do livro não tem
+# e o dbt/profiles.yml, que não é versionado e por isso falta num worktree
 CLONE = str(Path(__file__).resolve().parents[4])
 
 CAMADAS = ["staging", "intermediate", "marts"]
@@ -168,7 +170,7 @@ def main() -> int:
         required=True,
         help="pasta da fonte em dbt/modelos/<camada>/, ex.: ncm, nfe_cgu",
     )
-    p.add_argument("--ref-codigo", default="origin/main", help="ref do git com os modelos")
+    p.add_argument("--ref-codigo", default="HEAD", help="ref do git com os modelos (padrão: HEAD)")
     p.add_argument("--saida", required=True, help="arquivo .qmd parcial a gravar")
     p.add_argument("--target", default=None, help="target do dbt de onde ler os tipos (opcional)")
     p.add_argument(
@@ -198,11 +200,13 @@ def main() -> int:
     defs = definicoes(a.ref_codigo)
     tipos = tipos_do_catalogo(a.target, a.pasta_codigo) if a.target else {}
     titulo = "#" * a.nivel
+    # com HEAD, o dicionário fica na mesma branch que os .yml: citar o ref não diz nada
+    origem = "" if a.ref_codigo == "HEAD" else f" em {a.ref_codigo}"
 
     saida = [
         (
-            "<!-- Gerado por .claude/skills/documentar-pipeline/scripts/gerar_dicionario.py a partir dos .yml do dbt "
-            f"em {a.ref_codigo}. Não edite à mão: mude o YAML e gere de novo. -->"
+            "<!-- Gerado por .claude/skills/documentar-pipeline/scripts/gerar_dicionario.py a partir dos .yml do dbt"
+            f"{origem}. Não edite à mão: mude o YAML e gere de novo. -->"
         ),
         "",
     ]

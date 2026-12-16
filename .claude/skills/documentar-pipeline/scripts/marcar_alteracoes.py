@@ -12,13 +12,13 @@ lados pelo texto, ignorando a numeração das seções e dos capítulos.
 
 Uso, de dentro do repositório:
 
-    # capítulo do livro, contra a versão publicada na gh-pages
+    # capítulo do livro, contra a versão publicada no portal
     python marcar_alteracoes.py docs/_book/pipelines/ncm.html /tmp/ncm-marcado.html \\
-        --publicada origin/gh-pages:pipelines/ncm.html
+        --publicada https://gestaogovbr.github.io/colibri/documentacao/pipelines/ncm.html
 
---publicada aceita <ref>:<caminho> do git, uma URL (https://gestaogovbr.github.io/colibri/
-documentacao/...) ou um arquivo. Se a página ainda não foi publicada (o caminho não existe
-no ref), todos os blocos aparecem como novos.
+--publicada aceita uma URL, um arquivo ou <ref>:<caminho> do git. Se a página ainda não
+foi publicada (a URL dá 404 ou o caminho não existe no ref), todos os blocos aparecem
+como novos.
 
 Rode antes do posprocessar_artifact.py quando a saída for virar artefato.
 """

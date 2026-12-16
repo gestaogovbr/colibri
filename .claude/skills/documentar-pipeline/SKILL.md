@@ -5,7 +5,7 @@ description: Escreve ou atualiza o capítulo de um pipeline do Colibri (NCM, NF-
 
 # Documentar um pipeline do Colibri
 
-Cada pipeline tem um capítulo no livro (`docs/`, branch `docs-projeto-mvp`), na parte
+Cada pipeline tem um capítulo no livro (`docs/`, na `main`), na parte
 **Pipelines**. O capítulo explica o pipeline a quem vai rodá-lo ou consultar suas tabelas:
 de onde vêm os dados, como o pipeline funciona, o que cada modelo e coluna significa, como
 consultar e o que pode dar errado. O exemplo de referência é `docs/pipelines/ncm.qmd`.
@@ -16,17 +16,19 @@ analista. Escreva cada seção para quem vai usá-la: as consultas, o dicionári
 de leitura sem pressupor que o leitor conhece o código; o fluxo, o passo a passo da primeira
 execução e os arquivos para quem vai rodar ou alterar o pipeline.
 
-A skill e seus scripts vivem na `main`; o livro, na `docs-projeto-mvp`. Trabalhe num worktree
-do livro (passo 1) e chame os scripts pelo caminho do clone da `main`, que tem `utils/` e o
-`dbt/profiles.yml` que eles usam:
+O livro, o código dos pipelines e esta skill estão no mesmo repositório. Chame os scripts
+com o Python do ambiente do colibri, que tem `duckdb`, `yaml` e `click`:
 
 ```bash
-SCRIPTS=<clone da main>/.claude/skills/documentar-pipeline/scripts
-alias python=<clone da main>/env/bin/python   # o ambiente do colibri, com duckdb, yaml e click
+SCRIPTS=.claude/skills/documentar-pipeline/scripts
+alias python=env/bin/python
 ```
 
 Eles rodam de qualquer pasta do repositório (os caminhos do git são resolvidos pela raiz)
-e leem o código de um ref do git, não do disco:
+e leem o código de um ref do git, não do disco. O ref padrão é o `HEAD`, isto é, o código
+da branch em que está o capítulo. Para os tipos e as consultas, usam o `utils/` e o
+`dbt/profiles.yml` do clone em que estão. O `profiles.yml` não é versionado, então, num
+worktree, chame os scripts pelo caminho do clone principal ou passe `--pasta-codigo`.
 
 | Script | O que faz |
 |---|---|
@@ -38,13 +40,12 @@ e leem o código de um ref do git, não do disco:
 
 ## 1. Onde trabalhar
 
-- O livro vive na branch `docs-projeto-mvp`. Crie uma branch a partir dela, num worktree
-  à parte para não mexer na branch de código em que o usuário está:
-  `git worktree add ../wt-docs -b docs/pipeline-<fonte> origin/docs-projeto-mvp`.
-  Os passos seguintes rodam dentro desse worktree.
-- O código descrito pode ainda não estar na `main` (um PR aberto). Nesse caso, leia o
-  código do ref do PR (`git show origin/<branch>:<arquivo>`) e ponha no topo da página um
-  `callout-note` dizendo que a página descreve o PR #N, ainda não mesclado.
+- Se o capítulo acompanha uma mudança de código (um pipeline novo, ou modelos e colunas
+  que mudaram), atualize-o **na mesma branch e no mesmo PR** do código. Assim o capítulo
+  chega ao ar junto com o código que descreve.
+- Se é só documentação de um pipeline que já está na `main`, crie uma branch da `main`
+  (`docs/pipeline-<fonte>`). Se o usuário estiver no meio de outro trabalho, use um worktree
+  à parte para não mexer na branch dele.
 - Página: `docs/pipelines/<nome>.qmd`, com o mesmo nome de `colibri pipeline run --apenas <nome>`.
 - Registre o capítulo em `docs/_quarto.yml`, na parte Pipelines. A parte fica **no fim** de
   `chapters:`: no Quarto, todo capítulo listado depois de um `part:` entra nessa parte.
@@ -92,7 +93,6 @@ Gere, nunca escreva à mão:
 ```bash
 python $SCRIPTS/gerar_dicionario.py \
   --fonte <pasta da fonte em dbt/modelos/*/> \
-  --ref-codigo origin/main \
   --saida docs/pipelines/_<nome>-dicionario.qmd \
   --target dev
 ```
@@ -130,8 +130,7 @@ python $SCRIPTS/gerar_dicionario.py \
 ## 6. Conferir as menções
 
 ```bash
-python $SCRIPTS/verificar_mencoes.py \
-  --fonte <fonte> --ref-codigo origin/main
+python $SCRIPTS/verificar_mencoes.py --fonte <fonte>
 ```
 
 Por padrão lê `site/index.html` (portal), `README.md` e `docs/` do disco; `--ref-docs`
@@ -139,7 +138,7 @@ lê de um ref. Aponta modelos citados que não existem (ex.: nomes antigos no
 `06-guia-analista.qmd` ou no portal) e, na página do pipeline, nomes entre crases que não
 aparecem no código. Nomes antigos citados de propósito (aviso de migração) entram num
 comentário na página: `<!-- verificar_mencoes: ignorar stg_ncm int_ncm__prefixos -->`.
-O portal (`site/`) fica na `main`: corrigir um nome lá é um PR à parte para a `main`.
+O portal (`site/`) está no mesmo repositório: corrija os nomes dele no mesmo PR.
 
 ## 7. Renderizar e olhar
 
@@ -168,31 +167,31 @@ na URL não rolam a página; para achar as seções, procure o quadradinho verde
 
 ## 8. Publicar
 
-1. Commit na branch de docs (mensagem em português, imperativa; sem `Co-Authored-By` do
-   Claude; não commite `docs/_book`). Nunca pule os hooks do pre-commit.
-2. Pergunte antes de dar push e abrir o PR para `docs-projeto-mvp`.
-3. Depois do merge, a publicação é manual e também pede confirmação: `quarto publish
-   gh-pages` em `docs/`, e em seguida `gh workflow run pages.yml` (o workflow copia o
-   gh-pages para `/documentacao/` do portal).
+1. Faça o commit (mensagem em português, no imperativo, sem `Co-Authored-By` do Claude).
+   Não commite `docs/_book`. Nunca pule os hooks do pre-commit.
+2. Pergunte antes de dar push e abrir o PR para a `main`.
+3. No PR, o workflow `pages.yml` renderiza o livro para conferir que nada quebrou.
+   Depois do merge, o mesmo workflow publica o livro em `/documentacao/` do portal. Não há
+   `quarto publish`.
 
 ## 9. Marcar o que o PR mudou
 
 Para a revisão, gere uma cópia da página com as alterações marcadas em relação à versão
-publicada (a da branch `gh-pages`; faça `git fetch` antes). Rode dentro do repositório:
+publicada no portal:
 
 ```bash
 python $SCRIPTS/marcar_alteracoes.py \
   docs/_book/pipelines/<nome>.html /tmp/<nome>-marcado.html \
-  --publicada origin/gh-pages:pipelines/<nome>.html
+  --publicada https://gestaogovbr.github.io/colibri/documentacao/pipelines/<nome>.html
 ```
 
 A cópia ganha, no canto inferior direito, a caixa "Marcar alterações em relação à página
 publicada" (marcada ao abrir), a contagem de blocos novos (verde), alterados (amarelo) e
 removidos (vermelho, riscados, no lugar onde estavam) e botões ▲ ▼ para ir de uma
 alteração a outra. A comparação é por bloco (título, parágrafo, item, linha de tabela,
-bloco de código) e ignora a numeração das seções. Uma página que ainda não está na
-`gh-pages` aparece toda como nova. `--publicada` também aceita a URL da página no portal
-ou um arquivo.
+bloco de código) e ignora a numeração das seções. Uma página que ainda não foi publicada
+(a URL dá 404) aparece toda como nova. `--publicada` também aceita um arquivo ou
+`<ref>:<caminho>` do git.
 
 Nunca publique no livro a cópia marcada: ela serve à prévia como artefato (passo 10) e a
 quem abre o HTML localmente. Confira a marcação numa captura de tela, como no passo 7, com `--virtual-time-budget=3000`
@@ -210,9 +209,8 @@ Depois:
 
 ```bash
 quarto render <nome>.qmd
-# dentro do repositório, para o git achar a gh-pages:
 python $SCRIPTS/marcar_alteracoes.py <pasta>/<nome>.html <pasta>/<nome>-marcado.html \
-  --publicada origin/gh-pages:pipelines/<nome>.html
+  --publicada https://gestaogovbr.github.io/colibri/documentacao/pipelines/<nome>.html
 python $SCRIPTS/posprocessar_artifact.py \
   <nome>-marcado.html index.html --busca "Documentação do pipeline ... do Colibri, para desenvolvedores e analistas. ..."
 ```

@@ -4,17 +4,16 @@ Lê os modelos dbt e as colunas declaradas nos .yml de um ref do git (o código 
 documentação descreve: a main, ou a branch do PR do pipeline) e procura, nos arquivos de
 documentação, nomes de modelos da fonte e colunas citadas entre crases.
 
-Uso, de dentro do repositório (o worktree do livro, por exemplo):
+Uso, de dentro do repositório:
 
-    python <clone>/.claude/skills/documentar-pipeline/scripts/verificar_mencoes.py \
+    python .claude/skills/documentar-pipeline/scripts/verificar_mencoes.py --fonte ncm
+
+    # para conferir contra o código de outro ref, como a main:
+    python .claude/skills/documentar-pipeline/scripts/verificar_mencoes.py \
         --fonte ncm --ref-codigo origin/main
 
-    # para conferir contra um PR ainda não mesclado:
-    python <clone>/.claude/skills/documentar-pipeline/scripts/verificar_mencoes.py \
-        --fonte ncm --ref-codigo origin/refactor/ncm-delta
-
 Por padrão, a documentação lida é a do disco (portal, README e livro). Para ler a de outro
-ref, use --ref-docs (ex.: origin/docs-projeto-mvp).
+ref, use --ref-docs (ex.: origin/main).
 
 Nomes citados de propósito, como as tabelas antigas num aviso de migração, ficam de fora
 com um comentário no próprio arquivo de documentação:
@@ -101,7 +100,7 @@ def existe_no_codigo(ref: str, nome: str) -> bool:
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--fonte", required=True, help="nome da fonte nos modelos, ex.: ncm, nfe_cgu")
-    p.add_argument("--ref-codigo", default="origin/main", help="ref do git com o código descrito")
+    p.add_argument("--ref-codigo", default="HEAD", help="ref do git com o código descrito (padrão: HEAD)")
     p.add_argument(
         "--ref-docs",
         default=None,
