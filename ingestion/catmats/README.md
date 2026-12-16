@@ -92,7 +92,7 @@ no ambiente de validação.
 
 O NCM é validado por formato. A existência e a vigência na nomenclatura serão
 avaliadas na integração com os dados de referência. As próximas etapas incluem
-orquestração de capturas, garantia de completude da fotografia, manifesto,
+avaliação de completude e aplicação real,
 staging incremental, histórico SCD Type 2, integração com a CLI e
 enriquecimento com margens de preferência.
 
@@ -136,9 +136,9 @@ contagens zeradas. O arquivo é validado antes de disponibilizar o destino
 por hard link, com as mesmas condições da conversão local.
 
 Um arquivo parcial com schema e chaves válidos pode gerar DELETEs indevidos.
-O comparador produz eventos locais. A escolha da última fotografia aplicada
-e a verificação de completude pertencem à futura orquestração. Manifesto,
-staging incremental e SCD Type 2 ainda não estão implementados.
+O comparador produz eventos locais. O manifesto local registra a última fotografia confirmada. A
+verificação de completude e a aplicação real pertencem à futura orquestração.
+Staging incremental e SCD Type 2 ainda não estão implementados.
 
 ## Captura HTTP do CSV
 
@@ -176,3 +176,157 @@ Uma fotografia parcial pode passar nas validações de estrutura e tipos. O
 orquestrador precisará avaliar completude antes de liberar DELETEs, registrar
 observações e selecionar a última fotografia efetivamente aplicada. Os testes
 de captura simulam todas as respostas e rodam com `python -m pytest -q tests/catmats`.
+
+## Manifesto local do CATMAT
+
+O manifesto usa um banco DuckDB dedicado de caminho explícito. A versão 2 do
+esquema registra também a decisão da preparação. Um banco versão 1
+recebe a nova tabela e preserva seus dados na migração local. Os caminhos são referências a artefatos
+locais. O chamador verifica a integridade antes de reusar um artefato.
+
+| Entidade | Identidade e função |
+| --- | --- |
+| Conteúdo | SHA-256 do CSV decodificado, tamanho e caminho canônico inicial |
+| Observação | ID da ocorrência fornecido pelo chamador, fonte, instante UTC, metadados HTTP e conteúdo |
+| Fotografia aceita | ID próprio e par único de conteúdo e versão de conversão, com Parquet, hash físico, linhas e alertas |
+| Lote | ID próprio e intenção única por fonte, ambiente, geração-base, fotografia candidata e versão do comparador |
+| Referência aplicada | Par fonte e ambiente, geração monotônica e fotografia aplicada. A geração zero representa ausência de referência |
+| Evento de lote | Ordem e registro de preparo, artefato, decisão, tentativa, aplicação ou obsolescência |
+| Preparação | Observação e ambiente, versão do comparador, fotografia, geração e lote opcional |
+
+O mesmo SHA-256 pode aparecer em várias observações, com ETags diferentes.
+O registro repetido da mesma ocorrência exige os mesmos dados. O caminho
+canônico inicial de um conteúdo é preservado, e tamanho conflitante para o
+mesmo SHA-256 é rejeitado. A aceitação registra o resultado da validação e
+da conversão. Uma fotografia aceita pode ser localizada por conteúdo e
+versão sem se tornar a referência da próxima comparação.
+
+### Interfaces públicas
+
+- Entre em `Manifesto(caminho)` com `with` para abrir ou inicializar o banco.
+- `registrar_observacao(id_observacao, fonte, captura)` persiste a ocorrência
+  HTTP. `consultar_observacao` devolve fonte e metadados para retomada.
+- `registrar_fotografia` persiste o resultado do conversor.
+  `encontrar_fotografia` busca por conteúdo e versão. `consultar_fotografia`
+  resolve o ID para recuperar o caminho e os metadados.
+- `referencia_aplicada(fonte, ambiente)` informa a base confirmada.
+  `preparar_lote` recebe a geração e a fotografia-base usadas na comparação.
+  `registrar_delta` associa o Parquet e as três contagens sem liberar o lote.
+- `bloquear_completude` e `liberar_completude` exigem responsável e
+  justificativa. A liberação exige um delta registrado, inclusive se vazio.
+- `iniciar_aplicacao` marca a etapa local.
+  `confirmar_aplicacao(lote_id, evidencia_sintetica=...)` exige evidência
+  sintética e retorna a geração confirmada.
+- `registrar_falha` anexa uma tentativa mantendo o estado.
+  `listar_pendentes`, `consultar_lote` e `consultar_eventos` apoiam a retomada.
+
+### Estados e retomada
+
+~~~mermaid
+stateDiagram-v2
+    [*] --> preparado
+    preparado --> bloqueado: completude insuficiente
+    preparado --> pronto: liberar com delta
+    bloqueado --> pronto: liberar com justificativa e delta
+    pronto --> bloqueado: nova decisão de completude
+    pronto --> em_aplicacao: iniciar
+    em_aplicacao --> aplicado: confirmar com evidência sintética
+    preparado --> obsoleto: outra aplicação avança a referência
+    bloqueado --> obsoleto: outra aplicação avança a referência
+    pronto --> obsoleto: outra aplicação avança a referência
+    aplicado --> [*]
+    obsoleto --> [*]
+~~~
+
+A confirmação atualiza estado e referência na mesma transação local e
+invalida outras intenções da geração anterior no mesmo ambiente. A repetição
+com a mesma evidência devolve a geração que o lote confirmou. Retomar um
+lote usa sua chave original, incluindo a geração-base. Na sequência
+A → B → A, o segundo A reutiliza a fotografia aceita, mas a transição B → A
+tem outra geração-base e outro lote.
+
+Uma falha registrada não muda o estado. Um lote em aplicação após
+interrupção requer reconciliação da evidência antes de qualquer repetição
+de efeitos externos. Um lote vazio segue as mesmas decisões e pode avançar
+a referência sem fabricar eventos de catálogo.
+
+O banco pressupõe um escritor local por vez e não coordena processos nem
+realiza transação distribuída com o DuckLake. A evidência desta etapa é
+sintética. O orquestrador futuro precisará verificar completude, integridade
+dos artefatos e a prova de aplicação no catálogo. O staging incremental,
+SCD Type 2 e a integração com dbt e CLI permanecem pendentes.
+
+## Preparação local de uma execução
+
+Use uma identidade de execução estável para retomar a mesma observação. A
+fonte e o ambiente identificam o fluxo, e as versões identificam os
+contratos usados para converter e comparar.
+
+~~~python
+from pathlib import Path
+
+from ingestion.catmats.orquestracao import preparar_execucao
+
+diretorio = Path("dados/catmat-local")
+resultado = preparar_execucao(
+    diretorio,
+    diretorio / "manifesto.duckdb",
+    fonte="catmat-cnbs",
+    ambiente="teste",
+    execucao="coleta-2026-12-15",
+    versao_conversao="1",
+    versao_comparador="1",
+)
+print(resultado.situacao, resultado.diagnostico)
+~~~
+
+~~~mermaid
+flowchart TD
+    A[Abrir manifesto] --> B{Lote em aplicação?}
+    B -->|Sim| C[Retornar necessidade de reconciliação]
+    B -->|Não| D[Recuperar observação ou capturar CSV]
+    D --> E[Conferir hash e aceitar ou reutilizar fotografia]
+    E --> F{Mesma fotografia já aplicada?}
+    F -->|Sim| G[Registrar execução sem lote]
+    F -->|Não| H[Preparar intenção com a geração aplicada]
+    H --> I[Gerar ou validar delta e registrar]
+    I --> J[Retornar lote e diagnóstico]
+~~~
+
+A referência HTTP é a observação mais recente da mesma fonte entre as que
+têm ETag e CSV íntegro, ordenada por instante UTC e ID. A referência do
+delta é a fotografia aplicada da fonte e do ambiente. Quando uma execução
+já foi registrada, ela retoma sua decisão original. Trocar as versões
+depois de preparar a execução exige outra identidade de execução.
+
+| Artefato | Identidade do caminho |
+| --- | --- |
+| CSV | `csv/<sha256>.csv` |
+| Fotografia | `fotografias/<sha-do-csv>-<sha-da-versao>.parquet` |
+| Delta | `deltas/<id-do-lote>.parquet` |
+| Temporário | Diretório exclusivo por tentativa em `temporarios/` |
+| Diagnóstico de falha | `falhas/<id-da-observação>.jsonl` |
+| Manifesto | Arquivo DuckDB do caminho informado |
+
+O hash físico do Parquet é registrado separadamente do nome lógico.
+Antes de usar um artefato registrado, a preparação verifica o hash e a
+estrutura correspondente. O CSV usa também o tamanho informado. Se uma
+publicação de Parquet ficou sem registro, a retomada reconstrói o resultado
+esperado e compara schema e linhas nos dois sentidos antes de adotar o
+arquivo existente. Um Parquet registrado que desapareceu só é republicado
+se for possível reproduzir seu hash físico. Uma divergência interrompe a
+execução e o arquivo existente é preservado. CSV registrado ausente ou
+fotografia aplicada indisponível exigem recuperação do artefato original.
+
+`preparar_execucao` retorna o lote preparado, bloqueado, pronto, aplicado
+ou obsoleto conforme o vínculo persistido. Um lote em aplicação no mesmo
+escopo retorna `reconciliacao_necessaria` sem iniciar outra captura.
+A mesma fotografia já aplicada registra `sem_mudancas`. Uma fotografia
+diferente com delta vazio mantém um lote que exige confirmação explícita.
+
+O diagnóstico traz registros anteriores e atuais, diferença em linhas
+e percentual quando houver base, contagens de operações e alertas. A
+observação no resultado contém as evidências HTTP. A diferença em linhas é
+calculada como atual menos anterior. Esses dados apoiam a revisão de
+completude. A liberação e o avanço da referência continuam separados da
+preparação. O diretório requer hard links e um escritor local por vez.
