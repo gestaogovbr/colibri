@@ -1,4 +1,4 @@
-<!-- Gerado por .claude/skills/documentar-pipeline/scripts/gerar_dicionario.py a partir dos .yml do dbt em origin/refactor/ncm-delta. Não edite à mão: mude o YAML e gere de novo. -->
+<!-- Gerado por .claude/skills/documentar-pipeline/scripts/gerar_dicionario.py a partir dos .yml do dbt. Não edite à mão: mude o YAML e gere de novo. -->
 
 ### `stg_ncm__mudancas_codigos` {.unnumbered}
 
