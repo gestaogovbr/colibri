@@ -29,6 +29,8 @@ book:
     - 04-guia-instalacao.qmd
     - 05-guia-desenvolvedor.qmd
     - 06-guia-analista.qmd
+    - part: Pipelines
+      chapters: [pipelines/ncm.qmd]
 format:
   html:
     theme: [cosmo, colibri.scss]
