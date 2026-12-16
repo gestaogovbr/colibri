@@ -82,6 +82,9 @@ ruff check ingestion/catmats tests/catmats
 ruff format --check ingestion/catmats tests/catmats
 ~~~
 
+A primeira fotografia da demonstração em escala real veio do CSV oficial
+previamente baixado e auditado. As duas seguintes são derivações sintéticas
+para validar alterações, exclusões e reaparecimento.
 A fotografia de referência apresentou 346.937 linhas, zero alertas e zero
 divergências, também na conferência independente em Python e PyArrow.
 O CSV tinha 129.693.388 bytes e o Parquet tinha 10.707.323 bytes, uma redução
@@ -92,8 +95,7 @@ no ambiente de validação.
 
 O NCM é validado por formato. A existência e a vigência na nomenclatura serão
 avaliadas na integração com os dados de referência. As próximas etapas incluem
-avaliação de completude e aplicação real,
-staging incremental, histórico SCD Type 2, integração com a CLI e
+avaliação de completude, publicação por target, integração com a CLI e
 enriquecimento com margens de preferência.
 
 ## Deltas entre fotografias
@@ -136,9 +138,9 @@ contagens zeradas. O arquivo é validado antes de disponibilizar o destino
 por hard link, com as mesmas condições da conversão local.
 
 Um arquivo parcial com schema e chaves válidos pode gerar DELETEs indevidos.
-O comparador produz eventos locais. O manifesto local registra a última fotografia confirmada. A
-verificação de completude e a aplicação real pertencem à futura orquestração.
-Staging incremental e SCD Type 2 ainda não estão implementados.
+O orquestrador prepara os lotes localmente. A aplicação exige a liberação
+explícita da completude. O manifesto avança a referência depois que o
+aplicador valida o marcador persistido no DuckLake.
 
 ## Captura HTTP do CSV
 
@@ -173,16 +175,16 @@ caminho, SHA-256 e ETag de uma captura da mesma fonte. A referência precisa ter
 estável e usar um ETag singular válido. A ausência de Content-Length e de enquadramento verificável
 pelo transporte pode impedir distinguir o fim legítimo de um corte silencioso.
 Uma fotografia parcial pode passar nas validações de estrutura e tipos. O
-orquestrador precisará avaliar completude antes de liberar DELETEs, registrar
-observações e selecionar a última fotografia efetivamente aplicada. Os testes
-de captura simulam todas as respostas e rodam com `python -m pytest -q tests/catmats`.
+orquestrador registra observações e seleciona a última fotografia
+efetivamente aplicada. A decisão de completude cabe ao responsável pela
+liberação do lote. Os testes de captura simulam as respostas e rodam com `python -m pytest -q tests/catmats`.
 
 ## Manifesto local do CATMAT
 
-O manifesto usa um banco DuckDB dedicado de caminho explícito. A versão 2 do
-esquema registra também a decisão da preparação. Um banco versão 1
-recebe a nova tabela e preserva seus dados na migração local. Os caminhos são referências a artefatos
-locais. O chamador verifica a integridade antes de reusar um artefato.
+O manifesto usa um banco DuckDB dedicado de caminho explícito. A abertura
+migra os esquemas v1 e v2 para v3, preserva os dados anteriores e separa os
+marcadores de aplicações locais das evidências sintéticas. Os caminhos
+referenciam artefatos locais. O chamador verifica a integridade antes do reúso.
 
 | Entidade | Identidade e função |
 | --- | --- |
@@ -214,9 +216,9 @@ versão sem se tornar a referência da próxima comparação.
   `registrar_delta` associa o Parquet e as três contagens sem liberar o lote.
 - `bloquear_completude` e `liberar_completude` exigem responsável e
   justificativa. A liberação exige um delta registrado, inclusive se vazio.
-- `iniciar_aplicacao` marca a etapa local.
-  `confirmar_aplicacao(lote_id, evidencia_sintetica=...)` exige evidência
-  sintética e retorna a geração confirmada.
+- `iniciar_aplicacao` vincula o lote ao catálogo local. Após o commit,
+  o aplicador consulta o marcador e chama `confirmar_aplicacao_catalogo`.
+  `confirmar_aplicacao` com evidência sintética atende aos testes.
 - `registrar_falha` anexa uma tentativa mantendo o estado.
   `listar_pendentes`, `consultar_lote` e `consultar_eventos` apoiam a retomada.
 
@@ -230,7 +232,7 @@ stateDiagram-v2
     bloqueado --> pronto: liberar com justificativa e delta
     pronto --> bloqueado: nova decisão de completude
     pronto --> em_aplicacao: iniciar
-    em_aplicacao --> aplicado: confirmar com evidência sintética
+    em_aplicacao --> aplicado: confirmar após verificar o marcador
     preparado --> obsoleto: outra aplicação avança a referência
     bloqueado --> obsoleto: outra aplicação avança a referência
     pronto --> obsoleto: outra aplicação avança a referência
@@ -250,11 +252,10 @@ interrupção requer reconciliação da evidência antes de qualquer repetição
 de efeitos externos. Um lote vazio segue as mesmas decisões e pode avançar
 a referência sem fabricar eventos de catálogo.
 
-O banco pressupõe um escritor local por vez e não coordena processos nem
-realiza transação distribuída com o DuckLake. A evidência desta etapa é
-sintética. O orquestrador futuro precisará verificar completude, integridade
-dos artefatos e a prova de aplicação no catálogo. O staging incremental,
-SCD Type 2 e a integração com dbt e CLI permanecem pendentes.
+O fluxo local pressupõe um escritor por vez. O aplicador confirma a
+referência depois de verificar o marcador no DuckLake. A integração
+institucional ainda precisa definir coordenação de escritores, validação
+de completude e recuperação entre catálogo e manifesto.
 
 ## Preparação local de uma execução
 
@@ -330,3 +331,86 @@ observação no resultado contém as evidências HTTP. A diferença em linhas é
 calculada como atual menos anterior. Esses dados apoiam a revisão de
 completude. A liberação e o avanço da referência continuam separados da
 preparação. O diretório requer hard links e um escritor local por vez.
+
+## Aplicação em DuckLake local
+
+O aplicador recebe explicitamente o lote, a fonte, o ambiente, o manifesto e
+os caminhos locais do catálogo e dos dados. O diretório de dados precisa
+existir. Cada catálogo CATMAT tem uma fonte e um ambiente próprios. Use um
+escritor local por vez e mantenha os artefatos estáveis durante a aplicação.
+
+~~~python
+from pathlib import Path
+
+from ingestion.catmats.aplicacao import aplicar_lote_local
+from ingestion.catmats.manifesto import Manifesto
+
+raiz = Path("dados/catmat-local")
+dados = raiz / "lake"
+dados.mkdir(parents=True, exist_ok=True)
+manifesto = raiz / "manifesto.duckdb"
+lote_id = "id-do-lote-selecionado"
+
+# Execute somente após uma decisão explícita de completude.
+with Manifesto(manifesto) as banco:
+    banco.liberar_completude(lote_id, responsavel="operador local", justificativa="evidência registrada da revisão")
+
+referencia = aplicar_lote_local(
+    manifesto, raiz / "catmat.ducklake", dados, lote_id=lote_id, fonte="catmat-cnbs", ambiente="teste"
+)
+print(referencia)
+~~~
+
+O aplicador confere a geração no manifesto e no catálogo, o vínculo do
+lote, o hash, o esquema e as contagens do delta. Confere também a identidade
+do catálogo e seu caminho de dados. A extensão DuckLake precisa estar
+disponível localmente. O manifesto migra bancos v1 e v2 para a versão 3 e
+preserva as evidências sintéticas existentes em um campo próprio.
+
+O aplicador é o único escritor de eventos no staging físico
+`catmats_eventos`. A tabela `catmats_lotes` registra o marcador na mesma
+transação dos eventos, inclusive para um lote vazio. Após o commit, o
+aplicador reabre o catálogo, verifica o marcador e confirma a referência no
+manifesto. A retomada consulta o mesmo catálogo e aproveita o marcador
+confirmado. Se identidade, geração ou marcador registrado divergirem, a
+execução interrompe com diagnóstico.
+
+O dbt publica `stg_catmats__mudancas_itens` como view dos eventos e
+`int_catmats__versoes_itens` como histórico SCD Type 2. O histórico usa
+intervalos `[valido_de, valido_ate)` com fim exclusivo. A ordem durável
+dos lotes define a sequência. A vigência começa na observação ou, quando
+necessário, um microssegundo após o último lote para assegurar intervalos
+ordenados. `observado_em` e `dataHoraAtualizacao` conservam seus valores de
+origem. DELETE encerra a última versão, e o reaparecimento abre outra.
+Uma versão vigente tem intervalo aberto. Já `statusItem` é o estado
+informado pelo catálogo. Uma versão vigente pode ter `statusItem = false`.
+
+A transação do catálogo cobre eventos e marcador. A confirmação no banco
+do manifesto ocorre depois, em outra transação. A garantia de retomada
+depende da identidade e integridade do catálogo local. A resolução do
+target institucional, a coordenação entre escritores e a publicação
+remota são etapas posteriores.
+
+~~~bash
+python -m pytest -q tests/catmats/test_aplicacao.py
+python -m pytest -q tests/catmats
+~~~
+
+### Demonstração reproduzível
+
+A partir da raiz do repositório, com DuckLake e os pacotes do dbt já
+disponíveis no ambiente, execute o exemplo em um diretório novo. Ele
+fornece três fotografias sintéticas ao orquestrador e cria um profile
+local junto ao catálogo. O aplicador efetua os commits nesse catálogo.
+
+~~~bash
+python -m ingestion.catmats.exemplo_local dados/catmat-demo
+dbt build --project-dir dbt --profiles-dir dados/catmat-demo --target local \
+  --vars '{"catmats_incremental_habilitado": true}' \
+  --select stg_catmats__mudancas_itens int_catmats__versoes_itens catmat_eventos_unicos catmat_sem_sobreposicao
+~~~
+
+A variável `catmats_incremental_habilitado` habilita o source, os modelos e
+os testes incrementais. Seu valor padrão é `false`. A CLI continua no
+fluxo legado, cujo seletor é `stg_catmats`. Use a habilitação explícita
+depois que o aplicador criar `catmats_eventos` no catálogo local.

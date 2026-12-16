@@ -13,7 +13,42 @@ import duckdb
 
 from ingestion.catmats.captura import ResultadoCaptura
 
-VERSAO_ESQUEMA = 2
+VERSAO_ESQUEMA = 3
+_ESQUEMA_LOTES = """
+CREATE TABLE lotes (
+    id VARCHAR PRIMARY KEY,
+    fonte VARCHAR NOT NULL,
+    ambiente VARCHAR NOT NULL,
+    geracao_base BIGINT NOT NULL CHECK (geracao_base >= 0),
+    fotografia_anterior VARCHAR REFERENCES fotografias(id),
+    fotografia_candidata VARCHAR NOT NULL REFERENCES fotografias(id),
+    versao_comparador VARCHAR NOT NULL,
+    estado VARCHAR NOT NULL CHECK (
+        estado IN ('preparado', 'bloqueado', 'pronto', 'em_aplicacao', 'aplicado', 'obsoleto')
+    ),
+    caminho_delta VARCHAR,
+    sha256_delta VARCHAR CHECK (regexp_full_match(sha256_delta, '[0-9a-f]{64}')),
+    insercoes BIGINT CHECK (insercoes >= 0),
+    atualizacoes BIGINT CHECK (atualizacoes >= 0),
+    exclusoes BIGINT CHECK (exclusoes >= 0),
+    evidencia_sintetica VARCHAR,
+    catalogo_id VARCHAR,
+    marcador_catalogo VARCHAR,
+    UNIQUE (fonte, ambiente, geracao_base, fotografia_candidata, versao_comparador),
+    UNIQUE (fonte, ambiente, evidencia_sintetica),
+    CHECK ((geracao_base = 0) = (fotografia_anterior IS NULL)),
+    UNIQUE (catalogo_id, marcador_catalogo),
+    CHECK ((estado = 'aplicado') = (evidencia_sintetica IS NOT NULL OR marcador_catalogo IS NOT NULL)),
+    CHECK (evidencia_sintetica IS NULL OR catalogo_id IS NULL),
+    CHECK (marcador_catalogo IS NULL OR catalogo_id IS NOT NULL),
+    CHECK (
+        (caminho_delta IS NULL AND sha256_delta IS NULL AND insercoes IS NULL
+            AND atualizacoes IS NULL AND exclusoes IS NULL)
+        OR (caminho_delta IS NOT NULL AND sha256_delta IS NOT NULL AND insercoes IS NOT NULL
+            AND atualizacoes IS NOT NULL AND exclusoes IS NOT NULL)
+    )
+);
+"""
 _ESQUEMA = """
 CREATE TABLE manifesto_meta (
     unica BOOLEAN PRIMARY KEY CHECK (unica),
@@ -43,34 +78,6 @@ CREATE TABLE fotografias (
     registros BIGINT NOT NULL CHECK (registros > 0),
     alertas JSON NOT NULL,
     UNIQUE (conteudo_sha256, versao_conversao)
-);
-CREATE TABLE lotes (
-    id VARCHAR PRIMARY KEY,
-    fonte VARCHAR NOT NULL,
-    ambiente VARCHAR NOT NULL,
-    geracao_base BIGINT NOT NULL CHECK (geracao_base >= 0),
-    fotografia_anterior VARCHAR REFERENCES fotografias(id),
-    fotografia_candidata VARCHAR NOT NULL REFERENCES fotografias(id),
-    versao_comparador VARCHAR NOT NULL,
-    estado VARCHAR NOT NULL CHECK (
-        estado IN ('preparado', 'bloqueado', 'pronto', 'em_aplicacao', 'aplicado', 'obsoleto')
-    ),
-    caminho_delta VARCHAR,
-    sha256_delta VARCHAR CHECK (regexp_full_match(sha256_delta, '[0-9a-f]{64}')),
-    insercoes BIGINT CHECK (insercoes >= 0),
-    atualizacoes BIGINT CHECK (atualizacoes >= 0),
-    exclusoes BIGINT CHECK (exclusoes >= 0),
-    evidencia_sintetica VARCHAR,
-    UNIQUE (fonte, ambiente, geracao_base, fotografia_candidata, versao_comparador),
-    UNIQUE (fonte, ambiente, evidencia_sintetica),
-    CHECK ((geracao_base = 0) = (fotografia_anterior IS NULL)),
-    CHECK ((estado = 'aplicado') = (evidencia_sintetica IS NOT NULL)),
-    CHECK (
-        (caminho_delta IS NULL AND sha256_delta IS NULL AND insercoes IS NULL
-            AND atualizacoes IS NULL AND exclusoes IS NULL)
-        OR (caminho_delta IS NOT NULL AND sha256_delta IS NOT NULL AND insercoes IS NOT NULL
-            AND atualizacoes IS NOT NULL AND exclusoes IS NOT NULL)
-    )
 );
 CREATE TABLE referencias (
     fonte VARCHAR NOT NULL,
@@ -144,6 +151,8 @@ class Lote:
     sha256_delta: str | None
     contagens: dict[str, int] | None
     evidencia_sintetica: str | None
+    catalogo_id: str | None = None
+    marcador_catalogo: str | None = None
 
 
 @dataclass(frozen=True)
@@ -202,20 +211,27 @@ class Manifesto:
             tabelas = {nome for (nome,) in objetos}
             if not tabelas:
                 self._conexao.execute(_ESQUEMA)
+                self._conexao.execute(_ESQUEMA_LOTES)
                 self._conexao.execute(_ESQUEMA_PREPARACOES)
                 self._conexao.execute("INSERT INTO manifesto_meta VALUES (true, ?)", [VERSAO_ESQUEMA])
-            elif tabelas == _TABELAS - {"preparacoes"}:
+            elif tabelas in (_TABELAS, _TABELAS - {"preparacoes"}):
                 versao = self._conexao.execute("SELECT versao FROM manifesto_meta").fetchone()
-                if versao != (1,):
+                if versao == (1,) and "preparacoes" not in tabelas:
+                    self._conexao.execute(_ESQUEMA_PREPARACOES)
+                    self._migrar_lotes()
+                elif versao == (2,) and tabelas == _TABELAS:
+                    self._migrar_lotes()
+                elif versao != (VERSAO_ESQUEMA,) or tabelas != _TABELAS:
                     raise ValueError(f"Versão de esquema do manifesto incompatível: {versao}")
-                self._conexao.execute(_ESQUEMA_PREPARACOES)
-                self._conexao.execute("UPDATE manifesto_meta SET versao = ?", [VERSAO_ESQUEMA])
-            elif tabelas != _TABELAS:
-                raise ValueError("Estrutura do banco DuckDB incompatível com o manifesto CATMAT")
             else:
-                versao = self._conexao.execute("SELECT versao FROM manifesto_meta").fetchone()
-                if versao != (VERSAO_ESQUEMA,):
-                    raise ValueError(f"Versão de esquema do manifesto incompatível: {versao}")
+                raise ValueError("Estrutura do banco DuckDB incompatível com o manifesto CATMAT")
+
+    def _migrar_lotes(self) -> None:
+        self._conexao.execute(_ESQUEMA_LOTES.replace("CREATE TABLE lotes", "CREATE TABLE lotes_v3", 1))
+        self._conexao.execute("INSERT INTO lotes_v3 BY NAME SELECT * FROM lotes")
+        self._conexao.execute("DROP TABLE lotes")
+        self._conexao.execute("ALTER TABLE lotes_v3 RENAME TO lotes")
+        self._conexao.execute("UPDATE manifesto_meta SET versao = ?", [VERSAO_ESQUEMA])
 
     @staticmethod
     def _texto(valor: str, campo: str) -> None:
@@ -349,7 +365,8 @@ class Manifesto:
         linha = self._conexao.execute(
             """
             SELECT id, fonte, ambiente, geracao_base, fotografia_anterior, fotografia_candidata, versao_comparador,
-                   estado, caminho_delta, sha256_delta, insercoes, atualizacoes, exclusoes, evidencia_sintetica
+                   estado, caminho_delta, sha256_delta, insercoes, atualizacoes, exclusoes, evidencia_sintetica,
+                   catalogo_id, marcador_catalogo
             FROM lotes WHERE id = ?
         """,
             [lote_id],
@@ -358,7 +375,7 @@ class Manifesto:
             raise ValueError(f"Lote desconhecido: {lote_id}")
         caminho = Path(linha[8]) if linha[8] is not None else None
         contagens = None if caminho is None else dict(zip(("INSERT", "UPDATE", "DELETE"), linha[10:13], strict=True))
-        return Lote(*linha[:8], caminho, linha[9], contagens, linha[13])
+        return Lote(*linha[:8], caminho, linha[9], contagens, *linha[13:])
 
     def _gravar_evento(
         self, lote_id: str, acao: str, *, responsavel: str | None = None, detalhe: str | None = None
@@ -500,7 +517,7 @@ class Manifesto:
             self._exigir_lote_atual(lote)
             return self._mudar_estado(lote.id, "pronto", responsavel=responsavel, detalhe=justificativa)
 
-    def iniciar_aplicacao(self, lote_id: str) -> Lote:
+    def iniciar_aplicacao(self, lote_id: str, *, catalogo_id: str | None = None) -> Lote:
         """Marca o início local ou devolve o mesmo lote já marcado."""
         with self._transacao():
             lote = self.consultar_lote(lote_id)
@@ -508,6 +525,8 @@ class Manifesto:
                 raise ValueError(f"Não é possível iniciar aplicação no estado {lote.estado}")
             self._exigir_lote_atual(lote)
             if lote.estado == "em_aplicacao":
+                if lote.catalogo_id != catalogo_id:
+                    raise ValueError("A aplicação iniciada está vinculada a outro catálogo ou modo")
                 return lote
             if (
                 self._conexao.execute(
@@ -519,40 +538,58 @@ class Manifesto:
                 is not None
             ):
                 raise ValueError("Há outro lote em aplicação para esta fonte e ambiente")
+            if catalogo_id is not None:
+                self._texto(catalogo_id, "catalogo_id")
+                self._conexao.execute("UPDATE lotes SET catalogo_id = ? WHERE id = ?", [catalogo_id, lote_id])
             return self._mudar_estado(lote.id, "em_aplicacao")
 
     def confirmar_aplicacao(self, lote_id: str, *, evidencia_sintetica: str) -> ReferenciaAplicada:
-        """Confirma apenas uma evidência sintética identificada pelo chamador.
-
-        A transação é local ao manifesto. A confirmação não verifica nem implica
-        um commit no DuckLake. A repetição devolve a geração gravada no lote.
-        """
+        """Confirma a evidência de um aplicador sintético."""
         self._texto(evidencia_sintetica, "evidencia_sintetica")
+        return self._confirmar(lote_id, evidencia_sintetica, None, None)
+
+    def confirmar_aplicacao_catalogo(self, lote_id: str, *, catalogo_id: str, marcador: str) -> ReferenciaAplicada:
+        """Registra um marcador durável já consultado e validado pelo aplicador local."""
+        self._texto(catalogo_id, "catalogo_id")
+        self._texto(marcador, "marcador")
+        return self._confirmar(lote_id, None, catalogo_id, marcador)
+
+    def _confirmar(
+        self, lote_id: str, sintetica: str | None, catalogo_id: str | None, marcador: str | None
+    ) -> ReferenciaAplicada:
         with self._transacao():
             lote = self.consultar_lote(lote_id)
             confirmada = ReferenciaAplicada(lote.geracao_base + 1, lote.fotografia_candidata)
             if lote.estado == "aplicado":
-                if lote.evidencia_sintetica != evidencia_sintetica:
+                if (lote.evidencia_sintetica, lote.catalogo_id, lote.marcador_catalogo) != (
+                    sintetica,
+                    catalogo_id,
+                    marcador,
+                ):
                     raise ValueError("Evidência conflitante com a confirmação anterior")
                 return confirmada
             if lote.estado != "em_aplicacao":
                 raise ValueError(f"Não é possível confirmar o lote no estado {lote.estado}")
+            if lote.catalogo_id != catalogo_id:
+                raise ValueError("A evidência não corresponde ao catálogo ou modo de aplicação iniciado")
             self._exigir_lote_atual(lote)
-
-            outra = self._conexao.execute(
-                """
-                SELECT 1 FROM lotes WHERE fonte = ? AND ambiente = ? AND evidencia_sintetica = ?
-            """,
-                [lote.fonte, lote.ambiente, evidencia_sintetica],
-            ).fetchone()
-            if outra is not None:
+            if (
+                sintetica is not None
+                and self._conexao.execute(
+                    "SELECT 1 FROM lotes WHERE fonte = ? AND ambiente = ? AND evidencia_sintetica = ?",
+                    [lote.fonte, lote.ambiente, sintetica],
+                ).fetchone()
+                is not None
+            ):
                 raise ValueError("Evidência sintética já usada em outro lote deste ambiente")
             self._conexao.execute(
-                "UPDATE lotes SET estado = 'aplicado', evidencia_sintetica = ? WHERE id = ?",
-                [evidencia_sintetica, lote.id],
+                """
+                UPDATE lotes SET estado = 'aplicado', evidencia_sintetica = ?, marcador_catalogo = ? WHERE id = ?
+            """,
+                [sintetica, marcador, lote_id],
             )
             self._gravar_referencia(lote, confirmada)
-            self._gravar_evento(lote.id, "aplicado", detalhe=evidencia_sintetica)
+            self._gravar_evento(lote.id, "aplicado", detalhe=sintetica or marcador)
             obsoletos = self._conexao.execute(
                 """
                 UPDATE lotes SET estado = 'obsoleto' WHERE fonte = ? AND ambiente = ? AND geracao_base < ?
@@ -709,3 +746,17 @@ class Manifesto:
                 ],
             )
             return PreparacaoObservada(fotografia_id, versao_comparador, base.geracao, lote_id)
+
+    def observacao_do_lote(self, lote_id: str) -> tuple[str, datetime]:
+        """Identifica a primeira observação registrada que motivou a preparação."""
+        linha = self._conexao.execute(
+            """
+            SELECT o.id, o.observado_em FROM preparacoes AS p
+            JOIN observacoes AS o ON o.id = p.observacao_id
+            WHERE p.lote_id = ? ORDER BY o.observado_em, o.id LIMIT 1
+        """,
+            [lote_id],
+        ).fetchone()
+        if linha is None:
+            raise ValueError("Lote sem observação de origem registrada")
+        return linha

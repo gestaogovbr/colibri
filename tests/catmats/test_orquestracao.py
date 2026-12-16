@@ -7,7 +7,7 @@ import requests
 from urllib3.response import HTTPResponse
 
 from ingestion.catmats import captura, orquestracao
-from ingestion.catmats.manifesto import Manifesto, ReferenciaAplicada
+from ingestion.catmats.manifesto import VERSAO_ESQUEMA, Manifesto, ReferenciaAplicada
 from ingestion.catmats.snapshot import CABECALHO_ESPERADO
 
 FONTE = "catmat-oficial"
@@ -34,7 +34,7 @@ def test_artefatos_manifesto_v1_migra_com_dados_preservados(tmp_path):
         banco._conexao.execute("INSERT INTO conteudos VALUES (?, 3, 'a.csv')", ["a" * 64])
 
     with Manifesto(arquivo) as banco:
-        assert banco._conexao.table("manifesto_meta").fetchall() == [(True, 2)]
+        assert banco._conexao.table("manifesto_meta").fetchall() == [(True, VERSAO_ESQUEMA)]
         assert banco._conexao.table("conteudos").fetchall() == [("a" * 64, 3, "a.csv")]
         assert banco.buscar_preparacao("ausente", AMBIENTE) is None
 
