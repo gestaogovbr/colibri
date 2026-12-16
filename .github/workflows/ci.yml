@@ -26,5 +26,13 @@ jobs:
           key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
       - name: Lint e formatação (ruff + yamlfix via pre-commit)
         run: pre-commit run --all-files --show-diff-on-failure
+      - name: Provisionar extensão DuckLake
+        run: |
+          python - <<'PY'
+          import duckdb
+          with duckdb.connect() as conexao:
+              conexao.execute("INSTALL ducklake")
+              conexao.execute("LOAD ducklake")
+          PY
       - name: Testes (pytest)
         run: pytest
