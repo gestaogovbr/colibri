@@ -1,0 +1,239 @@
+# Guia de instalação do Colibri
+
+Este guia detalha, passo a passo, a instalação descrita no
+[README](https://github.com/gestaogovbr/colibri/blob/main/README.md) do
+repositório, com variações para Windows (PowerShell) e Mac/Linux.
+
+## Pré-requisitos
+
+- **Python 3.12 ou superior** instalado.
+- **git** instalado.
+- Credenciais do Colibri (veja [Credenciais de acesso](#credenciais-de-acesso)
+  abaixo) — ou, alternativamente, um bucket S3-compatível próprio (veja
+  [Instalar o ambiente em um S3 próprio](#instalar-o-ambiente-em-um-s3-próprio)).
+
+::: {.callout-warning}
+Alguns pipelines transferem arquivos grandes — o do PNCP ComprasGOV, em uma
+carga completa, exige conexão estável, espaço em disco e memória disponíveis.
+O projeto ainda não estabelece requisitos mínimos numéricos. Para uma primeira
+validação do ambiente, execute somente um pipeline por vez, de preferência um
+leve, como o `ncm`.
+:::
+
+## Passo a passo
+
+### 1. Clonar o repositório
+
+::: {.panel-tabset}
+## Mac / Linux
+```bash
+git clone https://github.com/gestaogovbr/colibri
+cd colibri
+```
+
+## Windows (PowerShell)
+```powershell
+git clone https://github.com/gestaogovbr/colibri
+cd colibri
+```
+:::
+
+### 2. Criar e ativar um ambiente virtual (recomendado)
+
+O repositório não exige um ambiente virtual especificamente, mas é a forma
+mais segura de isolar as dependências do Colibri do resto do sistema.
+
+::: {.panel-tabset}
+## Mac / Linux
+```bash
+python3 -m venv env
+source env/bin/activate
+```
+
+## Windows (PowerShell)
+```powershell
+python -m venv env
+.\env\Scripts\Activate.ps1
+```
+
+Se o PowerShell bloquear a ativação com um erro de política de execução,
+rode uma vez (como o próprio usuário, sem precisar de administrador):
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+```
+:::
+
+### 3. Instalar a CLI do `colibri`
+
+Instala a CLI localmente, junto com as dependências Python do projeto.
+
+```bash
+pip install -e .
+```
+
+Quem vai desenvolver (rodar `pytest` e `yamlfix`, como pede o
+[checklist de PR](05-guia-desenvolvedor.qmd#checklist-antes-de-abrir-um-pr))
+instala também as dependências de desenvolvimento:
+
+```bash
+pip install -e ".[dev]"
+```
+
+Isso também instala o dbt do projeto: o **dbt-core** com o adaptador
+`dbt-duckdb`, dentro do `env`. Confira que é ele que responde:
+
+```bash
+dbt --version     # deve mostrar "Core:" e, em Plugins, "duckdb: 1.10.1"
+which dbt         # Windows: where.exe dbt — deve apontar para o env do projeto
+```
+
+::: {.callout-warning}
+## Use o dbt-core, não o dbt Fusion
+
+O **dbt Fusion** (o instalador que o site do dbt oferece hoje como padrão) ainda
+não é compatível com o lake. Ele traz uma extensão `ducklake` mais nova, que só
+abre o catálogo depois de migrá-lo — e a migração não tem volta: depois dela, o
+dbt-core do projeto, o CI e os pipelines deixam de abrir o lake.
+
+Se `dbt --version` começar com `dbt-fusion`, o binário do Fusion (em geral em
+`~/.local/bin`) está na frente do `env` no `PATH`: desinstale-o ou ajuste o
+`PATH`. Se algum erro sugerir `AUTOMATIC_MIGRATION`, não force a migração.
+:::
+
+### 4. Instalar as dependências do dbt
+
+```bash
+cd dbt
+dbt deps
+cd ..
+```
+
+### 5. Configurar os segredos do bucket R2
+
+Copie o template e preencha com suas credenciais:
+
+```bash
+cp .segredos_template.yml .segredos.yml     # Windows: copy .segredos_template.yml .segredos.yml
+```
+
+### 6. Configurar o `profiles.yml` do dbt
+
+O template já vem pronto, sem caminhos para editar — os caminhos são
+relativos ao diretório `dbt/`:
+
+```bash
+cp dbt/profiles_template.yml dbt/profiles.yml
+```
+
+#### Target `teste`: rodar o dbt numa cópia do lake {#target-teste}
+
+Para testar modelos sem risco de gravar em produção, o template traz o target
+`teste`, que aponta o DuckLake para um bucket com uma cópia do lake. Preencha
+os campos `<...>` do bloco `teste` e observe três cuidados:
+
+- **`override_data_path: true`** é obrigatório: o catálogo copiado guarda o
+  caminho de dados original (`s3://colibri-prod/lake/`), e sem essa opção os
+  parquets novos iriam para produção.
+- **Use uma chave com escrita somente no bucket de teste.** Assim, um erro de
+  configuração resulta em acesso negado (403) em vez de gravação em produção.
+- **`http_retries: 1`** faz um acesso indevido a produção falhar em segundos,
+  em vez de parecer travado durante as novas tentativas.
+
+Antes de rodar, baixe o catálogo do bucket de teste para a raiz do
+repositório, com o nome `meta_teste.ducklake`. O arquivo próprio evita
+sobrescrever a cópia local do catálogo de produção (`meta.ducklake`):
+
+```bash
+colibri bucket download meta.ducklake <BUCKET_DE_TESTE> --destino meta_teste.ducklake
+cd dbt && dbt run --target teste --vars '{bucket_lake: <BUCKET_DE_TESTE>}' --select <modelo>
+```
+
+### Desinstalação da CLI
+
+```bash
+pip uninstall colibri
+```
+
+## Credenciais de acesso
+
+O Colibri distingue dois perfis de credencial, ambos configurados em
+`.segredos.yml`:
+
+- **`colibri-token-desenvolvedor`**: credencial de leitura e escrita, usada
+  por padrão nos comandos de pipeline, upload/purge de bucket e nos comandos
+  de `lake` que alteram dados (`drop-table`, `maintenance`).
+- **`colibri-token-visualizador`**: credencial somente leitura, usada por
+  padrão nos comandos de consulta e exploração (`lake tables`,
+  `download`, `query`, `ui`). O comando `colibri lake drop-table` recusa
+  rodar com essa credencial.
+
+::: {.callout-important}
+Enquanto o Colibri está sendo testado, **ambas as credenciais ainda são
+concedidas apenas a usuários selecionados**. Se você não recebeu as suas,
+peça acesso pelo e-mail do Observatório,
+[seges.decs.observatorio@gestao.gov.br](mailto:seges.decs.observatorio@gestao.gov.br) — ou monte seu próprio ambiente
+apontando para um bucket S3 próprio, como descrito a seguir.
+:::
+
+## Instalar o ambiente em um S3 próprio
+
+Quem quiser rodar o Colibri de ponta a ponta sem depender das credenciais
+oficiais pode apontar o projeto para um bucket S3-compatível próprio
+(Cloudflare R2, AWS S3, GCS etc.).
+
+1. Crie um bucket (ou dois: um para dados brutos, outro para o lakehouse) na
+   plataforma de sua escolha e gere uma chave de acesso com permissão de
+   leitura e escrita.
+2. Em `.segredos.yml`, preencha os campos do template com esses dados:
+   ```yaml
+   colibri-token-desenvolvedor:
+     endpoint: "https://<ACCOUNTID>.r2.cloudflarestorage.com"
+     access_key: "<SUA ACCESS KEY>"
+     secret_key: "<SUA SECRET KEY>"
+     bucket_raw: "<NOME DO SEU BUCKET RAW>"
+     bucket_lake: "<NOME DO SEU BUCKET LAKE>"
+   ```
+3. Em `dbt/profiles.yml`, ajuste o bloco de segredo S3 e o `attach` para
+   apontar para o mesmo bucket:
+   ```yaml
+   secrets:
+     - type: s3
+       provider: config
+       key_id: <SUA ACCESS KEY>
+       secret: <SUA SECRET KEY>
+       endpoint: "<ACCOUNTID>.r2.cloudflarestorage.com"
+       region: auto
+       url_style: path
+       use_ssl: true
+   attach:
+     - path: "ducklake:../meta.ducklake"
+       alias: lake
+       options:
+         data_path: "s3://<NOME DO SEU BUCKET LAKE>/lake/"
+   ```
+4. Execute um pipeline por vez, informando explicitamente o nome do bucket do
+   lake. O `meta.ducklake` local é criado automaticamente na primeira execução:
+   ```bash
+   colibri pipeline run --apenas ncm --bucket <NOME_DO_BUCKET_LAKE>
+   colibri pipeline run --apenas catmats --bucket <NOME_DO_BUCKET_LAKE>
+   ```
+
+::: {.callout-important}
+Enquanto o bucket configurado localmente não for adotado automaticamente por
+todos os pipelines, informe `--bucket` explicitamente. Sem essa opção, alguns
+pipelines podem tentar usar o bucket padrão `colibri-prod`.
+:::
+
+A partir daí, todos os comandos da CLI e do dbt operam normalmente contra o
+seu próprio bucket, sem depender da infraestrutura oficial do Colibri.
+
+## Solução de problemas
+
+| Sintoma | Causa provável | Orientação |
+|---------|----------------|------------|
+| `NoSuchBucket` | Nome do bucket incorreto ou uso do padrão de produção | Confira o nome do bucket e repita o comando com `--bucket`. |
+| Segredo ausente | `.segredos.yml` inexistente ou nome incorreto | Copie o template e confira a configuração de `colibri-token-desenvolvedor`. |
+| Falha do dbt | `profiles.yml` ou dependências ausentes | Execute novamente `dbt deps` e confira a configuração do profile. |
+| Todos os testes do dbt falham em menos de 0,1 s, com menção a `AUTOMATIC_MIGRATION` | O `dbt` no `PATH` é o dbt Fusion, não o dbt-core do `env` | Confira `dbt --version` e `which dbt` (passo 3). Não force a migração do catálogo. |
+| Falta de espaço ou memória | Carga completa de um pipeline grande (como o do ComprasGOV) | Libere recursos e teste um pipeline por vez. |
+| Falha de rede | Downloads grandes ou conexão instável | Execute novamente; o manifesto permite ignorar arquivos já processados e com o mesmo hash. |
