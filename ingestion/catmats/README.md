@@ -410,6 +410,26 @@ dbt build --project-dir dbt --profiles-dir dados/catmat-demo --target local \
   --select stg_catmats__mudancas_itens int_catmats__versoes_itens catmat_eventos_unicos catmat_sem_sobreposicao
 ~~~
 
+Para demonstrar retomada entre processos, informe uma fotografia por
+execução e use uma raiz dedicada por ambiente da demonstração. O exemplo
+usa a fonte sintética `catmat-demonstracao` e o ambiente `local`. Cada raiz
+tem seu próprio manifesto v3 (`manifesto.duckdb`), catálogo (`catmat.ducklake`),
+dados DuckLake (`lake/`) e artefatos (`artefatos/`). Mantenha esses
+caminhos entre execuções e use um escritor por vez.
+
+~~~bash
+python -m ingestion.catmats.exemplo_local dados/catmat-retomada --fotografia a
+python -m ingestion.catmats.exemplo_local dados/catmat-retomada --fotografia b
+python -m ingestion.catmats.exemplo_local dados/catmat-isolado --fotografia b
+~~~
+
+A primeira execução parte da geração 0 e aplica dois INSERTs. Na segunda,
+`geracao_base` é 1 e `fotografia_base_id` é o `fotografia_id` da primeira
+execução. O delta contém um INSERT, um UPDATE e um DELETE. Na raiz isolada,
+a mesma fotografia `b` parte da geração 0, sem fotografia base, e gera
+dois INSERTs. Sem `--fotografia`, o exemplo continua aplicando as três
+fotografias em um diretório novo.
+
 A variável `catmats_incremental_habilitado` habilita o source, os modelos e
 os testes incrementais. Seu valor padrão é `false`. A CLI continua no
 fluxo legado, cujo seletor é `stg_catmats`. Use a habilitação explícita

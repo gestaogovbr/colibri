@@ -15,23 +15,30 @@ from ingestion.catmats.snapshot import CABECALHO_ESPERADO
 
 _FONTE = "catmat-demonstracao"
 _AMBIENTE = "local"
-_FOTOGRAFIAS = (
-    ((1, "Um", True), (2, "Dois", True)),
-    ((1, "Um alterado", False), (3, "Três", True)),
-    ((1, "Um alterado", False), (2, "Dois", True), (3, "Três", True)),
-)
+_FOTOGRAFIAS = {
+    "a": ((1, "Um", True), (2, "Dois", True)),
+    "b": ((1, "Um alterado", False), (3, "Três", True)),
+    "c": ((1, "Um alterado", False), (2, "Dois", True), (3, "Três", True)),
+}
 
 
-def demonstrar(raiz: Path) -> None:
-    """Prepara e aplica os lotes de demonstração em um diretório novo."""
+def demonstrar(raiz: Path, *, fotografia: str | None = None) -> None:
+    """Aplica fotografias sintéticas usando o estado persistente da demonstração."""
+    nomes = tuple(_FOTOGRAFIAS) if fotografia is None else (fotografia,)
+    for nome in nomes:
+        if nome not in _FOTOGRAFIAS:
+            raise ValueError(f"Fotografia sintética desconhecida: {nome}")
+
     raiz = raiz.resolve()
-    raiz.mkdir(parents=True)
+    raiz.mkdir(parents=True, exist_ok=fotografia is not None)
     dados, catalogo, manifesto = raiz / "lake", raiz / "catmat.ducklake", raiz / "manifesto.duckdb"
-    dados.mkdir()
-    capturas = iter(enumerate(_FOTOGRAFIAS))
+    dados.mkdir(exist_ok=True)
+    capturas = iter(nomes)
 
     def captura_sintetica(destino: Path, *, referencia=None) -> ResultadoCaptura:
-        indice, materiais = next(capturas)
+        nome = next(capturas)
+        materiais = _FOTOGRAFIAS[nome]
+        indice = tuple(_FOTOGRAFIAS).index(nome)
         linhas = [";".join(CABECALHO_ESPERADO)]
         for item, descricao, ativo in materiais:
             linhas.append(f"1;Grupo;10;Classe;101;PDM;{item};{descricao};0012;;2026-12-15 10:00:00;{ativo}")
@@ -41,7 +48,7 @@ def demonstrar(raiz: Path) -> None:
         return ResultadoCaptura("recebido", destino, sha256(corpo).hexdigest(), len(corpo), None, None, observado)
 
     with patch("ingestion.catmats.orquestracao.baixar_snapshot", side_effect=captura_sintetica):
-        for nome in ("a", "b", "c"):
+        for nome in nomes:
             preparado = preparar_execucao(
                 raiz / "artefatos",
                 manifesto,
@@ -61,7 +68,18 @@ def demonstrar(raiz: Path) -> None:
             referencia = aplicar_lote_local(
                 manifesto, catalogo, dados, lote_id=lote.id, fonte=_FONTE, ambiente=_AMBIENTE
             )
-            print(json.dumps({"fotografia_sintetica": nome, "geracao": referencia.geracao, "eventos": lote.contagens}))
+            print(
+                json.dumps(
+                    {
+                        "fotografia_sintetica": nome,
+                        "geracao_base": lote.geracao_base,
+                        "fotografia_base_id": lote.fotografia_anterior,
+                        "geracao": referencia.geracao,
+                        "fotografia_id": referencia.fotografia_id,
+                        "eventos": lote.contagens,
+                    }
+                )
+            )
 
     perfil = {
         "colibri": {
@@ -80,13 +98,21 @@ def demonstrar(raiz: Path) -> None:
             },
         }
     }
-    (raiz / "profiles.yml").write_text(json.dumps(perfil, indent=2) + "\n", encoding="utf-8")
+    caminho_perfil = raiz / "profiles.yml"
+    if not caminho_perfil.exists():
+        caminho_perfil.write_text(json.dumps(perfil, indent=2) + "\n", encoding="utf-8")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("diretorio", type=Path, help="Diretório novo da demonstração")
-    demonstrar(parser.parse_args().diretorio)
+    parser.add_argument("diretorio", type=Path, help="Diretório local dedicado à demonstração")
+    parser.add_argument(
+        "--fotografia",
+        choices=_FOTOGRAFIAS,
+        help="Aplica uma só fotografia e permite reutilizar o diretório",
+    )
+    args = parser.parse_args()
+    demonstrar(args.diretorio, fotografia=args.fotografia)
 
 
 if __name__ == "__main__":
