@@ -236,12 +236,17 @@ def carregar_config_target(
     *,
     usar_ultimo: bool = True,
     exigir_catalogo: bool = True,
+    somente_local: bool = False,
 ) -> ConfigTarget:
     """Lê e valida o target do profiles.yml. Levanta ClickException se faltar algo.
 
     Sem `exigir_catalogo`, aceita um catálogo local que ainda não existe: é o caso de
     quem vai baixá-lo do bucket em seguida (pipelines, `sincronizar`, `bucket clone`).
+    Com `somente_local`, exige target explícito e caminhos no filesystem,
+    resolvidos a partir da pasta do profile, sem exigir um segredo.
     """
+    if somente_local and not (target and target.strip()):
+        raise click.ClickException("Informe um target explícito para o DuckLake local.")
     target, origem, saida = _ler_target(pasta_profiles, profile, target, usar_ultimo)
 
     anexos = saida.get("attach") or []
@@ -252,13 +257,25 @@ def carregar_config_target(
     if "data_path" not in opcoes:
         raise click.ClickException(f"O target '{target}' não define attach.options.data_path.")
 
+    data_path = opcoes["data_path"]
     segredos = saida.get("secrets") or []
-    if not segredos:
-        raise click.ClickException(f"O target '{target}' não tem a chave secrets.")
-    segredo = segredos[0]
-    faltam = [c for c in ("key_id", "secret", "endpoint") if c not in segredo]
-    if faltam:
-        raise click.ClickException(f"secrets[0] do target '{target}' não tem: {', '.join(faltam)}")
+    segredo = {}
+    if somente_local:
+        if len(anexos) != 1:
+            raise click.ClickException(f"O target local '{target}' precisa ter exatamente um attach.")
+        caminho = anexo.get("path")
+        if not isinstance(caminho, str) or not caminho.removeprefix("ducklake:").strip():
+            raise click.ClickException(f"O target local '{target}' precisa definir attach.path.")
+        if "://" in caminho or not isinstance(data_path, str) or not data_path.strip() or "://" in data_path:
+            raise click.ClickException(f"O target '{target}' precisa de catálogo e data_path locais.")
+        data_path = str((Path(pasta_profiles) / data_path).resolve())
+    else:
+        if not segredos:
+            raise click.ClickException(f"O target '{target}' não tem a chave secrets.")
+        segredo = segredos[0]
+        faltam = [c for c in ("key_id", "secret", "endpoint") if c not in segredo]
+        if faltam:
+            raise click.ClickException(f"secrets[0] do target '{target}' não tem: {', '.join(faltam)}")
 
     catalogo = _caminho_catalogo(anexo["path"], pasta_profiles)
     if exigir_catalogo and "://" not in catalogo and not os.path.isfile(catalogo):
@@ -269,7 +286,7 @@ def carregar_config_target(
         origem=origem,
         catalogo=catalogo,
         alias=anexo.get("alias", "lake"),
-        data_path=opcoes["data_path"],
+        data_path=data_path,
         override_data_path=bool(opcoes.get("override_data_path", False)),
         segredo=segredo,
         varios_itens=len(anexos) > 1 or len(segredos) > 1,
@@ -279,6 +296,8 @@ def carregar_config_target(
 def abrir_conexao(config: ConfigTarget, somente_leitura: bool = True) -> duckdb.DuckDBPyConnection:
     """Conexão DuckDB com o catálogo do target anexado, sem baixar nem enviar nada ao bucket."""
     segredo = config.segredo
+    if not segredo:
+        raise click.ClickException("A conexão de lake com bucket exige um segredo configurado.")
     sql = Template(SQL).substitute(
         type=_literal(segredo.get("type", "s3")),
         key_id=_literal(segredo["key_id"]),

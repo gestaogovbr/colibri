@@ -2,7 +2,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
+from textwrap import dedent
 
+import click
 import pytest
 
 from ingestion.catmats import aplicacao, orquestracao
@@ -242,3 +244,52 @@ def test_aplicacao_migra_manifesto_v2_com_evidencia_sintetica(cenario):
         assert convertido.catalogo_id is convertido.marcador_catalogo is None
     with pytest.raises(ValueError, match="outro modo"):
         c.aplicar(lote)
+
+
+@pytest.fixture
+def pasta_profiles_local(tmp_path):
+    pasta = tmp_path / "profiles"
+    pasta.mkdir()
+    (pasta / "profiles.yml").write_text(
+        dedent("""
+        colibri:
+          target: teste-local
+          outputs:
+            teste-local:
+              attach:
+                - path: ducklake:../catmat.ducklake
+                  alias: lake
+                  options: {data_path: ../lago}
+            remoto:
+              attach:
+                - path: ducklake:../catmat.ducklake
+                  alias: lake
+                  options: {data_path: 's3://exemplo-invalido/lake/'}
+        """),
+        encoding="utf-8",
+    )
+    return pasta
+
+
+def test_aplicacao_resolve_target_local_sem_segredos(cenario, pasta_profiles_local):
+    c, preparar = cenario
+    primeira = preparar("a", (1, "Um", True))
+
+    referencia = aplicacao.aplicar_lote_do_target_local(
+        c.manifesto, pasta_profiles=pasta_profiles_local, target=AMBIENTE, lote_id=primeira.lote.id, fonte=FONTE
+    )
+
+    assert referencia == ReferenciaAplicada(1, primeira.fotografia.id)
+    assert c.catalogo.is_file()
+    assert _contar(c) == (1, 1)
+
+
+@pytest.mark.parametrize("target", ["", "desconhecido", "remoto"])
+def test_aplicacao_recusa_target_invalido_antes_de_tocar_o_manifesto(tmp_path, pasta_profiles_local, target):
+    manifesto = tmp_path / "manifesto.duckdb"
+    with pytest.raises(click.ClickException, match="target|Target"):
+        aplicacao.aplicar_lote_do_target_local(
+            manifesto, pasta_profiles=pasta_profiles_local, target=target, lote_id="inexistente", fonte=FONTE
+        )
+    assert not manifesto.exists()
+    assert not (tmp_path / "catmat.ducklake").exists()

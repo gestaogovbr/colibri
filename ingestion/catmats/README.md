@@ -334,6 +334,32 @@ preparação. O diretório requer hard links e um escritor local por vez.
 
 ## Aplicação em DuckLake local
 
+Para obter o destino de um target do dbt, use `aplicar_lote_do_target_local`
+com uma pasta de profiles explícita. Configure um único `attach` com
+alias `lake`, catálogo local e `options.data_path` local. Caminhos
+relativos partem da pasta de `profiles.yml`. Crie antes o diretório de
+dados. Use o mesmo nome de target como `ambiente` ao preparar o lote.
+Após a liberação de completude, chame:
+
+~~~python
+from pathlib import Path
+
+from ingestion.catmats.aplicacao import aplicar_lote_do_target_local
+
+referencia = aplicar_lote_do_target_local(
+    Path("dados/catmat-local/manifesto.duckdb"),
+    pasta_profiles=Path("dados/catmat-local"),
+    target="local",
+    lote_id="id-do-lote-liberado",
+    fonte="catmat-cnbs",
+)
+~~~
+
+A função só aceita um target local e valida o destino antes de abrir o
+manifesto. Ela não carrega credenciais nem baixa ou publica catálogos.
+O comando institucional e o pipeline legado seguem com seus próprios
+targets e comportamento padrão.
+
 O aplicador recebe explicitamente o lote, a fonte, o ambiente, o manifesto e
 os caminhos locais do catálogo e dos dados. O diretório de dados precisa
 existir. Cada catálogo CATMAT tem uma fonte e um ambiente próprios. Use um

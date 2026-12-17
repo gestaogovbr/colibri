@@ -12,6 +12,7 @@ import duckdb
 from ingestion.catmats.manifesto import Lote, Manifesto, ReferenciaAplicada
 from ingestion.catmats.orquestracao import _verificar_delta
 from ingestion.catmats.parquet import _ESQUEMA_SNAPSHOT
+from utils.abrir_lake_local import carregar_config_target
 
 _EVENTOS = "lake.main_staging.catmats_eventos"
 _LOTES = "lake.main_staging.catmats_lotes"
@@ -205,3 +206,26 @@ def aplicar_lote_local(
             if marcador is None:
                 raise ValueError("Efeito incerto: marcador ausente após a aplicação")
         return banco.confirmar_aplicacao_catalogo(lote.id, catalogo_id=catalogo_id, marcador=marcador)
+
+
+def aplicar_lote_do_target_local(
+    manifesto: Path,
+    *,
+    pasta_profiles: Path,
+    target: str,
+    lote_id: str,
+    fonte: str,
+    profile: str = "colibri",
+) -> ReferenciaAplicada:
+    """Aplica um lote liberado no catálogo local do target explícito."""
+    destino = carregar_config_target(
+        str(pasta_profiles), profile, target, usar_ultimo=False, exigir_catalogo=False, somente_local=True
+    )
+    if destino.alias != "lake":
+        raise ValueError("O target local do CATMAT deve anexar o catálogo com alias 'lake'")
+    dados = Path(destino.data_path)
+    if not dados.is_dir():
+        raise ValueError(f"O diretório de dados local do target deve existir: {dados}")
+    return aplicar_lote_local(
+        manifesto, Path(destino.catalogo), dados, lote_id=lote_id, fonte=fonte, ambiente=destino.target
+    )
