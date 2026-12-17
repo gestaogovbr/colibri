@@ -1,52 +1,68 @@
+"""
+Pipeline da NCM: baixa a NCM do Siscomex e grava no lake só o que mudou desde a carga
+anterior (ver ingestion/ncm/extract.py).
+
+Sem mudança, não roda o dbt nem envia nada ao bucket. Com mudança, o delta vai para
+um arquivo temporário, que o stg_ncm__mudancas_codigos acrescenta ao lake e que é
+apagado em seguida.
+"""
+
 import os
-import subprocess
+import tempfile
+from pathlib import Path
 
-from ingestion.ncm.extract import (
-    executar_ingestao,
-    subir_manifesto,
-)
-from utils.baixar_catalogo import baixar_catalogo
-from utils.carregar_segredo import carregar_segredo
-from utils.constantes import (
-    BUCKET_PRODUCAO,
-    CATALOGO_LOCAL,
-    DBT_DIR,
-    NOME_SEGREDO_DESENVOLVEDOR,
-    RAIZ_PROJETO,
-)
-from utils.criar_cliente import criar_cliente
-from utils.salvar_arquivo_no_bucket import salvar_arquivo_no_bucket
+import duckdb
+
+from ingestion.ncm.extract import TABELA_ESTADO, baixar_ncm, gravar_delta, tem_estado
+from utils.abrir_lake_local import PROFILE_PADRAO, abrir_conexao, carregar_config_target
+from utils.constantes import DBT_DIR, RAIZ_PROJETO, TARGET_PADRAO
+from utils.lake_do_target import LakeDoTarget, enviar_catalogo, preparar_pipeline, rodar_dbt
+
+MODELOS_DBT = "stg_ncm__mudancas_codigos int_ncm__prefixos_versoes int_ncm__tradutor_prefixo_subitem"
 
 
-def main(bucket: str | None = None):
+def _conectar_ao_estado(lake: LakeDoTarget, catalogo_existia: bool) -> tuple[duckdb.DuckDBPyConnection, str | None]:
+    """Conexão somente leitura com o lake do target e a tabela de estado (None se a carga for completa)"""
+    if not catalogo_existia:  # lake novo, sem catálogo no bucket
+        return duckdb.connect(), None
+    config = carregar_config_target(str(DBT_DIR), PROFILE_PADRAO, lake.target, usar_ultimo=False)
+    con = abrir_conexao(config)
+    return con, (TABELA_ESTADO if tem_estado(con) else None)
+
+
+def main(target: str = TARGET_PADRAO):
     os.chdir(RAIZ_PROJETO)
-    bucket = bucket or BUCKET_PRODUCAO
-    config = carregar_segredo(NOME_SEGREDO_DESENVOLVEDOR)
-    cliente = criar_cliente(config)
+    ncm = baixar_ncm()
 
-    baixar_catalogo(cliente, bucket, CATALOGO_LOCAL)
-    houve_mudanca = executar_ingestao(bucket=bucket)
+    lake, catalogo_existia = preparar_pipeline(target)
 
-    if houve_mudanca:
-        subprocess.run(
-            [
-                "dbt",
-                "run",
-                "--select",
-                "stg_ncm int_ncm int_ncm_prefixos",
-                "--project-dir",
-                str(DBT_DIR),
-                "--profiles-dir",
-                str(DBT_DIR),
-            ],
-            cwd=str(DBT_DIR),
-            check=True,
+    with tempfile.TemporaryDirectory(prefix="colibri_ncm_") as pasta:
+        arquivo_delta = Path(pasta) / "ncm_delta.parquet"
+        con, estado = _conectar_ao_estado(lake, catalogo_existia)
+        try:
+            contagens = gravar_delta(con, ncm, arquivo_delta, estado=estado)
+        finally:
+            con.close()
+
+        carga_completa = estado is None
+        print(
+            f"[ncm] {len(ncm)} códigos na API; "
+            f"{contagens['incluidos_ou_alterados']} incluídos ou alterados, {contagens['excluidos']} excluídos"
+            + (" (carga completa)" if carga_completa else "")
         )
-    else:
-        print("[dbt] Sem dados novos na extração, pulando dbt run.")
+        if not arquivo_delta.exists():
+            print("[ncm] Sem mudanças na NCM: nada a gravar.")
+            return
 
-    subir_manifesto(bucket=bucket)
-    salvar_arquivo_no_bucket(CATALOGO_LOCAL, bucket, NOME_SEGREDO_DESENVOLVEDOR, CATALOGO_LOCAL)
+        rodar_dbt(
+            lake,
+            MODELOS_DBT,
+            {"ncm_delta": str(arquivo_delta.resolve())},
+            full_refresh=carga_completa,
+            catalogo_novo=not catalogo_existia,
+        )
+
+    enviar_catalogo(lake)
 
 
 if __name__ == "__main__":

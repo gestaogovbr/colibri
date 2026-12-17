@@ -3,8 +3,11 @@ Gerencia conexões DuckDB com um lake no formato DuckLake, cujo catálogo ocorre
 sincronizado com um bucket S3/R2, enquanto os dados (parquets) ocorrem direto no object storage do bucket.
 
 Uso típico:
-    `conectar()` baixa o catálogo remoto, anexa o lake e retorna uma conexão pronta para uso;
-    `fechar()` desfaz isso, subindo de volta o catálogo atualizado para o bucket.
+    `conectar()` baixa o catálogo remoto para `catalogo_local`, anexa o lake e retorna uma conexão
+    pronta para uso; `fechar()` desfaz isso, subindo de volta o catálogo atualizado para o bucket.
+
+O banco de sessão (SESSION_DB) fica na mesma pasta do `catalogo_local`. Com uma pasta temporária
+por comando, nada é gravado na pasta onde o comando roda.
 """
 
 import os
@@ -14,7 +17,7 @@ import duckdb
 
 from utils.baixar_catalogo import baixar_catalogo
 from utils.carregar_segredo import carregar_segredo
-from utils.constantes import CATALOGO_LOCAL, SESSION_DB
+from utils.constantes import SESSION_DB
 from utils.criar_cliente import criar_cliente
 
 
@@ -32,21 +35,26 @@ def _parsear_s3(caminho_meta: str) -> tuple[str, str]:
     return parsed.netloc, parsed.path.lstrip("/")
 
 
-def _subir_catalogo(cliente, bucket: str, chave: str):
+def _sessao(catalogo_local: str) -> str:
+    """Banco de sessão ao lado do catálogo local"""
+    return os.path.join(os.path.dirname(os.path.abspath(catalogo_local)), SESSION_DB)
+
+
+def _subir_catalogo(cliente, catalogo_local: str, bucket: str, chave: str):
     """
-    Upload do meta.ducklake local no bucket, usando método do boto3
+    Upload do catálogo local no bucket, usando método do boto3
     """
-    cliente.upload_file(CATALOGO_LOCAL, bucket, chave)
+    cliente.upload_file(catalogo_local, bucket, chave)
     print(f"[ducklake] Catálogo sincronizado para s3://{bucket}/{chave}")
 
 
-def _checkpoint_catalogo():
+def _checkpoint_catalogo(catalogo_local: str):
     """
-    Realiza um checkpoint do catálogo (força a gravação das alterações do WAL no arquivo meta.ducklake)
+    Realiza um checkpoint do catálogo (força a gravação das alterações do WAL no arquivo do catálogo)
     """
     try:
-        # Cria lock no meta.ducklake e cria um objeto connection para forçar manipular o banco
-        con = duckdb.connect(CATALOGO_LOCAL)
+        # Cria lock no catálogo e cria um objeto connection para forçar manipular o banco
+        con = duckdb.connect(catalogo_local)
 
         # Força o duckdb a gravar as alterações do WAL no meta.ducklake
         con.execute("FORCE CHECKPOINT")
@@ -57,7 +65,7 @@ def _checkpoint_catalogo():
         print(f"[ducklake] Aviso: checkpoint falhou: {e}")
 
 
-def _nova_conexao(config: dict) -> duckdb.DuckDBPyConnection:
+def _nova_conexao(config: dict, sessao: str) -> duckdb.DuckDBPyConnection:
     """
     Cria uma conexão duckdb local, contendo todas as extensões e credenciais pra falar com o bucket
     """
@@ -68,9 +76,9 @@ def _nova_conexao(config: dict) -> duckdb.DuckDBPyConnection:
     # ambiente de desenvolvimento) exigem desligá-lo explicitamente.
     usar_ssl = "true" if endpoint_parseado.scheme != "http" else "false"
 
-    if os.path.exists(SESSION_DB):
-        os.remove(SESSION_DB)
-    con = duckdb.connect(SESSION_DB)
+    if os.path.exists(sessao):
+        os.remove(sessao)
+    con = duckdb.connect(sessao)
     con.execute("INSTALL httpfs")
     con.execute("LOAD httpfs")
     con.execute("INSTALL ducklake")
@@ -84,26 +92,27 @@ def _nova_conexao(config: dict) -> duckdb.DuckDBPyConnection:
     return con
 
 
-def conectar(caminho_meta: str, data_path: str, nome_segredo: str) -> duckdb.DuckDBPyConnection:
+def conectar(caminho_meta: str, data_path: str, nome_segredo: str, catalogo_local: str) -> duckdb.DuckDBPyConnection:
     """
-    Baixa o catálogo remoto e retorna uma conexão duckdb com o lake já anexado, pronta para uso
+    Baixa o catálogo remoto para `catalogo_local` e retorna uma conexão duckdb com o lake já
+    anexado, pronta para uso
     """
     config = carregar_segredo(nome_segredo)
     cliente = criar_cliente(config)
 
     # Obtém o nome do bucket e a chave, a partir da URL do objeto do catálogo no bucket
     bucket, chave = _parsear_s3(caminho_meta)
-    baixar_catalogo(cliente, bucket, chave)
+    baixar_catalogo(cliente, bucket, chave, catalogo_local)
 
-    # Cria uma conexão com o SESSION_DB ("ducklake_session.duckdb")
-    con = _nova_conexao(config)
+    # Cria uma conexão com o banco de sessão ("ducklake_session.duckdb"), ao lado do catálogo
+    con = _nova_conexao(config, _sessao(catalogo_local))
 
     # Conecta o catálogo baixado do bucket com o caminho dos parquets no bucket
-    con.execute(f"ATTACH 'ducklake:{CATALOGO_LOCAL}' AS lake (DATA_PATH '{data_path}', OVERRIDE_DATA_PATH TRUE)")
+    con.execute(f"ATTACH 'ducklake:{catalogo_local}' AS lake (DATA_PATH '{data_path}', OVERRIDE_DATA_PATH TRUE)")
     return con
 
 
-def fechar(con: duckdb.DuckDBPyConnection, caminho_meta: str, nome_segredo: str):
+def fechar(con: duckdb.DuckDBPyConnection, caminho_meta: str, nome_segredo: str, catalogo_local: str):
     """
     Desanexa o lake, libera a sessão local e sincroniza o catálogo atualizado de volta pro bucket
     """
@@ -111,14 +120,15 @@ def fechar(con: duckdb.DuckDBPyConnection, caminho_meta: str, nome_segredo: str)
     con.close()
 
     # Remove o banco de sessão local, já que não é mais necessário
-    if os.path.exists(SESSION_DB):
-        os.remove(SESSION_DB)
+    sessao = _sessao(catalogo_local)
+    if os.path.exists(sessao):
+        os.remove(sessao)
 
-    # Garante que as alterações do WAL foram gravadas no meta.ducklake antes do upload
-    _checkpoint_catalogo()
+    # Garante que as alterações do WAL foram gravadas no catálogo antes do upload
+    _checkpoint_catalogo(catalogo_local)
 
     config = carregar_segredo(nome_segredo)
     cliente = criar_cliente(config)
 
     bucket, chave = _parsear_s3(caminho_meta)
-    _subir_catalogo(cliente, bucket, chave)
+    _subir_catalogo(cliente, catalogo_local, bucket, chave)

@@ -1,263 +1,196 @@
 """
-Ingestão dos dados de NCM (Nomenclatura Comum do Mercosul) via API do Siscomex.
+Extração da NCM (Nomenclatura Comum do Mercosul) da API pública do Siscomex.
 
-Manifesto incremental (ncm_manifesto.csv):
-  Registra metadados de cada extração: hash SHA-256 (excluindo o campo de data),
-  basename do CSV gerado, número de registros e timestamp. O hash compara o
-  conteúdo atual com a última extração; se idêntico, encerra sem gravar nada.
-  O manifesto é sincronizado com o bucket para persistir entre ambientes.
-  O arquivo de alterações (ncm_alteracoes.csv) informa ao stg_ncm o basename
-  do CSV gerado nesta execução.
+A API devolve sempre a NCM inteira. Este módulo a compara com o estado que está no
+lake e devolve só o delta, um registro por código que mudou:
 
-Uso:
-  Executado via `ingestion.ncm.pipeline`, ou diretamente:
-  python -m ingestion.ncm.extract
+  - inclusão: código que não existia (ou tinha sido excluído) e agora existe;
+  - alteração: código em que algum campo mudou (descrição, datas de vigência ou ato);
+  - exclusão: código que existia e deixou de vir na API (excluido = true).
+
+O estado do lake é a última linha de cada código em stg_ncm__mudancas_codigos, que é o
+próprio histórico de deltas: não há manifesto, hash nem arquivo de controle à parte.
+O código é gravado só com os algarismos (ex. 01012100), que é a chave em todo o lake;
+o código com pontos, como vem da API (ex. 0101.21.00), fica em codigo_formatado, para
+exibição. A hierarquia (nível, capítulo, caminho) não é gravada: é derivada do código nos
+modelos intermediate, para que a mudança na descrição de um capítulo não gere
+uma alteração em cada um dos seus descendentes.
+
+Uso: chamado por ingestion.ncm.pipeline.
 """
 
-import csv
-import hashlib
-import json
 import logging
-import shutil
-from datetime import datetime
+import re
+from collections.abc import Iterable
+from datetime import UTC, date, datetime
 from pathlib import Path
+
+import duckdb
 
 import utils.carregar_json_da_url as cju
 import utils.configurar_logging as log
-from utils.carregar_segredo import carregar_segredo
-from utils.constantes import NOME_SEGREDO_DESENVOLVEDOR
-from utils.manifesto_bucket import baixar_manifesto
-from utils.manifesto_bucket import subir_manifesto as _subir_manifesto
-from utils.no import No
 
 log.setup_logging()
-
 logger = logging.getLogger(__name__)
 
-
-# Constantes
-
 NCM_URL = "https://portalunico.siscomex.gov.br/classif/api/publico/nomenclatura/download/json"
+TIMEOUT_API = 120  # segundos; a resposta tem alguns MB
 
-DIRETORIO_RAIZ = Path("./dados")
-DIRETORIO_SAIDA = DIRETORIO_RAIZ / "ncm"
-DIRETORIO_MANIFESTOS = DIRETORIO_RAIZ / "manifestos"
-DIRETORIO_ALTERACOES = DIRETORIO_RAIZ / "alteracoes"
-NOME_BASE_SILVER = "ncm_silver"
+# A NCM tem cerca de 15 mil códigos. Uma resposta bem menor que isso não é uma NCM
+# nova, é uma resposta quebrada, e gravá-la como delta excluiria milhares de códigos.
+MINIMO_CODIGOS = 10_000
 
-NOME_MANIFESTO = "ncm_manifesto.csv"
-COLUNAS_MANIFESTO = ["hash_sha256", "arquivo_csv", "num_registros", "extraido_em"]
+TABELA_ESTADO = "lake.main_staging.stg_ncm__mudancas_codigos"
 
-NOME_ALTERACOES = "ncm_alteracoes.csv"
-COLUNAS_ALTERACOES = ["arquivo_csv"]
+# Campos de cada código, na ordem das tuplas devolvidas por achatar e das colunas do
+# delta: chave no JSON da API, coluna no lake e tipo no DuckDB. O código, só com os
+# algarismos, vem antes deles.
+CAMPOS = [
+    ("Codigo", "codigo_formatado", "VARCHAR"),
+    ("Descricao", "descricao", "VARCHAR"),
+    ("Data_Inicio", "data_inicio", "DATE"),
+    ("Data_Fim", "data_fim", "DATE"),
+    ("Tipo_Ato_Ini", "tipo_ato_inicio", "VARCHAR"),
+    ("Numero_Ato_Ini", "numero_ato_inicio", "VARCHAR"),
+    ("Ano_Ato_Ini", "ano_ato_inicio", "INTEGER"),
+]
+COLUNAS = [coluna for _, coluna, _ in CAMPOS]
 
-
-# Manifesto
-
-
-def carregar_manifesto(caminho: Path) -> list[dict]:
-    if not caminho.exists():
-        return []
-    with open(caminho, newline="", encoding="utf-8") as f:
-        return list(csv.DictReader(f))
-
-
-def salvar_manifesto(caminho: Path, manifesto: list[dict]) -> None:
-    with open(caminho, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=COLUNAS_MANIFESTO)
-        writer.writeheader()
-        writer.writerows(manifesto)
+Codigo = tuple[str, str, str, date, date, str, str, int]
 
 
-def salvar_alteracoes(caminho: Path, alteracoes: list[str]) -> None:
-    with open(caminho, "w", newline="", encoding="utf-8") as f:
-        writer = csv.writer(f)
-        writer.writerow(COLUNAS_ALTERACOES)
-        for a in alteracoes:
-            writer.writerow([a])
+def baixar_ncm() -> list[Codigo]:
+    """Baixa a NCM e devolve um registro por código: o código seguido dos CAMPOS"""
+    dados = cju.carregar_json_da_url(NCM_URL, timeout=TIMEOUT_API)
+    # Em manutenção, a API redireciona para um JSON de aviso, sem Nomenclaturas
+    if not isinstance(dados, dict) or not isinstance(dados.get("Nomenclaturas"), list):
+        raise ValueError(f"Resposta inesperada da API da NCM: {str(dados)[:300]}")
+    return validar(achatar(dados["Nomenclaturas"]))
 
 
-# Hash
+def _data(valor) -> date:
+    """Data da API, no formato DD/MM/AAAA"""
+    return datetime.strptime(str(valor).strip(), "%d/%m/%Y").date()
 
 
-def _calcular_hash(dados: dict) -> str:
-    dados_sem_data = {k: v for k, v in dados.items() if k != "Data_Ultima_Atualizacao_NCM"}
-    conteudo = json.dumps(dados_sem_data, sort_keys=True, ensure_ascii=False)
-    return hashlib.sha256(conteudo.encode()).hexdigest()
+CONVERSORES = {"VARCHAR": lambda valor: str(valor).strip(), "DATE": _data, "INTEGER": int}
 
 
-# Transformação
+def _converter(item: dict) -> Codigo:
+    """Converte um item da API num registro: o código sem pontos seguido dos CAMPOS.
+
+    Um campo ausente ou fora do formato levanta erro: uma resposta assim não é gravada."""
+    try:
+        campos = tuple(CONVERSORES[tipo](item[chave]) for chave, _, tipo in CAMPOS)
+        codigo = campos[0].replace(".", "")
+        if not re.fullmatch(r"[0-9]+", codigo):
+            raise ValueError(f"código com caracteres além de algarismos e pontos: {campos[0]!r}")
+        return (codigo, *campos)
+    except (KeyError, TypeError, ValueError) as e:
+        raise ValueError(f"Item da NCM fora do formato esperado ({e!r}): {str(item)[:300]}") from e
 
 
-def _flatten_nomenclaturas(nomenclaturas: list, resultado: dict | None = None) -> dict:
-    if resultado is None:
-        resultado = {}
-    for item in nomenclaturas:
-        resultado[item["Codigo"]] = item["Descricao"]
-        filhas = item.get("NomenclaturaFilha") or []
-        if filhas:
-            _flatten_nomenclaturas(filhas, resultado)
-    return resultado
+def achatar(nomenclaturas: Iterable[dict]) -> list[Codigo]:
+    """Achata a lista da API (que pode trazer filhos em NomenclaturaFilha) em registros por código"""
+    codigos: dict[str, Codigo] = {}
+
+    def visitar(itens: Iterable[dict]) -> None:
+        for item in itens:
+            registro = _converter(item)
+            if registro[0] in codigos:
+                logger.warning("Código NCM repetido na API, mantida a primeira ocorrência: %s", registro[0])
+            else:
+                codigos[registro[0]] = registro
+            visitar(item.get("NomenclaturaFilha") or [])
+
+    visitar(nomenclaturas)
+    return sorted(codigos.values())
 
 
-def _obter_nivel(codigo: str) -> tuple[int | None, str]:
-    num_digitos = sum(c.isdigit() for c in codigo)
-    mapa = {
-        2: "Capítulo",
-        4: "Posição",
-        5: "Subposição 1",
-        6: "Subposição 2",
-        7: "Item",
-        8: "Subitem",
-    }
-    return (num_digitos if num_digitos in mapa else None), mapa.get(num_digitos, "Desconhecido")
+def validar(ncm: list[Codigo]) -> list[Codigo]:
+    if len(ncm) < MINIMO_CODIGOS:
+        raise ValueError(f"A API devolveu {len(ncm)} códigos NCM; o mínimo esperado é {MINIMO_CODIGOS}.")
+    return ncm
 
 
-def _obter_pai(codigo: str, mapa_ncm: dict) -> str | None:
-    codigo_sem_pontos = codigo.replace(".", "")
-    mapa_sem_ponto = {c.replace(".", ""): c for c in mapa_ncm}
-    for tamanho in range(len(codigo_sem_pontos) - 1, 0, -1):
-        reduzido = codigo_sem_pontos[:tamanho]
-        if reduzido in mapa_sem_ponto:
-            return mapa_sem_ponto[reduzido]
-    return None
+def tem_estado(con: duckdb.DuckDBPyConnection) -> bool:
+    """stg_ncm__mudancas_codigos existe no lake, com todas as colunas atuais?
+
+    Falso num lake novo, no lake que só tem a stg_ncm antiga (um snapshot inteiro por
+    carga) e no lake cuja stg_ncm__mudancas_codigos é anterior às colunas de vigência e
+    ato: em todos esses casos a carga é completa e substitui a tabela."""
+    catalogo, schema, tabela = TABELA_ESTADO.split(".")
+    necessarias = ["codigo", *COLUNAS, "excluido", "extraido_em"]
+    encontradas = con.execute(
+        """
+        SELECT count(*) FROM duckdb_columns()
+        WHERE database_name = ? AND schema_name = ? AND table_name = ? AND list_contains(?, column_name)
+        """,
+        [catalogo, schema, tabela, necessarias],
+    ).fetchone()[0]
+    return encontradas == len(necessarias)
 
 
-def _construir_arvore(mapa_ncm: dict) -> No:
-    raiz = No("Raiz NCM", "Nomenclatura Comum do Mercosul")
-    niveis = ["Capítulo", "Posição", "Subposição 1", "Subposição 2", "Item", "Subitem"]
-    for nivel in niveis:
-        for codigo, descricao in mapa_ncm.items():
-            if _obter_nivel(codigo)[1] == nivel:
-                if nivel == "Capítulo":
-                    raiz.adicionar_filho(No(codigo, descricao))
-                else:
-                    pai_codigo = _obter_pai(codigo, mapa_ncm)
-                    if pai_codigo:
-                        no_pai = raiz.selecionar_no(pai_codigo)
-                        if no_pai is not None:
-                            no_pai.adicionar_filho(No(codigo, descricao))
-    return raiz
+# Inclusões e alterações: códigos da API cujo registro não é igual ao vigente no lake
+# (EXCEPT compara todos os campos e trata nulos como iguais). Exclusões: códigos
+# vigentes no lake que deixaram de vir na API, com os campos nulos.
+SQL_DELTA = """
+    WITH atual AS (
+        SELECT codigo, {colunas}
+        FROM {estado}
+        QUALIFY row_number() OVER (PARTITION BY codigo ORDER BY extraido_em DESC) = 1
+            AND NOT excluido
+    )
+    SELECT *, false AS excluido
+    FROM (
+        SELECT codigo, {colunas} FROM ncm_api
+        EXCEPT
+        SELECT codigo, {colunas} FROM atual
+    )
+    UNION ALL
+    SELECT a.codigo, {nulos}, true AS excluido
+    FROM atual AS a
+    ANTI JOIN ncm_api AS n USING (codigo)
+"""
 
 
-def _enriquecer(arvore: No) -> list[dict]:
-    def _primeiro_no_com_nivel(caminho, nivel):
-        return next((n for n in caminho[1:] if _obter_nivel(n.codigo)[1] == nivel), None)
+def gravar_delta(
+    con: duckdb.DuckDBPyConnection,
+    ncm: list[Codigo],
+    destino: Path,
+    estado: str | None = TABELA_ESTADO,
+    extraido_em: datetime | None = None,
+) -> dict[str, int]:
+    """Grava em `destino` (parquet) o delta entre `ncm` e o `estado` e devolve as contagens.
 
-    resultado = []
-    for no in arvore:
-        if no.codigo == "Raiz NCM":
-            continue
-        _, nivel = _obter_nivel(no.codigo)
-        cap = _primeiro_no_com_nivel(no.caminho, "Capítulo")
-        pos = _primeiro_no_com_nivel(no.caminho, "Posição")
-        sp1 = _primeiro_no_com_nivel(no.caminho, "Subposição 1")
-        sp2 = _primeiro_no_com_nivel(no.caminho, "Subposição 2")
-        itm = _primeiro_no_com_nivel(no.caminho, "Item")
-        sub = _primeiro_no_com_nivel(no.caminho, "Subitem")
-        resultado.append(
-            {
-                "Codigo": no.codigo,
-                "Descricao": no.descricao,
-                "Nivel": nivel,
-                "Caminho": no.transformar_caminho_em_string(),
-                "Capitulo_Codigo": cap.codigo if cap else None,
-                "Capitulo_Descricao": cap.descricao if cap else None,
-                "Posicao_Codigo": pos.codigo if pos else None,
-                "Posicao_Descricao": pos.descricao if pos else None,
-                "Subposicao_1_Codigo": sp1.codigo if sp1 else None,
-                "Subposicao_1_Descricao": sp1.descricao if sp1 else None,
-                "Subposicao_2_Codigo": sp2.codigo if sp2 else None,
-                "Subposicao_2_Descricao": sp2.descricao if sp2 else None,
-                "Item_Codigo": itm.codigo if itm else None,
-                "Item_Descricao": itm.descricao if itm else None,
-                "Subitem_Codigo": sub.codigo if sub else None,
-                "Subitem_Descricao": sub.descricao if sub else None,
-            }
+    `estado` é uma tabela com codigo, as COLUNAS, excluido e extraido_em
+    (como stg_ncm__mudancas_codigos).
+
+    Com estado=None, compara com um estado vazio: todo código é uma inclusão.
+    Não grava nada se não houver delta."""
+    extraido_em = extraido_em or datetime.now(UTC)
+    definicoes = ", ".join(f"{coluna} {tipo}" for _, coluna, tipo in CAMPOS)
+    con.execute(f"CREATE OR REPLACE TEMP TABLE ncm_api (codigo VARCHAR PRIMARY KEY, {definicoes})")
+    con.executemany(f"INSERT INTO ncm_api VALUES ({', '.join(['?'] * (len(CAMPOS) + 1))})", ncm)
+    if estado is None:
+        con.execute(
+            "CREATE OR REPLACE TEMP TABLE estado_vazio "
+            f"(codigo VARCHAR, {definicoes}, excluido BOOLEAN, extraido_em TIMESTAMPTZ)"
         )
-    return resultado
+        estado = "estado_vazio"
 
-
-# CSV
-
-
-def _salvar_silver(enriquecido: list[dict], agora: datetime) -> Path:
-    DIRETORIO_SAIDA.mkdir(parents=True, exist_ok=True)
-    caminho = DIRETORIO_SAIDA / f"{NOME_BASE_SILVER}_{agora.strftime('%Y-%m-%d-%H%M%S')}.csv"
-    with open(caminho, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=list(enriquecido[0].keys()))
-        writer.writeheader()
-        writer.writerows(enriquecido)
-    logger.info(f"Silver gravado: {caminho} ({len(enriquecido)} linhas)")
-    return caminho
-
-
-# Execução
-
-
-def resetar_dados_locais() -> None:
-    """Apaga os CSVs extraídos, o manifesto e as alterações locais (usado por --do-zero)"""
-    shutil.rmtree(DIRETORIO_SAIDA, ignore_errors=True)
-    (DIRETORIO_MANIFESTOS / NOME_MANIFESTO).unlink(missing_ok=True)
-    (DIRETORIO_ALTERACOES / NOME_ALTERACOES).unlink(missing_ok=True)
-
-
-def subir_manifesto(bucket: str | None = None) -> None:
-    """Sobe o manifesto local pro bucket. Só deve ser chamado depois do dbt rodar com sucesso"""
-    bucket = bucket or carregar_segredo(NOME_SEGREDO_DESENVOLVEDOR)["bucket_lake"]
-    _subir_manifesto(
-        DIRETORIO_MANIFESTOS / NOME_MANIFESTO,
-        NOME_MANIFESTO,
-        bucket,
-        NOME_SEGREDO_DESENVOLVEDOR,
-        logger,
+    sql_delta = SQL_DELTA.format(
+        estado=estado,
+        colunas=", ".join(COLUNAS),
+        nulos=", ".join(f"NULL::{tipo} AS {coluna}" for _, coluna, tipo in CAMPOS),
     )
-
-
-def executar_ingestao(bucket: str | None = None) -> bool:
-    """Retorna True se algum dado novo foi extraído, False se nada mudou"""
-    DIRETORIO_SAIDA.mkdir(parents=True, exist_ok=True)
-    DIRETORIO_MANIFESTOS.mkdir(parents=True, exist_ok=True)
-    DIRETORIO_ALTERACOES.mkdir(parents=True, exist_ok=True)
-    caminho_manifesto = DIRETORIO_MANIFESTOS / NOME_MANIFESTO
-    caminho_alteracoes = DIRETORIO_ALTERACOES / NOME_ALTERACOES
-    bucket = bucket or carregar_segredo(NOME_SEGREDO_DESENVOLVEDOR)["bucket_lake"]
-
-    caminho_alteracoes.unlink(missing_ok=True)
-
-    baixar_manifesto(caminho_manifesto, NOME_MANIFESTO, bucket, NOME_SEGREDO_DESENVOLVEDOR, logger)
-    manifesto = carregar_manifesto(caminho_manifesto)
-
-    dados = cju.carregar_json_da_url(NCM_URL)
-    hash_atual = _calcular_hash(dados)
-
-    ultimo_hash = max(manifesto, key=lambda e: e["extraido_em"])["hash_sha256"] if manifesto else None
-    if ultimo_hash == hash_atual:
-        logger.info("Sem mudanças nos dados de NCM. Ingestão encerrada.")
-        salvar_alteracoes(caminho_alteracoes, [])
-        return False
-
-    agora = datetime.now()
-    mapa_ncm = _flatten_nomenclaturas(dados["Nomenclaturas"])
-    arvore = _construir_arvore(mapa_ncm)
-    enriquecido = _enriquecer(arvore)
-    caminho_csv = _salvar_silver(enriquecido, agora)
-
-    manifesto.append(
-        {
-            "hash_sha256": hash_atual,
-            "arquivo_csv": caminho_csv.name,
-            "num_registros": len(enriquecido),
-            "extraido_em": agora.isoformat(timespec="seconds"),
-        }
+    con.execute(
+        f"CREATE OR REPLACE TEMP TABLE ncm_delta AS SELECT *, ?::TIMESTAMPTZ AS extraido_em FROM ({sql_delta})",
+        [extraido_em],
     )
-    salvar_manifesto(caminho_manifesto, manifesto)
-    salvar_alteracoes(caminho_alteracoes, [caminho_csv.name])
-
-    logger.info(f"Manifesto: {caminho_manifesto} ({len(manifesto)} entrada(s))")
-    logger.info(f"Alterações: {caminho_alteracoes} (1 arquivo)")
-    return True
-
-
-if __name__ == "__main__":
-    executar_ingestao()
+    novos, excluidos = con.execute(
+        "SELECT count(*) FILTER (NOT excluido), count(*) FILTER (excluido) FROM ncm_delta"
+    ).fetchone()
+    if novos or excluidos:
+        con.execute(f"COPY ncm_delta TO '{str(destino).replace(chr(39), chr(39) * 2)}' (FORMAT parquet)")
+    return {"incluidos_ou_alterados": novos, "excluidos": excluidos}

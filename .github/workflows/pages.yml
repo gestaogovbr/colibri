@@ -1,0 +1,59 @@
+---
+name: Página
+# Publica no GitHub Pages a página de apresentação (site/) na raiz e o livro de
+# documentação em documentacao/. O livro continua sendo gerado pelo Quarto e
+# publicado na branch gh-pages; este workflow só o copia para a subpasta.
+# Requer, em Settings > Pages, a fonte "GitHub Actions".
+on:
+  push:
+    branches: [main]
+    paths: [site/**, .github/workflows/pages.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Baixar o livro já gerado (branch gh-pages)
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: livro
+      - name: Montar o site
+        run: |
+          mkdir -p _site/documentacao
+          cp -R site/. _site/
+          rsync -a --exclude .git --exclude .nojekyll --exclude .pre-commit-config.yaml livro/ _site/documentacao/
+          touch _site/.nojekyll
+          # os capítulos do livro ficavam na raiz: redireciona os endereços antigos
+          for f in livro/*.html; do
+            nome=$(basename "$f")
+            [ "$nome" = index.html ] && continue
+            printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=documentacao/%s"><link rel="canonical" href="documentacao/%s"><a href="documentacao/%s">Esta página mudou de endereço.</a>\n' "$nome" "$nome" "$nome" > "_site/$nome"
+          done
+          # o capítulo 3 mudou de nome (de 03-mvp-colibri para 03-o-que-o-colibri-oferece)
+          novo=03-o-que-o-colibri-oferece.html
+          printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=documentacao/%s"><link rel="canonical" href="documentacao/%s"><a href="documentacao/%s">Esta página mudou de endereço.</a>\n' "$novo" "$novo" "$novo" > _site/03-mvp-colibri.html
+          mkdir -p _site/documentacao
+          printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=%s"><link rel="canonical" href="%s"><a href="%s">Esta página mudou de endereço.</a>\n' "$novo" "$novo" "$novo" > _site/documentacao/03-mvp-colibri.html
+      - name: Avisar sobre pendências marcadas na página
+        run: |
+          if grep -n 'class="pendente"' _site/index.html; then
+            echo "::warning::A página ainda tem trechos marcados como pendentes."
+          fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4
