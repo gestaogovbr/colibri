@@ -332,6 +332,28 @@ calculada como atual menos anterior. Esses dados apoiam a revisão de
 completude. A liberação e o avanço da referência continuam separados da
 preparação. O diretório requer hard links e um escritor local por vez.
 
+### Preparação incremental pela CLI
+
+Use o profile `colibri` com um target DuckLake local, alias `lake` e
+diretório de dados já existente. Por exemplo, para um `profiles.yml`
+em `dados/catmat-local`, configure o target `local` com
+`attach.path: ducklake:catmat.ducklake` e
+`attach.options.data_path: lake`. Caminhos no profile são relativos
+à pasta do profile.
+
+~~~bash
+colibri pipeline catmat-preparar --target local --profiles-dir dados/catmat-local \
+  --artefatos dados/catmat-local/artefatos --manifesto dados/catmat-local/manifesto.duckdb \
+  --execucao coleta-2026-12-18
+~~~
+
+O comando usa a fonte oficial CNBS. Reutilize os mesmos caminhos, target
+e identificador de execução para retomar a mesma observação. A saída JSON
+mostra o estado, o ID do lote, o diagnóstico de completude e as contagens
+de INSERT, UPDATE e DELETE. Uma execução sem mudanças pode terminar sem
+lote. A liberação de completude e a aplicação continuam etapas explícitas.
+`colibri pipeline run --apenas catmats` continua acionando o legado.
+
 ## Aplicação em DuckLake local
 
 Para obter o destino de um target do dbt, use `aplicar_lote_do_target_local`
@@ -432,7 +454,7 @@ local junto ao catálogo. O aplicador efetua os commits nesse catálogo.
 ~~~bash
 python -m ingestion.catmats.exemplo_local dados/catmat-demo
 dbt build --project-dir dbt --profiles-dir dados/catmat-demo --target local \
-  --vars '{"catmats_incremental_habilitado": true}' \
+  --vars '{"bucket_lake":"fixture-local","bucket_arquivos":"fixture-local","catmats_incremental_habilitado":true}' \
   --select stg_catmats__mudancas_itens int_catmats__versoes_itens catmat_eventos_unicos catmat_sem_sobreposicao
 ~~~
 
