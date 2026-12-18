@@ -7,6 +7,7 @@ import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import boto3
@@ -1605,6 +1606,66 @@ def run(apenas: str | None, target: str, bucket: str | None):
     console.print("[green]+[/green] Pipeline concluido.")
 
 
+@pipeline.command("catmat-preparar")
+@click.option("--target", required=True, help="Nome explícito do target DuckLake local")
+@click.option(
+    "--profiles-dir",
+    type=click.Path(path_type=Path, file_okay=False, exists=True),
+    required=True,
+    help="Diretório com o profiles.yml local",
+)
+@click.option(
+    "--artefatos",
+    type=click.Path(path_type=Path, file_okay=False),
+    required=True,
+    help="Raiz persistente dos artefatos",
+)
+@click.option(
+    "--manifesto", type=click.Path(path_type=Path, dir_okay=False), required=True, help="Arquivo local do manifesto v3"
+)
+@click.option("--execucao", required=True, help="Identificador estável para retomar a mesma execução")
+def catmat_preparar(target: str, profiles_dir: Path, artefatos: Path, manifesto: Path, execucao: str):
+    """Prepara ou retoma um lote CATMAT local para revisão de completude."""
+    from ingestion.catmats.aplicacao import resolver_target_local
+    from ingestion.catmats.orquestracao import preparar_execucao
+
+    if not execucao.strip():
+        raise click.BadParameter("Informe um identificador de execução não vazio.", param_hint="--execucao")
+
+    try:
+        destino = resolver_target_local(profiles_dir, target)
+        manifesto.parent.mkdir(parents=True, exist_ok=True)
+        resultado = preparar_execucao(
+            artefatos,
+            manifesto,
+            fonte="catmat-cnbs",
+            ambiente=destino.target,
+            execucao=execucao,
+            versao_conversao="1",
+            versao_comparador="1",
+        )
+    except (ValueError, OSError) as erro:
+        raise click.ClickException(str(erro)) from erro
+
+    diagnostico = dataclasses.asdict(resultado.diagnostico) if resultado.diagnostico is not None else None
+    lote = resultado.lote
+    contagens = diagnostico.pop("contagens") if diagnostico is not None else (lote.contagens if lote else None)
+    click.echo(
+        json.dumps(
+            {
+                "target": destino.target,
+                "situacao": resultado.situacao,
+                "observacao_id": resultado.observacao_id,
+                "lote_id": lote.id if lote else None,
+                "contagens": contagens,
+                "diagnostico_completude": diagnostico,
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+
+
 @pipeline.command("backup")
 @click.argument("pipeline", type=click.Choice(list(TAGS_PIPELINES)))
 @_opcoes_backup
@@ -1725,7 +1786,6 @@ def sincronizar(target: str | None, segredo: str):
 def docs(sem_servidor: bool, target: str | None):
     """Gera e exibe a documentação automática do dbt"""
     import subprocess
-    from pathlib import Path
 
     dbt_dir = Path(__file__).resolve().parent / "dbt"
 

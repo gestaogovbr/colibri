@@ -12,7 +12,7 @@ import duckdb
 from ingestion.catmats.manifesto import Lote, Manifesto, ReferenciaAplicada
 from ingestion.catmats.orquestracao import _verificar_delta
 from ingestion.catmats.parquet import _ESQUEMA_SNAPSHOT
-from utils.abrir_lake_local import carregar_config_target
+from utils.abrir_lake_local import ConfigTarget, carregar_config_target
 
 _EVENTOS = "lake.main_staging.catmats_eventos"
 _LOTES = "lake.main_staging.catmats_lotes"
@@ -208,6 +208,18 @@ def aplicar_lote_local(
         return banco.confirmar_aplicacao_catalogo(lote.id, catalogo_id=catalogo_id, marcador=marcador)
 
 
+def resolver_target_local(pasta_profiles: Path, target: str, *, profile: str = "colibri") -> ConfigTarget:
+    """Valida o destino CATMAT local sem abrir o catálogo ou o manifesto."""
+    destino = carregar_config_target(
+        str(pasta_profiles), profile, target, usar_ultimo=False, exigir_catalogo=False, somente_local=True
+    )
+    if destino.alias != "lake":
+        raise ValueError("O target local do CATMAT deve anexar o catálogo com alias 'lake'")
+    if not Path(destino.data_path).is_dir():
+        raise ValueError(f"O diretório de dados local do target deve existir: {destino.data_path}")
+    return destino
+
+
 def aplicar_lote_do_target_local(
     manifesto: Path,
     *,
@@ -218,14 +230,12 @@ def aplicar_lote_do_target_local(
     profile: str = "colibri",
 ) -> ReferenciaAplicada:
     """Aplica um lote liberado no catálogo local do target explícito."""
-    destino = carregar_config_target(
-        str(pasta_profiles), profile, target, usar_ultimo=False, exigir_catalogo=False, somente_local=True
-    )
-    if destino.alias != "lake":
-        raise ValueError("O target local do CATMAT deve anexar o catálogo com alias 'lake'")
-    dados = Path(destino.data_path)
-    if not dados.is_dir():
-        raise ValueError(f"O diretório de dados local do target deve existir: {dados}")
+    destino = resolver_target_local(pasta_profiles, target, profile=profile)
     return aplicar_lote_local(
-        manifesto, Path(destino.catalogo), dados, lote_id=lote_id, fonte=fonte, ambiente=destino.target
+        manifesto,
+        Path(destino.catalogo),
+        Path(destino.data_path),
+        lote_id=lote_id,
+        fonte=fonte,
+        ambiente=destino.target,
     )
