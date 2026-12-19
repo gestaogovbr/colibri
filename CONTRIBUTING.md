@@ -20,21 +20,13 @@ está no [site do projeto](https://gestaogovbr.github.io/colibri/).
   guias e página de apresentação. As descrições e os metadados dos modelos dbt
   (arquivos `.yml`, `dbt docs`) levam `dbt`, e não `docs`.
 
-## 2. Branches: `develop` e `main`
+## 2. Branches
 
-| Branch | Papel |
-|---|---|
-| `develop` | homologação: todo PR entra aqui |
-| `main` | produção: recebe a `develop` em lotes, depois de testada |
-
-- Crie sua branch a partir da `develop` e abra o PR **contra a `develop`**.
+- Crie sua branch a partir da `main` e abra o PR **contra a `main`**.
 - Nome da branch: `<tipo>/<descricao-curta>`, por exemplo
   `fix/nfe-chave-texto`, `feat/pipeline-uasg`, `docs/guia-analista` ou
   `chore/templates-issue-pr`.
-- A passagem `develop` → `main` é feita pelos mantenedores, em lote, e cada lote
-  vira uma versão (`v0.1.0`, `v0.2.0`…).
-- `Resolve #N` no PR fecha a issue quando a mudança chegar à `main`, ou seja, no
-  lote seguinte, e não no merge na `develop`.
+- `Resolve #N` no PR fecha a issue no merge.
 
 ## 3. Commits
 
