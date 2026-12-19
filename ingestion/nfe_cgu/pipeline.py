@@ -13,10 +13,17 @@ MODELOS_DBT = "stg_nfe_cgu__itens stg_nfe_cgu__nf stg_nfe_cgu__eventos"
 def main(target: str = TARGET_PADRAO):
     os.chdir(RAIZ_PROJETO)
     lake, catalogo_existia = preparar_pipeline(target)
-    houve_mudanca = executar_ingestao(bucket=lake.bucket)
+    resultado = executar_ingestao(bucket=lake.bucket)
 
-    if houve_mudanca:
-        rodar_dbt(lake, MODELOS_DBT, catalogo_novo=not catalogo_existia)
+    if resultado.houve_mudanca:
+        # Append sobre tabela com tipos antigos duplicaria os períodos e, sem o
+        # on_schema_change='fail', converteria a chave de volta para DOUBLE (#98).
+        rodar_dbt(
+            lake,
+            MODELOS_DBT,
+            full_refresh=resultado.refazer_staging,
+            catalogo_novo=not catalogo_existia,
+        )
     else:
         print("[dbt] Sem dados novos na extração, pulando dbt run.")
 
