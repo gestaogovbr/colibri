@@ -1,0 +1,12 @@
+---
+version: 2
+sources:
+  - name: catmats_incremental
+    database: lake
+    schema: main_staging
+    config:
+      enabled: "{{ var('catmats_incremental_habilitado', false) }}"
+    tables:
+      - name: catmats_eventos
+        description: Eventos CATMAT gravados pelo aplicador junto com o marcador do
+          lote.
