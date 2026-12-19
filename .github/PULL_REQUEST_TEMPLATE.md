@@ -1,5 +1,4 @@
-<!-- PRs entram na `develop`. A passagem `develop` → `main` é feita em lote. -->
-<!-- Indique a issue atendida. Ela é fechada automaticamente quando a mudança chegar à `main`. -->
+<!-- Indique a issue atendida. Ela é fechada automaticamente no merge. -->
 Resolve #<Número da Issue>
 
 <!-- Busque preencher todas as seções abaixo. Se alguma não fizer sentido, informe que não se aplica (N/A) -->
@@ -12,7 +11,7 @@ Resolve #<Número da Issue>
 
 <!-- Apague os itens que não fizerem sentido -->
 ## Checklist
-- [ ] PR aberto contra a `develop`
+- [ ] PR aberto contra a `main`
 - [ ] Lint e formatação com `pre-commit run --all-files` (ruff e yamlfix, os mesmos da CI)
 - [ ] Testes unitários com `pytest`
 - [ ] Testes dbt dos modelos alterados com `cd dbt && ../env/bin/dbt test --project-dir . --profiles-dir . --select <modelos>+ && cd ..`
