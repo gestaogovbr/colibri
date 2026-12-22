@@ -7,7 +7,7 @@ import pytest
 from click.testing import CliRunner
 
 from cli import cli
-from ingestion.catmats import orquestracao
+from ingestion.catmats import aplicacao, orquestracao
 from ingestion.catmats.captura import ResultadoCaptura
 from ingestion.catmats.manifesto import Manifesto, ReferenciaAplicada
 from ingestion.catmats.snapshot import CABECALHO_ESPERADO
@@ -60,8 +60,8 @@ def preparar_cli(tmp_path):
     return invocar, artefatos, manifesto
 
 
-def test_cli_prepara_e_retoma_lote_sem_liberar_completude(preparar_cli, monkeypatch, tmp_path):
-    invocar, artefatos, manifesto = preparar_cli
+@pytest.fixture
+def capturas_catmat(monkeypatch):
     csv = (";".join(CABECALHO_ESPERADO) + "\n1;Grupo;10;Classe;101;PDM;1;Um;0012;;2026-12-15 10:00:00;True\n").encode()
     capturas = []
 
@@ -73,6 +73,13 @@ def test_cli_prepara_e_retoma_lote_sem_liberar_completude(preparar_cli, monkeypa
         )
 
     monkeypatch.setattr(orquestracao, "baixar_snapshot", capturar)
+
+    return capturas
+
+
+def test_cli_prepara_e_retoma_lote_sem_liberar_completude(preparar_cli, capturas_catmat, tmp_path):
+    invocar, artefatos, manifesto = preparar_cli
+
     primeira = invocar("local")
     assert primeira.exit_code == 0, primeira.output
     retomada = invocar("local")
@@ -80,7 +87,7 @@ def test_cli_prepara_e_retoma_lote_sem_liberar_completude(preparar_cli, monkeypa
 
     resultado = json.loads(primeira.output)
     assert json.loads(retomada.output) == resultado
-    assert len(capturas) == 1
+    assert len(capturas_catmat) == 1
     assert resultado["target"] == "local"
     assert resultado["situacao"] == "preparado"
     assert resultado["contagens"] == {"INSERT": 1, "UPDATE": 0, "DELETE": 0}
@@ -92,6 +99,25 @@ def test_cli_prepara_e_retoma_lote_sem_liberar_completude(preparar_cli, monkeypa
         lote = banco.consultar_lote(resultado["lote_id"])
         assert lote.estado == "preparado"
         assert banco.referencia_aplicada("catmat-cnbs", "local") == ReferenciaAplicada()
+
+    tentativa = CliRunner().invoke(
+        cli,
+        [
+            "pipeline",
+            "catmat-aplicar",
+            "--target",
+            "local",
+            "--profiles-dir",
+            str(tmp_path / "profiles"),
+            "--manifesto",
+            str(manifesto),
+            "--lote-id",
+            resultado["lote_id"],
+        ],
+    )
+    assert tentativa.exit_code != 0
+    assert "não está liberado para aplicação" in tentativa.output
+    assert not (tmp_path / "catmat.ducklake").exists()
 
 
 @pytest.mark.parametrize(
@@ -111,3 +137,68 @@ def test_cli_recusa_target_antes_da_preparacao(preparar_cli, monkeypatch, target
     assert mensagem in resultado.output
     assert not artefatos.parent.exists()
     assert not manifesto.exists()
+
+
+def test_cli_aplica_lote_liberado_sem_duplicar_eventos(preparar_cli, capturas_catmat, tmp_path):
+    invocar, _, manifesto = preparar_cli
+
+    # Preparar o lote
+    preparado = invocar("local")
+    assert preparado.exit_code == 0, preparado.output
+    lote_id = json.loads(preparado.output)["lote_id"]
+
+    # Liberar a completude
+    with Manifesto(manifesto) as banco:
+        banco.liberar_completude(
+            lote_id,
+            responsavel="fixture local",
+            justificativa="dados sintéticos controlados",
+        )
+        lote = banco.consultar_lote(lote_id)
+        assert lote.estado == "pronto"
+
+    argumentos = [
+        "pipeline",
+        "catmat-aplicar",
+        "--target",
+        "local",
+        "--profiles-dir",
+        str(tmp_path / "profiles"),
+        "--manifesto",
+        str(manifesto),
+        "--lote-id",
+        lote_id,
+    ]
+
+    catalogo = tmp_path / "catmat.ducklake"
+    dados = tmp_path / "lake"
+
+    # Aplicar e reaplicar o mesmo lote
+    for _ in range(2):
+        aplicada = CliRunner().invoke(cli, argumentos)
+        assert aplicada.exit_code == 0, aplicada.output
+
+        resultado = json.loads(aplicada.output)
+        assert resultado["target"] == "local"
+        assert resultado["lote_id"] == lote_id
+        assert resultado["geracao"] == 1
+        assert resultado["fotografia_id"] == lote.fotografia_candidata
+
+        assert catalogo.is_file()
+
+        # Verificar os eventos efetivamente persistidos
+        with aplicacao.abrir_catalogo_local(catalogo, dados) as con:
+            contagens = con.execute("""
+                SELECT
+                    (SELECT count(*) FROM lake.main_staging.catmats_eventos),
+                    (SELECT count(*) FROM lake.main_staging.catmats_lotes)
+            """).fetchone()
+
+        assert contagens == (1, 1)
+
+    # Conferir o estado final do manifesto
+    with Manifesto(manifesto) as banco:
+        assert banco.consultar_lote(lote_id).estado == "aplicado"
+        assert banco.referencia_aplicada("catmat-cnbs", "local") == ReferenciaAplicada(1, lote.fotografia_candidata)
+
+    assert len(capturas_catmat) == 1

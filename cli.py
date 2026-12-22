@@ -1666,6 +1666,50 @@ def catmat_preparar(target: str, profiles_dir: Path, artefatos: Path, manifesto:
     )
 
 
+@pipeline.command("catmat-aplicar")
+@click.option("--target", required=True, help="Nome explícito do target DuckLake local")
+@click.option(
+    "--profiles-dir",
+    type=click.Path(path_type=Path, file_okay=False, exists=True),
+    required=True,
+    help="Diretório com o profiles.yml local",
+)
+@click.option(
+    "--manifesto",
+    type=click.Path(path_type=Path, dir_okay=False, exists=True),
+    required=True,
+    help="Arquivo local do manifesto v3",
+)
+@click.option(
+    "--lote-id",
+    required=True,
+    help="Identificador do lote liberado para aplicação",
+)
+def catmat_aplicar(target: str, profiles_dir: Path, manifesto: Path, lote_id: str):
+    """Aplicar um lote CATMAT liberado em DuckLake local."""
+    from ingestion.catmats.aplicacao import aplicar_lote_do_target_local
+
+    try:
+        referencia = aplicar_lote_do_target_local(
+            manifesto,
+            pasta_profiles=profiles_dir,
+            target=target,
+            lote_id=lote_id,
+            fonte="catmat-cnbs",
+        )
+
+    except (ValueError, OSError) as erro:
+        raise click.ClickException(str(erro)) from erro
+
+    resultado = {
+        "target": target,
+        "lote_id": lote_id,
+        "geracao": referencia.geracao,
+        "fotografia_id": referencia.fotografia_id,
+    }
+    click.echo(json.dumps(resultado, indent=2, ensure_ascii=False))
+
+
 @pipeline.command("backup")
 @click.argument("pipeline", type=click.Choice(list(TAGS_PIPELINES)))
 @_opcoes_backup

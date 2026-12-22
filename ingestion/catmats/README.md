@@ -444,6 +444,43 @@ python -m pytest -q tests/catmats/test_aplicacao.py
 python -m pytest -q tests/catmats
 ~~~
 
+### Aplicação incremental pela CLI
+
+Após preparar o lote com `catmat-preparar`, revise o diagnóstico
+de completude antes de autorizar sua aplicação.
+
+A decisão de completude deve ser registrada explicitamente no
+manifesto, com responsável e justificativa:
+
+```python
+from pathlib import Path
+from ingestion.catmats.manifesto import Manifesto
+
+with Manifesto(Path("dados/catmat-local/manifesto.duckdb")) as banco:
+    banco.liberar_completude(
+        "ID_DO_LOTE",
+        responsavel="RESPONSAVEL",
+        justificativa="JUSTIFICATIVA_DA_LIBERACAO",
+    )
+```
+
+Após a liberação, execute:
+
+```bash
+colibri pipeline catmat-aplicar \
+  --target local \
+  --profiles-dir dados/catmat-local \
+  --manifesto dados/catmat-local/manifesto.duckdb \
+  --lote-id ID_DO_LOTE
+```
+
+O comando retorna um JSON com o target, o ID do lote,
+a geração e o identificador da fotografia aplicada.
+
+Lotes não liberados são rejeitados. A reaplicação de um lote
+já confirmado no mesmo catálogo não duplica eventos.
+A operação permanece restrita a targets DuckLake locais.
+
 ### Demonstração reproduzível
 
 A partir da raiz do repositório, com DuckLake e os pacotes do dbt já
