@@ -133,6 +133,11 @@ python $SCRIPTS/gerar_linhagem.py \
   depois do clique, com a página já rolada até o grafo.
 - O pipeline de cada modelo vem do `MODELOS_DBT` de `ingestion/<pipeline>/pipeline.py`; o
   script avisa quais modelos nenhum pipeline roda.
+- Os modelos que não estão no catálogo do `--target` ficam com os tipos que já tinham no
+  arquivo de `--saida`: basta ter no catálogo local o pipeline que mudou.
+- O CI compara o grafo com o código (`--conferir docs/pipelines/_linhagem.qmd`) e avisa, sem
+  falhar, se os modelos, os `ref()` ou os pipelines mudaram. Mudança só nas colunas não gera
+  aviso.
 - Confira numa captura de tela com um clique simulado: acrescente, numa cópia do HTML, um
   `<script>` que dispare `click` no nó (`[aria-label=<modelo>]`) e use
   `--virtual-time-budget=3000`. As 4 colunas do grafo devem caber a 1440 px de largura.

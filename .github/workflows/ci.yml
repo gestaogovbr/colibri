@@ -28,3 +28,7 @@ jobs:
         run: pre-commit run --all-files --show-diff-on-failure
       - name: Testes (pytest)
         run: pytest
+      - name: Avisar se o grafo de linhagem do livro está desatualizado
+        run: >-
+          python .claude/skills/documentar-pipeline/scripts/gerar_linhagem.py
+          --conferir docs/pipelines/_linhagem.qmd

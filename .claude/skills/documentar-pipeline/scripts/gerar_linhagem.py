@@ -14,11 +14,17 @@ Uso, de dentro do repositório:
         --saida docs/pipelines/_linhagem.qmd
 
 Com --target, os tipos das colunas vêm do catálogo local desse target (só leitura), como
-no gerar_dicionario.py. Cada modelo ganha um link para a sua seção no dicionário de dados
+no gerar_dicionario.py. Os modelos que não estão nesse catálogo ficam com os tipos que já
+tinham no arquivo de --saida. Cada modelo ganha um link para a sua seção no dicionário de dados
 do capítulo do pipeline que o roda (docs/pipelines/<pipeline>.qmd), quando ele existe.
 
 O arquivo começa com _ para o Quarto não o renderizar como página: inclua-o num capítulo
 com {{< include _linhagem.qmd >}}. Não edite à mão: gere de novo quando os modelos mudarem.
+
+Com --conferir no lugar de --saida, só compara o grafo já gerado com o código e avisa se os
+modelos, os ref() ou os pipelines mudaram. Não lê o catálogo; é o que o CI roda:
+
+    ... gerar_linhagem.py --conferir docs/pipelines/_linhagem.qmd
 """
 
 import argparse
@@ -116,6 +122,20 @@ def ler_pipelines(ref: str, modelos: dict) -> None:
                 modelos[nome].setdefault("pipelines", []).append(partes[1].replace("_", "-"))
 
 
+def completar_tipos(tipos: dict, grafo_anterior: dict) -> dict:
+    """Para os modelos que não estão no catálogo lido, mantém os tipos do grafo anterior. Assim, quem
+    só tem o próprio pipeline no catálogo (ou nenhum catálogo) não apaga os tipos dos outros"""
+    no_catalogo = {t for t, _ in tipos}
+    mantidos = {
+        (nome, c["nome"]): c["tipo"]
+        for nome, m in grafo_anterior.items()
+        if nome not in no_catalogo
+        for c in m.get("colunas") or []
+        if c.get("tipo")
+    }
+    return mantidos | tipos
+
+
 def anotar_colunas(modelos: dict, tipos: dict) -> None:
     """Tipo e ícone de cada coluna; sem colunas no YAML, usa as do catálogo"""
     for nome, m in modelos.items():
@@ -197,6 +217,40 @@ def posicionar(modelos: dict) -> None:
     }
 
 
+def ler_grafo(conteudo: str) -> dict[str, dict]:
+    """Modelos gravados num _linhagem.qmd"""
+    m = re.search(r'id="lin-dados">(.*?)</script>', conteudo, re.DOTALL)
+    if not m:
+        raise SystemExit("O arquivo não tem os dados do grafo (id lin-dados): gere-o de novo.")
+    return json.loads(m.group(1))["modelos"]
+
+
+def diferencas(no_grafo: dict, no_codigo: dict) -> list[str]:
+    """O que mudou no código depois que o grafo foi gerado: modelos, ref() e pipelines"""
+    saida = [f"{n}: falta no grafo" for n in sorted(no_codigo.keys() - no_grafo.keys())]
+    saida += [f"{n}: não existe mais no código" for n in sorted(no_grafo.keys() - no_codigo.keys())]
+    for n in sorted(no_grafo.keys() & no_codigo.keys()):
+        for campo, rotulo in (("refs", "ref()"), ("pipelines", "pipeline")):
+            antes, agora = (sorted(m[n].get(campo) or []) for m in (no_grafo, no_codigo))
+            if antes != agora:
+                saida.append(f"{n}: {rotulo} no grafo: {antes or 'nenhum'}; no código: {agora or 'nenhum'}")
+    return saida
+
+
+def conferir(caminho: str, no_codigo: dict) -> None:
+    """Avisa, sem falhar, se o grafo está desatualizado; no GitHub Actions, com uma anotação"""
+    with open(caminho, encoding="utf-8") as f:
+        mudancas = diferencas(ler_grafo(f.read()), no_codigo)
+    if not mudancas:
+        print("O grafo de linhagem está de acordo com o código.")
+        return
+    print("\n".join(mudancas))
+    aviso = f"O grafo de linhagem está desatualizado ({len(mudancas)} diferença(s)): rode o gerar_linhagem.py."
+    if os.environ.get("GITHUB_ACTIONS"):
+        aviso = f"::warning file={os.path.relpath(caminho)}::{aviso}"
+    print(aviso)
+
+
 # bloco HTML (estilo, figura e JavaScript) com __DADOS__ e __REF__ a substituir
 MODELO_HTML = os.path.join(os.path.dirname(os.path.abspath(__file__)), "linhagem_modelo.html")
 
@@ -204,7 +258,9 @@ MODELO_HTML = os.path.join(os.path.dirname(os.path.abspath(__file__)), "linhagem
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--ref-codigo", default="HEAD", help="ref do git com os modelos (padrão: HEAD)")
-    p.add_argument("--saida", required=True, help="arquivo .qmd parcial a gravar")
+    acao = p.add_mutually_exclusive_group(required=True)
+    acao.add_argument("--saida", help="arquivo .qmd parcial a gravar")
+    acao.add_argument("--conferir", metavar="ARQUIVO", help="só avisa se este .qmd está desatualizado")
     p.add_argument("--target", default=None, help="target do dbt de onde ler os tipos das colunas (opcional)")
     p.add_argument(
         "--pasta-codigo",
@@ -217,7 +273,7 @@ def main() -> int:
         help="prefixo dos links para os capítulos (padrão: relativo, de docs/pipelines/)",
     )
     a = p.parse_args()
-    a.saida = os.path.abspath(a.saida)
+    arquivo = os.path.abspath(a.saida or a.conferir)
     a.pasta_codigo = os.path.abspath(a.pasta_codigo)
     os.chdir(git("rev-parse", "--show-toplevel").strip())
 
@@ -226,7 +282,14 @@ def main() -> int:
         print(f"Nenhum modelo em dbt/modelos/ no ref {a.ref_codigo}.", file=sys.stderr)
         return 1
     ler_pipelines(a.ref_codigo, modelos)
-    anotar_colunas(modelos, tipos_do_catalogo(a.target, a.pasta_codigo) if a.target else {})
+    if a.conferir:
+        conferir(arquivo, modelos)
+        return 0
+    tipos = tipos_do_catalogo(a.target, a.pasta_codigo) if a.target else {}
+    if os.path.isfile(arquivo):
+        with open(arquivo, encoding="utf-8") as f:
+            tipos = completar_tipos(tipos, ler_grafo(f.read()))
+    anotar_colunas(modelos, tipos)
     anotar_links(modelos, a.base_links)
     posicionar(modelos)
     dim = modelos.pop("_dimensoes")
@@ -237,16 +300,19 @@ def main() -> int:
         "no": {"largura": LARGURA_NO, "altura": ALTURA_NO, "passo": PASSO_COLUNA},
     }
     json_dados = json.dumps(dados, ensure_ascii=False).replace("</", "<\\/")
-    with open(a.saida, "w", encoding="utf-8") as f:
+    with open(arquivo, "w", encoding="utf-8") as f:
         with open(MODELO_HTML, encoding="utf-8") as m:
             ref = f"{a.ref_codigo} (commit {commit_do_codigo(a.ref_codigo)})"
             f.write(m.read().replace("__DADOS__", json_dados).replace("__REF__", ref))
 
     arestas = sum(len([r for r in m["refs"] if r in modelos]) for m in modelos.values())
     sem_pipeline = sorted(n for n, m in modelos.items() if not m.get("pipelines"))
-    print(f"{len(modelos)} modelos, {arestas} referências, {dim['colunas']} colunas em {a.saida}")
+    print(f"{len(modelos)} modelos, {arestas} referências, {dim['colunas']} colunas em {arquivo}")
     com_link = sum(1 for m in modelos.values() if m.get("link"))
     print(f"{com_link} modelo(s) com link para o dicionário de um capítulo")
+    sem_tipo = sorted(n for n, m in modelos.items() if not any(c["tipo"] for c in m["colunas"]))
+    if sem_tipo:
+        print("Modelos sem os tipos das colunas (rode-os e use --target): " + ", ".join(sem_tipo))
     if sem_pipeline:
         print("Modelos que nenhum pipeline roda: " + ", ".join(sem_pipeline))
     return 0
