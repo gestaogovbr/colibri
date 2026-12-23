@@ -174,11 +174,20 @@ class PreparacaoObservada:
 class Manifesto:
     """Banco dedicado ao manifesto CATMAT. Use uma instância por vez como escritor."""
 
-    def __init__(self, caminho: Path) -> None:
+    def __init__(
+        self,
+        caminho: Path,
+        *,
+        permitir_criacao: bool = True,
+    ) -> None:
+        if not permitir_criacao and not caminho.is_file():
+            raise ValueError(f"Manifesto CATMAT não encontrado: {caminho}")
+
         self._conexao = duckdb.connect(str(caminho.absolute()))
+
         try:
             self._conexao.execute("SET TimeZone = 'UTC'")
-            self._inicializar()
+            self._inicializar(permitir_criacao=permitir_criacao)
         except BaseException:
             self._conexao.close()
             raise
@@ -202,27 +211,44 @@ class Manifesto:
                 erro.add_note(f"Falha no rollback do manifesto CATMAT: {falha}")
             raise
 
-    def _inicializar(self) -> None:
+    def _inicializar(
+        self,
+        *,
+        permitir_criacao: bool = True,
+    ) -> None:
         with self._transacao():
             objetos = self._conexao.execute("""
                 SELECT table_name FROM information_schema.tables
                 WHERE table_schema = 'main' AND table_catalog = current_database()
             """).fetchall()
+
             tabelas = {nome for (nome,) in objetos}
+
             if not tabelas:
+                if not permitir_criacao:
+                    raise ValueError("Manifesto CATMAT não inicializado")
+
                 self._conexao.execute(_ESQUEMA)
                 self._conexao.execute(_ESQUEMA_LOTES)
                 self._conexao.execute(_ESQUEMA_PREPARACOES)
-                self._conexao.execute("INSERT INTO manifesto_meta VALUES (true, ?)", [VERSAO_ESQUEMA])
+                self._conexao.execute(
+                    "INSERT INTO manifesto_meta VALUES (true, ?)",
+                    [VERSAO_ESQUEMA],
+                )
+
             elif tabelas in (_TABELAS, _TABELAS - {"preparacoes"}):
                 versao = self._conexao.execute("SELECT versao FROM manifesto_meta").fetchone()
+
                 if versao == (1,) and "preparacoes" not in tabelas:
                     self._conexao.execute(_ESQUEMA_PREPARACOES)
                     self._migrar_lotes()
+
                 elif versao == (2,) and tabelas == _TABELAS:
                     self._migrar_lotes()
+
                 elif versao != (VERSAO_ESQUEMA,) or tabelas != _TABELAS:
                     raise ValueError(f"Versão de esquema do manifesto incompatível: {versao}")
+
             else:
                 raise ValueError("Estrutura do banco DuckDB incompatível com o manifesto CATMAT")
 

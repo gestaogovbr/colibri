@@ -1527,6 +1527,84 @@ def manutencao(dias: int, dry_run: bool, bucket: str, segredo: str):
     console.print(f"[{VERDE}]+[/] Catálogo sincronizado de volta para o bucket")
 
 
+@pipeline.command("catmat-liberar")
+@click.option(
+    "--manifesto",
+    type=click.Path(
+        path_type=Path,
+        dir_okay=False,
+        exists=True,
+    ),
+    required=True,
+    help="Arquivo local do manifesto v3",
+)
+@click.option(
+    "--lote-id",
+    required=True,
+    help="Identificador do lote preparado",
+)
+@click.option(
+    "--responsavel",
+    required=True,
+    help="Responsável pela decisão de completude",
+)
+@click.option(
+    "--justificativa",
+    required=True,
+    help="Justificativa para liberar o lote",
+)
+def catmat_liberar(
+    manifesto: Path,
+    lote_id: str,
+    responsavel: str,
+    justificativa: str,
+):
+    """Registrar a liberação de completude de um lote CATMAT."""
+    import duckdb
+
+    from ingestion.catmats.manifesto import Manifesto
+
+    if not lote_id.strip():
+        raise click.BadParameter(
+            "Informe um identificador de lote não vazio.",
+            param_hint="--lote-id",
+        )
+
+    if not responsavel.strip():
+        raise click.BadParameter(
+            "Informe um responsável não vazio.",
+            param_hint="--responsavel",
+        )
+
+    if not justificativa.strip():
+        raise click.BadParameter(
+            "Informe uma justificativa não vazia.",
+            param_hint="--justificativa",
+        )
+
+    try:
+        with Manifesto(manifesto, permitir_criacao=False) as banco:
+            lote = banco.liberar_completude(lote_id=lote_id, responsavel=responsavel, justificativa=justificativa)
+
+        resultado = {
+            "lote_id": lote_id,
+            "estado": lote.estado,
+            "responsavel": responsavel,
+            "justificativa": justificativa,
+        }
+
+        click.echo(
+            json.dumps(
+                resultado,
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
+
+    except (ValueError, OSError, duckdb.Error) as erro:
+        raise click.ClickException(str(erro)) from erro
+
+
 @pipeline.command("run")
 @click.option(
     "--apenas",
