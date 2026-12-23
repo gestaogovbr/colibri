@@ -33,6 +33,7 @@ worktree, chame os scripts pelo caminho do clone principal ou passe `--pasta-cod
 | Script | O que faz |
 |---|---|
 | `gerar_dicionario.py` | gera o dicionário de dados (`_<fonte>-dicionario.qmd`) a partir dos `.yml` do dbt e, com `--target`, dos tipos do catálogo |
+| `gerar_linhagem.py` | gera o grafo interativo de linhagem de todos os modelos (`_linhagem.qmd`), para o capítulo `pipelines/linhagem.qmd` |
 | `verificar_mencoes.py` | confere se portal, README e livro citam modelos e colunas que existem no código |
 | `testar_consultas.py` | roda, só para leitura, cada `colibri lake query "..."` da página e mostra a saída |
 | `marcar_alteracoes.py` | põe na página renderizada uma caixa de seleção que marca o que o PR mudou em relação à página publicada |
@@ -53,6 +54,7 @@ worktree, chame os scripts pelo caminho do clone principal ou passe `--pasta-cod
   ```yaml
       - part: Pipelines
         chapters:
+          - pipelines/linhagem.qmd
           - pipelines/ncm.qmd
           - pipelines/<nome>.qmd
   ```
@@ -107,6 +109,40 @@ python $SCRIPTS/gerar_dicionario.py \
   sair errada, corrija o `.yml` do dbt (no PR do código) e gere de novo.
 - O script escapa `|`, `"`, `--`, `*`, `<`, `>`, `[`, `]` das descrições: sem isso o Pandoc
   quebra a tabela, troca `--vars` por travessão e vira aspas ao contrário.
+
+### Linhagem dos modelos
+
+O capítulo `docs/pipelines/linhagem.qmd`, o primeiro da parte Pipelines, mostra o grafo de
+todos os modelos. Gere de novo o `_linhagem.qmd` sempre que um pipeline ganhar ou perder
+modelos, colunas ou `ref()`, e depois de criar o capítulo de um pipeline (o grafo só põe o
+link para o dicionário de quem já tem capítulo):
+
+```bash
+python $SCRIPTS/gerar_linhagem.py \
+  --saida docs/pipelines/_linhagem.qmd --target dev
+```
+
+- Cada modelo aberto no grafo mostra as colunas do YAML (sem colunas no YAML, as do
+  catálogo), com o ícone do tipo; o tipo e a descrição aparecem ao passar o mouse.
+- O link vai para `<pipeline>.html#<modelo>`: a âncora que o `gerar_dicionario.py` põe no
+  título de cada modelo do dicionário. Por isso o capítulo do pipeline precisa ter o
+  dicionário gerado pelo script.
+- Ao abrir ou fechar um modelo, o nó clicado fica no mesmo ponto da tela (o grafo rola para
+  compensar o deslocamento), para o leitor não se perder. Ao mexer no
+  `linhagem_modelo.html`, confira isso medindo `getBoundingClientRect().top` do nó antes e
+  depois do clique, com a página já rolada até o grafo.
+- O pipeline de cada modelo vem do `MODELOS_DBT` de `ingestion/<pipeline>/pipeline.py`; o
+  script avisa quais modelos nenhum pipeline roda.
+- Os modelos que não estão no catálogo do `--target` ficam com os tipos que já tinham no
+  arquivo de `--saida`: basta ter no catálogo local o pipeline que mudou.
+- O CI compara o grafo com o código (`--conferir docs/pipelines/_linhagem.qmd`) e avisa, sem
+  falhar, se os modelos, os `ref()` ou os pipelines mudaram. Mudança só nas colunas não gera
+  aviso.
+- Confira numa captura de tela com um clique simulado: acrescente, numa cópia do HTML, um
+  `<script>` que dispare `click` no nó (`[aria-label=<modelo>]`) e use
+  `--virtual-time-budget=3000`. As 4 colunas do grafo devem caber a 1440 px de largura.
+- Na prévia como artefato, troque nos links do `_linhagem.qmd` o `<pipeline>.html#` pela URL
+  da prévia do capítulo do pipeline.
 
 ## 5. Consultas SQL
 
@@ -166,6 +202,14 @@ na URL não rolam a página; para achar as seções, procure o quadradinho verde
 - Tabelas sem colunas espremidas, callouts com título, ícones de tipo aparecendo.
 
 ## 8. Publicar
+
+Cada capítulo de `docs/pipelines/` sai com um carimbo de versão logo abaixo do título, posto
+pelo filtro `docs/filtros/versao-capitulo.lua` na hora do render. O carimbo diz a data e o
+commit da última alteração do capítulo (o `.qmd` e os arquivos que ele inclui) e o commit do
+código de que o dicionário ou o grafo foram gerados: o último que mexeu em `dbt/` ou
+`ingestion/`. Esse segundo commit vem do comentário que `gerar_dicionario.py` e
+`gerar_linhagem.py` escrevem no topo do arquivo gerado: faça o commit do código e só então
+gere de novo. Se o carimbo disser "com alterações ainda não commitadas", falta um commit.
 
 1. Faça o commit (mensagem em português, no imperativo, sem `Co-Authored-By` do Claude).
    Não commite `docs/_book`. Nunca pule os hooks do pre-commit.

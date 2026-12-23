@@ -1,0 +1,336 @@
+```{=html}
+<!-- Gerado por .claude/skills/documentar-pipeline/scripts/gerar_linhagem.py a partir de __REF__.
+     Não edite à mão: gere de novo. -->
+<style>
+/* paleta do Colibri (site/assets/portal.css): camadas e destaques na paleta de gráficos, validada para
+   daltonismo (--g1 a --g5); neutros e link da paleta da marca */
+.linhagem{--stg:#1F6FC5;--int:#00A37A;--mrt:#B4472E;--ant:#5C646B;--suc:#5C646B;--outros:#8A939B;
+  --tinta:#3A3F44;--cinza:#5C646B;--borda:#DADDE0;--fundo-2:#F4F5F6;--link:#1A5FAA;--selecao:#FEF4D9;
+  font-size:.92rem;margin:1rem 0;display:block}
+.linhagem .lin-barra{display:flex;flex-wrap:wrap;gap:.4rem 1rem;align-items:center;margin-bottom:.5rem}
+.linhagem .lin-barra label{display:flex;gap:.4rem;align-items:center;margin:0}
+.linhagem select,.linhagem .lin-barra button{font:inherit;padding:.2rem .5rem;border:1px solid var(--borda);
+  border-radius:6px;background:#fff}
+.linhagem .lin-legenda{display:flex;gap:.8rem;flex-wrap:wrap;color:var(--cinza)}
+.linhagem .lin-legenda span::before{content:"";display:inline-block;width:.8em;height:.8em;border-radius:2px;
+  margin-right:.3em;vertical-align:-.05em;background:var(--c)}
+.linhagem .lin-painel{border:1px solid var(--borda);border-radius:8px;padding:.55rem .8rem;background:#fff;
+  min-height:5.6rem;margin-bottom:.5rem}
+.linhagem .lin-painel .titulo{display:flex;flex-wrap:wrap;gap:.2rem .7rem;align-items:baseline}
+.linhagem .lin-painel .titulo strong{font-family:SFMono-Regular,Menlo,Consolas,monospace;font-size:.95rem}
+.linhagem .lin-painel .meta{color:var(--cinza);font-size:.82rem}
+.linhagem .lin-painel p{font-size:.84rem;margin:.25rem 0;color:var(--tinta);display:-webkit-box;
+  -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.linhagem .lin-painel .rel{display:flex;flex-wrap:wrap;gap:.25rem .4rem;align-items:center;font-size:.82rem;
+  margin-top:.25rem}
+.linhagem .lin-painel .rel b{font-weight:600;color:var(--cinza);margin-right:.1rem}
+.linhagem .lin-painel .rel button{border:1px solid var(--borda);border-radius:999px;background:var(--fundo-2);
+  padding:0 .5rem;cursor:pointer;font-family:SFMono-Regular,Menlo,Consolas,monospace;font-size:.75rem;
+  border-left:3px solid var(--c)}
+.linhagem .lin-painel .rel small{color:var(--cinza)}
+.linhagem .lin-grafo{overflow:auto;border:1px solid var(--borda);border-radius:8px;background:var(--fundo-2);
+  max-height:85vh}
+.linhagem svg{display:block}
+.linhagem .no{cursor:pointer}
+.linhagem .no .caixa{fill:#fff;stroke:var(--c);stroke-width:1.5}
+.linhagem .no .faixa{fill:var(--c)}
+.linhagem .no text{fill:var(--tinta);font-family:SFMono-Regular,Menlo,Consolas,monospace;font-size:10px}
+.linhagem .no text.sub{font-family:"Source Sans 3",system-ui,sans-serif;font-size:9.5px;fill:var(--cinza)}
+.linhagem .no:focus{outline:none}
+.linhagem .no:focus .caixa,.linhagem .no:hover .caixa{stroke-width:2.5}
+.linhagem .no .coluna text.nome{font-size:9.5px}
+.linhagem .no .coluna text.icone{font-family:bootstrap-icons;font-size:10px;fill:var(--int)}
+.linhagem .no .coluna:hover rect{fill:var(--fundo-2)}
+.linhagem .no .coluna rect{fill:transparent}
+.linhagem .no a text{fill:var(--link);font-family:"Source Sans 3",system-ui,sans-serif;font-size:10px;
+  text-decoration:underline}
+.linhagem .no .sem-link{font-family:"Source Sans 3",system-ui,sans-serif;font-size:9.5px;fill:var(--cinza)}
+.linhagem .no .divisa{stroke:var(--borda)}
+.linhagem .aresta{fill:none;stroke:var(--outros);stroke-width:1.3}
+.linhagem .col{font-size:11px;fill:var(--cinza);font-weight:600}
+.linhagem.sel .no,.linhagem.sel .aresta{opacity:.18}
+.linhagem.sel .no.ativo,.linhagem.sel .no.ant,.linhagem.sel .no.suc{opacity:1}
+.linhagem.sel .aresta.ant,.linhagem.sel .aresta.suc{opacity:1;stroke-width:2}
+.linhagem .aresta.ant{stroke:var(--ant);marker-end:url(#lin-seta-ant)}
+.linhagem .aresta.suc{stroke:var(--suc);marker-end:url(#lin-seta-suc)}
+.linhagem .no.ativo .caixa{stroke-width:3}
+.linhagem .no.ativo .cabeca{fill:var(--selecao)}
+#lin-dica{position:absolute;left:-9999px;top:0}
+</style>
+<div class="column-screen-inset-right">
+<figure class="linhagem" id="linhagem">
+<div class="lin-barra">
+  <label>Destacar o pipeline <select id="lin-pipeline"><option value="">todos</option></select></label>
+  <button type="button" id="lin-limpar">Limpar seleção</button>
+  <span class="lin-legenda"><span style="--c:var(--stg)">staging</span><span style="--c:var(--int)">intermediate</span><span style="--c:var(--mrt)">marts</span></span>
+</div>
+<div class="lin-painel" id="lin-painel" aria-live="polite"></div>
+<div class="lin-grafo"><svg id="lin-svg" role="img" aria-label="Grafo de linhagem dos modelos dbt do Colibri: cada seta vai de um modelo para o modelo que o lê."></svg></div>
+<figcaption>Linhagem dos modelos dbt: cada seta vai do modelo lido para o modelo que o lê com <code>ref()</code>. Clique num modelo para abrir as colunas dele (passe o mouse sobre uma coluna para ver o tipo e a descrição) e destacar, em cinza, os antecessores e os sucessores dele.</figcaption>
+</figure>
+</div>
+<span class="lin-dica" id="lin-dica" aria-hidden="true"></span>
+<script type="application/json" id="lin-dados">__DADOS__</script>
+<script>
+{
+  const D = JSON.parse(document.getElementById('lin-dados').textContent);
+  const fig = document.getElementById('linhagem');
+  const svg = document.getElementById('lin-svg');
+  const painel = document.getElementById('lin-painel');
+  const NS = 'http://www.w3.org/2000/svg';
+  const W = D.no.largura, H = D.no.altura, LINHA = 15, TOPO = 22;
+  const cor = {staging: 'var(--stg)', intermediate: 'var(--int)', marts: 'var(--mrt)'};
+  const nomes = Object.keys(D.modelos).sort();
+  const antes = {}, depois = {};
+  nomes.forEach(n => { antes[n] = D.modelos[n].refs.filter(r => r in D.modelos); depois[n] = []; });
+  nomes.forEach(n => antes[n].forEach(r => depois[r].push(n)));
+
+  // caractere de cada ícone, lido do CSS do Bootstrap Icons que o Quarto carrega
+  const dica = document.getElementById('lin-dica');
+  const glifos = {};
+  const glifo = classe => {
+    if (!(classe in glifos)) {
+      const i = document.createElement('i');
+      i.className = 'bi ' + classe;
+      dica.replaceChildren(i);
+      const c = getComputedStyle(i, '::before').content;
+      glifos[classe] = c && c !== 'none' && c !== 'normal' ? c.replace(/^["']|["']$/g, '') : '•';
+      dica.replaceChildren();
+    }
+    return glifos[classe];
+  };
+
+  const el = (tag, attrs, pai) => {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (pai) pai.appendChild(e);
+    return e;
+  };
+
+  const defs = el('defs', {}, svg);
+  [['lin-seta', '--outros'], ['lin-seta-ant', '--ant'], ['lin-seta-suc', '--suc']].forEach(([id, c]) => {
+    const mk = el('marker', {id, viewBox: '0 0 8 8', refX: 2, refY: 4, markerWidth: 7, markerHeight: 7,
+      orient: 'auto'}, defs);
+    el('path', {d: 'M0,0 L8,4 L0,8 z', fill: getComputedStyle(fig).getPropertyValue(c).trim()}, mk);
+  });
+  for (let c = 0; c < D.dim.colunas; c++) {
+    const t = el('text', {x: 14 + c * D.no.passo + W / 2, y: 18, 'text-anchor': 'middle', class: 'col'}, svg);
+    t.textContent = c === 0 ? 'leem as fontes' : `${c} ${c === 1 ? 'nível' : 'níveis'} abaixo`;
+  }
+  const gA = el('g', {}, svg);
+  const arestas = [];
+  nomes.forEach(n => antes[n].forEach(r => arestas.push({de: r, para: n,
+    p: el('path', {class: 'aresta', 'marker-end': 'url(#lin-seta)'}, gA)})));
+
+  const y = {}, nos = {};
+  let aberto = null;
+
+  const subtitulo = m => {
+    const s = [m.materializacao];
+    if (m.leituras.length) s.push('lê ' + m.leituras.join(', '));
+    s.push(m.pipelines ? 'pipeline ' + m.pipelines.join(', ') : 'sem pipeline');
+    return s.join(' · ');
+  };
+
+  nomes.forEach(n => {
+    const m = D.modelos[n];
+    const g = el('g', {class: 'no', tabindex: 0, role: 'button', 'aria-label': n, style: `--c:${cor[m.camada]}`}, svg);
+    el('rect', {width: W, height: H, rx: 6, class: 'caixa'}, g);
+    el('rect', {x: 1, y: 1, width: W - 2, height: H - 2, rx: 5, class: 'cabeca', fill: 'transparent'}, g);
+    el('rect', {width: 5, height: H, rx: 2, class: 'faixa'}, g);
+    el('text', {x: 11, y: 15}, g).textContent = n;
+    el('text', {x: 11, y: 29, class: 'sub'}, g).textContent = subtitulo(m);
+    el('title', {}, g).textContent = m.descricao || n;
+    g.addEventListener('click', e => { if (!e.target.closest('a, .extra')) selecionar(n); });
+    g.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selecionar(n); }
+    });
+    nos[n] = g;
+  });
+
+  // abre o nó: link para o dicionário e uma linha por coluna, com ícone e dica
+  const abrir = n => {
+    const m = D.modelos[n], g = nos[n];
+    const extra = el('g', {class: 'extra'}, g);
+    let yy = H + 4;
+    el('line', {x1: 8, x2: W - 8, y1: H, y2: H, class: 'divisa'}, extra);
+    if (m.link) {
+      const a = el('a', {href: m.link}, extra);
+      el('text', {x: 11, y: yy + 11}, a).textContent = `Dicionário de dados no capítulo ${m.capitulo} ↗`;
+    } else {
+      el('text', {x: 11, y: yy + 11, class: 'sem-link'}, extra).textContent =
+        m.pipelines ? 'O capítulo deste pipeline ainda não tem dicionário' : 'Nenhum pipeline roda este modelo';
+    }
+    yy += 18;
+    if (!m.colunas.length) {
+      el('text', {x: 11, y: yy + 11, class: 'sem-link'}, extra).textContent = 'Sem colunas documentadas';
+      yy += LINHA;
+    }
+    m.colunas.forEach(c => {
+      const linha = el('g', {class: 'coluna', transform: `translate(0,${yy})`}, extra);
+      el('rect', {x: 6, y: 0, width: W - 12, height: LINHA, rx: 3}, linha);
+      el('text', {x: 12, y: 11, class: 'icone'}, linha).textContent = glifo(c.icone);
+      el('text', {x: 28, y: 11, class: 'nome'}, linha).textContent = c.nome;
+      el('title', {}, linha).textContent =
+        `${c.nome}: ${c.tipo || 'tipo não lido do catálogo'} (${c.rotulo})` + (c.descricao ? `\n${c.descricao}` : '');
+      yy += LINHA;
+    });
+    const altura = yy + 6;
+    g.querySelector('.caixa').setAttribute('height', altura);
+    g.querySelector('.faixa').setAttribute('height', altura);
+    return altura;
+  };
+  const fechar = n => {
+    const g = nos[n];
+    g.querySelector('.extra')?.remove();
+    g.querySelector('.caixa').setAttribute('height', H);
+    g.querySelector('.faixa').setAttribute('height', H);
+  };
+
+  // posições: o nó aberto empurra para baixo os nós abaixo dele, na mesma coluna
+  const desenhar = alturaAberto => {
+    const m0 = aberto && D.modelos[aberto];
+    const deslocar = aberto ? alturaAberto - H : 0;
+    let fundo = D.dim.altura;
+    nomes.forEach(n => {
+      const m = D.modelos[n];
+      y[n] = m.y + (aberto && m.x === m0.x && m.y > m0.y ? deslocar : 0);
+      nos[n].setAttribute('transform', `translate(${m.x},${y[n]})`);
+      fundo = Math.max(fundo, y[n] + (n === aberto ? alturaAberto : H) + 14);
+    });
+    arestas.forEach(a => {
+      const x1 = D.modelos[a.de].x + W, y1 = y[a.de] + H / 2;
+      const x2 = D.modelos[a.para].x, y2 = y[a.para] + H / 2, mx = (x1 + x2) / 2;
+      a.p.setAttribute('d', `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2 - 6},${y2}`);
+    });
+    svg.setAttribute('viewBox', `0 0 ${D.dim.largura} ${fundo}`);
+    svg.setAttribute('width', D.dim.largura);
+    svg.setAttribute('height', fundo);
+  };
+
+  const fecho = (n, viz) => {
+    const dist = new Map(), fila = [[n, 0]];
+    while (fila.length) {
+      const [x, d] = fila.shift();
+      for (const v of viz[x]) if (!dist.has(v)) { dist.set(v, d + 1); fila.push([v, d + 1]); }
+    }
+    return dist;
+  };
+
+  const chips = (rotulo, dist) => {
+    const div = document.createElement('div');
+    div.className = 'rel';
+    const b = document.createElement('b');
+    b.textContent = `${rotulo} (${dist.size}):`;
+    div.append(b);
+    if (!dist.size) { const s = document.createElement('small'); s.textContent = 'nenhum'; div.append(s); }
+    [...dist].sort((a, c) => a[1] - c[1] || a[0].localeCompare(c[0])).forEach(([v, d]) => {
+      const bt = document.createElement('button');
+      bt.type = 'button';
+      bt.style.setProperty('--c', cor[D.modelos[v].camada]);
+      bt.textContent = v;
+      bt.title = d === 1 ? 'direto' : `${d} níveis`;
+      bt.addEventListener('click', () => selecionar(v, true));
+      div.append(bt);
+    });
+    return div;
+  };
+
+  const vazio = () => {
+    const p = document.createElement('p');
+    p.textContent = `${nomes.length} modelos e ${arestas.length} referências entre eles. Clique num modelo para ` +
+      'abrir as colunas dele e ver aqui os antecessores (os modelos que ele lê, direta ou indiretamente) ' +
+      'e os sucessores (os que o leem).';
+    painel.replaceChildren(p);
+  };
+
+  // depois de abrir ou fechar, devolve o nó clicado ao mesmo ponto da tela (sob o mouse):
+  // rola primeiro a caixa do grafo e, o que faltar, a página
+  const caixaGrafo = svg.parentElement;
+  const manter = (n, topoAntes) => {
+    const delta = nos[n].getBoundingClientRect().top - topoAntes;
+    if (!delta) return;
+    const antes = caixaGrafo.scrollTop;
+    caixaGrafo.scrollTop = antes + delta;
+    const resto = delta - (caixaGrafo.scrollTop - antes);
+    if (resto) window.scrollBy({top: resto, behavior: 'instant'});
+  };
+
+  function selecionar(n, rolar) {
+    const topo = rolar ? null : nos[n].getBoundingClientRect().top;
+    if (aberto === n && !rolar) { limpar(); return manter(n, topo); }
+    if (aberto) fechar(aberto);
+    aberto = n;
+    desenhar(abrir(n));
+    const ant = fecho(n, antes), suc = fecho(n, depois);
+    fig.classList.add('sel');
+    nomes.forEach(x => {
+      nos[x].classList.toggle('ativo', x === n);
+      nos[x].classList.toggle('ant', ant.has(x));
+      nos[x].classList.toggle('suc', suc.has(x));
+    });
+    arestas.forEach(a => {
+      a.p.classList.toggle('ant', (ant.has(a.de) || a.de === n) && (ant.has(a.para) || a.para === n));
+      a.p.classList.toggle('suc', (suc.has(a.para) || a.para === n) && (suc.has(a.de) || a.de === n));
+    });
+    const m = D.modelos[n];
+    const t = document.createElement('div');
+    t.className = 'titulo';
+    const s = document.createElement('strong');
+    s.textContent = n;
+    const meta = document.createElement('span');
+    meta.className = 'meta';
+    meta.textContent = `${m.camada} · ${D.esquema[m.camada]} · ${m.materializacao} · ` +
+      (m.pipelines ? `colibri pipeline run --apenas ${m.pipelines.join(', ')}` : 'nenhum pipeline o roda');
+    t.append(s, meta);
+    const p = document.createElement('p');
+    p.textContent = m.descricao || 'Sem descrição no YAML.';
+    p.title = m.descricao || '';
+    painel.replaceChildren(t, p, chips('Antecessores', ant), chips('Sucessores', suc));
+    if (rolar) nos[n].scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'smooth'});
+    else manter(n, topo);
+  }
+
+  function limpar() {
+    if (aberto) { fechar(aberto); aberto = null; }
+    desenhar(H);
+    fig.classList.remove('sel');
+    nomes.forEach(x => nos[x].classList.remove('ativo', 'ant', 'suc'));
+    arestas.forEach(a => a.p.classList.remove('ant', 'suc'));
+    document.getElementById('lin-pipeline').value = '';
+    vazio();
+  }
+  document.getElementById('lin-limpar').addEventListener('click', limpar);
+
+  const sel = document.getElementById('lin-pipeline');
+  [...new Set(nomes.flatMap(n => D.modelos[n].pipelines || []))].sort().forEach(p => {
+    const o = document.createElement('option');
+    o.value = p;
+    o.textContent = p;
+    sel.append(o);
+  });
+  sel.addEventListener('change', () => {
+    const valor = sel.value;
+    limpar();
+    if (!valor) return;
+    sel.value = valor;
+    const meus = nomes.filter(n => (D.modelos[n].pipelines || []).includes(valor));
+    fig.classList.add('sel');
+    nomes.forEach(x => nos[x].classList.toggle('ativo', meus.includes(x)));
+    arestas.forEach(a => a.p.classList.toggle('suc', meus.includes(a.de) && meus.includes(a.para)));
+    const t = document.createElement('div');
+    t.className = 'titulo';
+    const s = document.createElement('strong');
+    s.textContent = `colibri pipeline run --apenas ${valor}`;
+    const meta = document.createElement('span');
+    meta.className = 'meta';
+    meta.textContent = `roda ${meus.length} modelo(s)`;
+    t.append(s, meta);
+    painel.replaceChildren(t, chips('Modelos', new Map(meus.map(n => [n, 1]))));
+  });
+
+  desenhar(H);
+  vazio();
+}
+</script>
+```

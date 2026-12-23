@@ -1,6 +1,6 @@
-<!-- Gerado por .claude/skills/documentar-pipeline/scripts/gerar_dicionario.py a partir dos .yml do dbt. Não edite à mão: mude o YAML e gere de novo. -->
+<!-- Gerado por .claude/skills/documentar-pipeline/scripts/gerar_dicionario.py a partir dos .yml do dbt (commit 73223b3d7e60a867b4a4a8c36596452961fbee7c). Não edite à mão: mude o YAML e gere de novo. -->
 
-### `stg_ncm__mudancas_codigos` {.unnumbered}
+### `stg_ncm__mudancas_codigos` {#stg_ncm__mudancas_codigos .unnumbered}
 
 Camada staging, esquema `main_staging`.
 
@@ -25,7 +25,7 @@ Testes do modelo:
 | `excluido` | <i class="bi bi-toggle-on tipo-icone" title="booleano" aria-hidden="true"></i> `BOOLEAN` | Verdadeiro se o código deixou de vir na API nesta carga. | `not_null` |
 | `extraido_em` | <i class="bi bi-clock-history tipo-icone" title="data e hora" aria-hidden="true"></i> `TIMESTAMP WITH TIME ZONE` | Momento da consulta à API que originou a mudança. | `not_null` |
 
-### `int_ncm__prefixos_versoes` {.unnumbered}
+### `int_ncm__prefixos_versoes` {#int_ncm__prefixos_versoes .unnumbered}
 
 Camada intermediate, esquema `main_intermediate`.
 
@@ -62,7 +62,7 @@ Testes do modelo:
 | `valido_ate` | <i class="bi bi-clock-history tipo-icone" title="data e hora" aria-hidden="true"></i> `TIMESTAMP WITH TIME ZONE` | Momento até o qual esta versão é válida, inclusive: 1 microssegundo antes da carga seguinte que alterou ou excluiu o código (nulo se vigente). | — |
 | `vigente` | <i class="bi bi-toggle-on tipo-icone" title="booleano" aria-hidden="true"></i> `BOOLEAN` | Indica se esta versão está na NCM vigente (a última carga). | `not_null` |
 
-### `int_ncm__tradutor_prefixo_subitem` {.unnumbered}
+### `int_ncm__tradutor_prefixo_subitem` {#int_ncm__tradutor_prefixo_subitem .unnumbered}
 
 Camada intermediate, esquema `main_intermediate`.
 

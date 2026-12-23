@@ -1,0 +1,23 @@
+# Linhagem dos modelos
+
+Cada modelo dbt do Colibri lê arquivos de uma fonte ou outros modelos, com `ref()`. O grafo abaixo mostra essas dependências em todo o lake: à esquerda, os modelos que leem as fontes; à direita, os que dependem deles, nível a nível. A cor indica a camada (staging, intermediate ou marts), e cada modelo informa a materialização, os arquivos externos que lê e o pipeline que o roda.
+
+Clique num modelo para abri-lo. O modelo mostra:
+
+- as **colunas**, cada uma com o ícone do tipo de dado. Passe o mouse sobre uma coluna para ver o tipo e a descrição;
+- o link para a seção do modelo no **dicionário de dados** do capítulo do pipeline que o roda, quando o capítulo existe.
+
+Ao mesmo tempo, o grafo destaca a linhagem do modelo, e o painel acima dele lista:
+
+- os **antecessores**: os modelos que ele lê, direta ou indiretamente. Se um deles muda ou falha, este modelo é afetado;
+- os **sucessores**: os modelos que o leem. São eles que precisam ser conferidos quando este modelo muda.
+
+Clique de novo no modelo para fechá-lo.
+
+Para ver só os modelos de um pipeline, escolha-o em "Destacar o pipeline". O pipeline roda só os modelos dele (`colibri pipeline run --apenas <pipeline>`): um sucessor de outro pipeline só é atualizado quando o pipeline dele rodar.
+
+{{< include _linhagem.qmd >}}
+
+O grafo é gerado a partir do código do repositório (os `ref()` dos `.sql` em `dbt/modelos/`, as colunas dos `.yml` e o `MODELOS_DBT` de cada `ingestion/<pipeline>/pipeline.py`) e dos tipos das colunas no catálogo do lake. O `colibri docs` mostra a mesma linhagem, com as colunas de cada modelo, a partir do catálogo do lake.
+
+Mudou um modelo ou um pipeline? Veja no guia do desenvolvedor como [atualizar o grafo](../05-guia-desenvolvedor.qmd#atualizar-o-grafo-de-linhagem).

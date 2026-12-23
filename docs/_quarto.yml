@@ -30,7 +30,8 @@ book:
     - 05-guia-desenvolvedor.qmd
     - 06-guia-analista.qmd
     - part: Pipelines
-      chapters: [pipelines/ncm.qmd]
+      chapters: [pipelines/linhagem.qmd, pipelines/ncm.qmd]
+filters: [filtros/versao-capitulo.lua]
 format:
   html:
     theme: [cosmo, colibri.scss]

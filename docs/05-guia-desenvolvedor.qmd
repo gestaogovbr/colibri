@@ -177,6 +177,11 @@ registre-a em três pontos de `cli.py` (raiz do repo):
 3. Em `_MANIFESTOS`, se a fonte gerar um manifesto que precise ser
    sincronizado por `colibri sincronizar`.
 
+No `pipeline.py`, liste os modelos da fonte na constante `MODELOS_DBT`: é dela que o
+[grafo de linhagem](#atualizar-o-grafo-de-linhagem) tira o pipeline de cada modelo. Com o
+pipeline pronto, escreva o capítulo dele e gere o grafo de novo (ver
+[Documentar um pipeline](#documentar-um-pipeline)).
+
 Helpers compartilhados entre pipelines vivem em `utils/` (raiz do repo, não
 `ingestion/utils/`): `carregar_segredo.py`, `criar_cliente.py`,
 `baixar_catalogo.py`, `manifesto_bucket.py`, `salvar_arquivo_no_bucket.py`,
@@ -214,7 +219,7 @@ A skill segue o roteiro do seu `SKILL.md`:
    documentação, numa branch nova da `main`;
 2. lê o código do pipeline nessa branch e escreve ou atualiza o capítulo;
 3. gera o dicionário de dados a partir dos `.yml` do dbt, com os tipos das
-   colunas lidos do catálogo local;
+   colunas lidos do catálogo local, e o [grafo de linhagem](pipelines/linhagem.qmd);
 4. roda cada consulta da página no lake, só para leitura, e confere se a saída
    é legível;
 5. confere se o portal, o README e o livro citam modelos e colunas que existem
@@ -230,6 +235,39 @@ local do target (`dev`, por padrão) para ler os tipos e rodar as consultas.
 Ela também precisa do [Quarto](https://quarto.org) para renderizar a página e
 do Google Chrome para as capturas (o caminho do Chrome na skill é o do macOS).
 
+### Atualizar o grafo de linhagem {#atualizar-o-grafo-de-linhagem}
+
+O grafo do capítulo [Linhagem dos modelos](pipelines/linhagem.qmd) não se atualiza sozinho.
+Gere-o de novo, no mesmo PR, quando:
+
+- criar, renomear ou remover um modelo;
+- mudar um `ref()`, as colunas ou as descrições no `.yml`;
+- mudar o `MODELOS_DBT` de um `pipeline.py`;
+- criar o capítulo de um pipeline, para o grafo ganhar o link para o dicionário dele.
+
+O passo a passo, da raiz do repositório e com o ambiente do colibri ativo:
+
+1. Faça o commit da mudança no código: o script lê o último commit da sua branch, não os
+   arquivos em edição.
+2. Se criou modelos ou colunas, rode o pipeline no target `dev`, para os tipos das colunas
+   existirem no catálogo local.
+3. Gere o grafo:
+
+   ```bash
+   python .claude/skills/documentar-pipeline/scripts/gerar_linhagem.py \
+     --saida docs/pipelines/_linhagem.qmd --target dev
+   ```
+
+4. Confira a página com `quarto preview docs` e faça o commit do `_linhagem.qmd`. Nunca o
+   edite à mão.
+
+Basta ter no catálogo o pipeline que você mudou: os outros modelos ficam com os tipos que já
+estavam no grafo. Sem acesso ao lake, omita o `--target`; o grafo sai completo, e só ficam
+sem o tipo as colunas novas e as de modelos novos ou renomeados.
+
+Se você esquecer, o CI avisa no PR que o grafo está desatualizado, mas não falha. O aviso
+cobre modelos, `ref()` e pipelines, não mudanças só nas colunas.
+
 ### Sem o Claude Code
 
 Os scripts da skill rodam sozinhos, com o Python do ambiente do colibri, da
@@ -243,6 +281,10 @@ SCRIPTS=.claude/skills/documentar-pipeline/scripts
 # corrija o .yml do dbt e gere de novo
 python $SCRIPTS/gerar_dicionario.py --fonte ncm \
   --saida docs/pipelines/_ncm-dicionario.qmd --target dev
+
+# grafo de linhagem, com todos os modelos do lake
+python $SCRIPTS/gerar_linhagem.py \
+  --saida docs/pipelines/_linhagem.qmd --target dev
 
 # modelos e colunas citados no portal, README e livro que não existem no código
 python $SCRIPTS/verificar_mencoes.py --fonte ncm
@@ -338,4 +380,5 @@ acesso ao bucket ou modelos do ComprasGOV.
 
 Se a alteração cria um pipeline ou muda modelos e colunas de um que já
 existe, atualize também, no mesmo PR, o capítulo dele na parte Pipelines (ver
-[Documentar um pipeline](#documentar-um-pipeline)).
+[Documentar um pipeline](#documentar-um-pipeline)), e gere de novo o
+[grafo de linhagem](#atualizar-o-grafo-de-linhagem).
