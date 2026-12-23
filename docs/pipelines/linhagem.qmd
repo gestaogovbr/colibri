@@ -19,3 +19,5 @@ Para ver só os modelos de um pipeline, escolha-o em "Destacar o pipeline". O pi
 {{< include _linhagem.qmd >}}
 
 O grafo é gerado a partir do código do repositório (os `ref()` dos `.sql` em `dbt/modelos/`, as colunas dos `.yml` e o `MODELOS_DBT` de cada `ingestion/<pipeline>/pipeline.py`) e dos tipos das colunas no catálogo do lake. O `colibri docs` mostra a mesma linhagem, com as colunas de cada modelo, a partir do catálogo do lake.
+
+Mudou um modelo ou um pipeline? Veja no guia do desenvolvedor como [atualizar o grafo](../05-guia-desenvolvedor.qmd#atualizar-o-grafo-de-linhagem).
