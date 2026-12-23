@@ -444,6 +444,31 @@ python -m pytest -q tests/catmats/test_aplicacao.py
 python -m pytest -q tests/catmats
 ~~~
 
+### Liberação de completude pela CLI
+
+Após revisar o diagnóstico de completude retornado pela
+preparação, registre explicitamente a decisão de liberação:
+
+```bash
+colibri pipeline catmat-liberar \
+  --manifesto dados/catmat-local/manifesto.duckdb \
+  --lote-id ID_DO_LOTE \
+  --responsavel "Nome do responsável" \
+  --justificativa "Evidências de completude verificadas"
+```
+
+Todos os parâmetros são obrigatórios. O comando rejeita
+identificadores, responsáveis e justificativas vazios.
+
+A liberação utiliza as regras existentes do manifesto e
+permite a transição do lote para o estado `pronto`.
+
+A saída JSON informa o identificador, o estado do lote,
+o responsável e a justificativa.
+
+A operação não aplica eventos no DuckLake nem avança a
+referência da última fotografia aplicada.
+
 ### Aplicação incremental pela CLI
 
 Após preparar o lote com `catmat-preparar`, revise o diagnóstico

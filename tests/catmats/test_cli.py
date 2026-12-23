@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from hashlib import sha256
 from textwrap import dedent
 
+import duckdb
 import pytest
 from click.testing import CliRunner
 
@@ -147,13 +148,27 @@ def test_cli_aplica_lote_liberado_sem_duplicar_eventos(preparar_cli, capturas_ca
     assert preparado.exit_code == 0, preparado.output
     lote_id = json.loads(preparado.output)["lote_id"]
 
-    # Liberar a completude
-    with Manifesto(manifesto) as banco:
-        banco.liberar_completude(
+    # Liberar a completude pela CLI
+    liberado = CliRunner().invoke(
+        cli,
+        [
+            "pipeline",
+            "catmat-liberar",
+            "--manifesto",
+            str(manifesto),
+            "--lote-id",
             lote_id,
-            responsavel="fixture local",
-            justificativa="dados sintéticos controlados",
-        )
+            "--responsavel",
+            "fixture local",
+            "--justificativa",
+            "dados sintéticos controlados",
+        ],
+    )
+
+    assert liberado.exit_code == 0, liberado.output
+    assert json.loads(liberado.output)["estado"] == "pronto"
+
+    with Manifesto(manifesto) as banco:
         lote = banco.consultar_lote(lote_id)
         assert lote.estado == "pronto"
 
@@ -202,3 +217,209 @@ def test_cli_aplica_lote_liberado_sem_duplicar_eventos(preparar_cli, capturas_ca
         assert banco.referencia_aplicada("catmat-cnbs", "local") == ReferenciaAplicada(1, lote.fotografia_candidata)
 
     assert len(capturas_catmat) == 1
+
+
+def test_cli_libera_lote_preparado(
+    preparar_cli,
+    capturas_catmat,
+    tmp_path,
+):
+    invocar, _, manifesto = preparar_cli
+
+    preparado = invocar("local")
+    assert preparado.exit_code == 0, preparado.output
+
+    lote_id = json.loads(preparado.output)["lote_id"]
+
+    resultado = CliRunner().invoke(
+        cli,
+        [
+            "pipeline",
+            "catmat-liberar",
+            "--manifesto",
+            str(manifesto),
+            "--lote-id",
+            lote_id,
+            "--responsavel",
+            "fixture local",
+            "--justificativa",
+            "Dados sintéticos controlados",
+        ],
+    )
+
+    assert resultado.exit_code == 0, resultado.output
+
+    resposta = json.loads(resultado.output)
+
+    assert resposta["lote_id"] == lote_id
+    assert resposta["estado"] == "pronto"
+
+    assert resposta["responsavel"] == "fixture local"
+    assert resposta["justificativa"] == "Dados sintéticos controlados"
+
+    with Manifesto(manifesto) as banco:
+        lote = banco.consultar_lote(lote_id)
+
+        assert lote.estado == "pronto"
+
+        assert (
+            banco.referencia_aplicada(
+                "catmat-cnbs",
+                "local",
+            )
+            == ReferenciaAplicada()
+        )
+
+    assert not (tmp_path / "catmat.ducklake").exists()
+    assert len(capturas_catmat) == 1
+
+
+@pytest.mark.parametrize(
+    ("responsavel", "justificativa", "mensagem"),
+    [
+        ("", "Dados controlados", "responsável não vazio"),
+        ("   ", "Dados controlados", "responsável não vazio"),
+        ("fixture local", "", "justificativa não vazia"),
+        ("fixture local", "   ", "justificativa não vazia"),
+    ],
+)
+def test_cli_recusa_liberacao_sem_identificacao(
+    preparar_cli,
+    capturas_catmat,
+    responsavel,
+    justificativa,
+    mensagem,
+):
+    invocar, _, manifesto = preparar_cli
+
+    preparado = invocar("local")
+    assert preparado.exit_code == 0, preparado.output
+
+    lote_id = json.loads(preparado.output)["lote_id"]
+
+    resultado = CliRunner().invoke(
+        cli,
+        [
+            "pipeline",
+            "catmat-liberar",
+            "--manifesto",
+            str(manifesto),
+            "--lote-id",
+            lote_id,
+            "--responsavel",
+            responsavel,
+            "--justificativa",
+            justificativa,
+        ],
+    )
+
+    assert resultado.exit_code != 0
+    assert mensagem in resultado.output
+
+    with Manifesto(manifesto) as banco:
+        lote = banco.consultar_lote(lote_id)
+
+        assert lote.estado == "preparado"
+
+
+# --- Revisão ---
+
+
+def _liberar(manifesto, lote_id, responsavel="fixture local", justificativa="dados controlados"):
+    return CliRunner().invoke(
+        cli,
+        [
+            "pipeline",
+            "catmat-liberar",
+            "--manifesto",
+            str(manifesto),
+            "--lote-id",
+            lote_id,
+            "--responsavel",
+            responsavel,
+            "--justificativa",
+            justificativa,
+        ],
+    )
+
+
+def test_cli_liberacao_persiste_auditoria_e_repeticao_nao_duplica(preparar_cli, capturas_catmat):
+    invocar, _, manifesto = preparar_cli
+    lote_id = json.loads(invocar("local").output)["lote_id"]
+
+    assert _liberar(manifesto, lote_id, "Ana", "conferido com a fonte").exit_code == 0
+    repetida = _liberar(manifesto, lote_id, "Outro", "outra")
+
+    assert repetida.exit_code == 1
+    assert "no estado pronto" in repetida.output
+    with Manifesto(manifesto) as banco:
+        decisoes = [e for e in banco.consultar_eventos(lote_id) if e.acao == "pronto"]
+    assert [(e.responsavel, e.detalhe) for e in decisoes] == [("Ana", "conferido com a fonte")]
+
+
+def test_cli_liberacao_desfaz_estado_se_o_evento_falhar(preparar_cli, capturas_catmat, monkeypatch):
+    invocar, _, manifesto = preparar_cli
+    lote_id = json.loads(invocar("local").output)["lote_id"]
+
+    def falhar(*args, **kwargs):
+        raise OSError("falha na auditoria")
+
+    monkeypatch.setattr(Manifesto, "_gravar_evento", falhar)
+    resultado = _liberar(manifesto, lote_id)
+
+    assert resultado.exit_code == 1
+    with Manifesto(manifesto) as banco:
+        assert banco.consultar_lote(lote_id).estado == "preparado"
+
+
+@pytest.mark.parametrize("lote_id", ["", "  ", "inexistente"])
+def test_cli_liberacao_recusa_lote_invalido(preparar_cli, capturas_catmat, lote_id):
+    invocar, _, manifesto = preparar_cli
+    assert invocar("local").exit_code == 0
+
+    resultado = _liberar(manifesto, lote_id)
+
+    assert resultado.exit_code != 0
+    assert isinstance(resultado.exception, SystemExit)
+
+
+def test_cli_liberacao_com_arquivo_que_nao_e_duckdb(tmp_path):
+    manifesto = tmp_path / "manifesto.duckdb"
+
+    conteudo = b"isto nao e um banco" * 1000
+    manifesto.write_bytes(conteudo)
+
+    resultado = _liberar(manifesto, "qualquer")
+
+    assert resultado.exit_code != 0
+    assert isinstance(resultado.exception, SystemExit)
+    assert "Error:" in resultado.output
+
+    assert manifesto.read_bytes() == conteudo
+
+
+# @pytest.mark.xfail(strict=True, reason='R4: gzip truncado vira só "Aborted!", sem diagnóstico')
+# def test_cli_preparar_com_download_gzip_truncado(preparar_cli, monkeypatch):
+#    invocar, _, _ = preparar_cli
+#
+#    def truncado(*args, **kwargs):
+#        raise EOFError("Compressed file ended before the end-of-stream marker was reached")
+#    monkeypatch.setattr(orquestracao, "baixar_snapshot", truncado)
+#
+#    resultado = invocar("local")
+#
+#    assert resultado.exit_code == 1
+#    assert "Aborted" not in resultado.output, resultado.output
+
+
+def test_cli_liberacao_nao_inicializa_banco_vazio(tmp_path):
+    caminho = tmp_path / "vazio.duckdb"
+    duckdb.connect(str(caminho)).close()
+
+    resultado = _liberar(caminho, "qualquer")
+
+    assert resultado.exit_code != 0
+    assert "Manifesto CATMAT não inicializado" in resultado.output
+
+    with duckdb.connect(str(caminho), read_only=True) as con:
+        assert con.execute("SHOW TABLES").fetchall() == []
