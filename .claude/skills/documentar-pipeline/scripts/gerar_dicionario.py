@@ -49,6 +49,13 @@ def git(*args: str) -> str:
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
 
 
+def commit_do_codigo(ref: str) -> str:
+    """SHA do último commit do ref que mexeu no código dos pipelines (dbt/ ou ingestion/), para o
+    carimbo de versão do capítulo (docs/filtros/versao-capitulo.lua). Commits só de documentação
+    não o mudam"""
+    return git("log", "-1", "--format=%H", ref, "--", "dbt", "ingestion").strip()
+
+
 def texto(valor) -> str:
     """Descrição do YAML numa linha só, pronta para uma célula de tabela"""
     return re.sub(r"\s+", " ", str(valor or "")).strip()
@@ -91,12 +98,21 @@ ICONES_TIPO = [
 ]
 
 
-def tipo_com_icone(tipo: str) -> str:
-    """Nome do tipo em código, com um ícone da família à esquerda (o title explica o ícone)"""
+def icone_do_tipo(tipo: str) -> tuple[str, str] | None:
+    """(classe do Bootstrap Icons, rótulo) da família do tipo, ou None se não houver"""
     t = tipo.upper()
     for chaves, icone, rotulo in ICONES_TIPO:
         if any(k in t for k in chaves):
-            return f'<i class="bi {icone} tipo-icone" title="{rotulo}" aria-hidden="true"></i> {codigo(tipo)}'
+            return icone, rotulo
+    return None
+
+
+def tipo_com_icone(tipo: str) -> str:
+    """Nome do tipo em código, com um ícone da família à esquerda (o title explica o ícone)"""
+    achado = icone_do_tipo(tipo)
+    if achado:
+        icone, rotulo = achado
+        return f'<i class="bi {icone} tipo-icone" title="{rotulo}" aria-hidden="true"></i> {codigo(tipo)}'
     return codigo(tipo)
 
 
@@ -206,13 +222,14 @@ def main() -> int:
     saida = [
         (
             "<!-- Gerado por .claude/skills/documentar-pipeline/scripts/gerar_dicionario.py a partir dos .yml do dbt"
-            f"{origem}. Não edite à mão: mude o YAML e gere de novo. -->"
+            f"{origem} (commit {commit_do_codigo(a.ref_codigo)}). "
+            "Não edite à mão: mude o YAML e gere de novo. -->"
         ),
         "",
     ]
     for camada, nome in modelos:
         m = defs.get(nome, {})
-        saida += [f"{titulo} `{nome}` {{.unnumbered}}", ""]
+        saida += [f"{titulo} `{nome}` {{#{nome} .unnumbered}}", ""]
         saida += [f"Camada {camada}, esquema `{ESQUEMA[camada]}`.", ""]
         if m.get("description"):
             saida += [prosa(m["description"]), ""]
