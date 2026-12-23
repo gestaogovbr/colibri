@@ -314,3 +314,27 @@ body {
 #quarto-sidebar .aa-SubmitIcon {
   color: #E6E8EA;
 }
+
+// código inline quebra linha em vez de vazar para trás do índice à direita;
+// os blocos de código mantêm a rolagem horizontal
+// (o Bootstrap põe white-space: pre em todo code, que impede quebrar nos espaços)
+p code,
+li code {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+// nas tabelas o código fica inteiro, mesmo dentro de link: o Quarto põe
+// word-break: break-word em .table a, e o Chrome estreita a coluna e quebra
+// caminhos como ingestion/ncm/pipeline.py no meio
+pre code,
+table code {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+// ícone do tipo no dicionário de dados (gerar_dicionario.py), na cor da marca
+.tipo-icone {
+  color: #00a37a;
+  margin-right: 0.15em;
+}

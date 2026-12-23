@@ -1,0 +1,248 @@
+# Pipeline da NCM
+
+<!-- verificar_mencoes: ignorar stg_ncm int_ncm__versoes_codigos int_ncm__prefixos -->
+
+O pipeline da NCM baixa a Nomenclatura Comum do Mercosul do Portal Único Siscomex, compara com o que já está no lake e grava **só o que mudou**. Dessa história de mudanças o dbt deriva as versões de cada código, a hierarquia (capítulo a subitem) e o tradutor que os marts da margem de preferência usam. Tudo roda com um comando:
+
+```bash
+colibri pipeline run --apenas ncm
+```
+
+## Visão geral
+
+| Etapa | Onde | O que acontece |
+|---|---|---|
+| 1. Fonte | Portal Único Siscomex | A API devolve sempre a NCM inteira, em JSON (cerca de 15 mil códigos). |
+| 2. Delta | Memória, em `ingestion/ncm/extract.py` | Compara com o estado do lake e separa inclusões, alterações e exclusões. |
+| 3. Staging | `stg_ncm__mudancas_codigos` | Acrescenta só o delta, com a data da carga (`extraido_em`). É o histórico. |
+| 4. Versões | `int_ncm__prefixos_versoes` | Transforma o histórico em versões de cada código, com `vigente` e a hierarquia. |
+| 5. Tradutor | `int_ncm__tradutor_prefixo_subitem` | Para cada nó da NCM vigente, os subitens que ele abrange. |
+| 6. Marts | `mrt_margem__ncms_cics` e `mrt_margem__ncms_ciiapac` | Expandem cada prefixo de margem de preferência até os subitens. |
+
+O estado do lake é a última linha de cada código em `stg_ncm__mudancas_codigos`. Não há manifesto, hash nem arquivo de controle à parte.
+
+## A fonte
+
+A API pública do Siscomex publica a nomenclatura em um único JSON.
+
+```text
+https://portalunico.siscomex.gov.br/classif/api/publico/nomenclatura/download/json
+```
+
+A resposta tem a lista `Nomenclaturas`. Cada item pode trazer filhos em `NomenclaturaFilha`, e o extrator os achata em um registro por código. Se um código aparece repetido, vale a primeira ocorrência e o log traz um aviso.
+
+| Campo na API | Coluna no staging | Tipo |
+|---|---|---|
+| `Codigo`, com pontos (`0101.21.00`) | `codigo_formatado` | texto |
+| (calculado: `Codigo` sem os pontos) | `codigo` | texto, só algarismos (`01012100`) |
+| `Descricao` | `descricao` | texto |
+| `Data_Inicio`, `DD/MM/AAAA` | `data_inicio` | data |
+| `Data_Fim`, `DD/MM/AAAA` | `data_fim` | data |
+| `Tipo_Ato_Ini` | `tipo_ato_inicio` | texto |
+| `Numero_Ato_Ini` | `numero_ato_inicio` | texto |
+| `Ano_Ato_Ini` | `ano_ato_inicio` | inteiro |
+
+A API usa `31/12/9999` em `Data_Fim` para um código sem fim de vigência previsto. Em `int_ncm__prefixos_versoes`, qualquer `data_fim` posterior a `ncm_data_fim_maxima` (`2099-12-31`, em `dbt_project.yml`) fica nula.
+
+O staging espelha os nomes da API (`codigo`, `codigo_formatado`). Do intermediate em diante, as colunas que guardam códigos de qualquer nível levam `prefixo` no nome: `prefixo_codigo` e `prefixo_formatado`.
+
+## Como funciona
+
+O comando chama `main()` em [`ingestion/ncm/pipeline.py`](https://github.com/gestaogovbr/colibri/blob/main/ingestion/ncm/pipeline.py), que faz o seguinte, nesta ordem:
+
+1. **Baixa a NCM** com `baixar_ncm()`. A resposta é recusada se não tiver a lista `Nomenclaturas` (a API redireciona para um aviso quando está em manutenção), se algum item estiver fora do formato (campo ausente, data inválida, código com algo além de algarismos e pontos) ou se tiver menos de 10 mil códigos.
+2. **Resolve o lake do target** com `preparar_pipeline(target)`: o bucket é o do `data_path` do target, e o catálogo `meta.ducklake` é baixado para o arquivo do `attach.path`.
+3. **Lê o estado**, só leitura. Se o catálogo não existe no bucket, ou a tabela `stg_ncm__mudancas_codigos` não existe ou está sem alguma coluna atual, o estado é vazio e a execução é uma **carga completa**.
+4. **Calcula o delta** com `gravar_delta()`. Inclusões e alterações são os registros da API que não são iguais à última linha do código (`EXCEPT` compara todos os campos). Exclusões são os códigos vigentes no lake que deixaram de vir na API. O delta vai para um Parquet temporário. **Sem delta, o pipeline termina aqui:** não roda o dbt e não envia nada ao bucket.
+5. **Roda o dbt** com `rodar_dbt()`, no target do lake e com o caminho do delta em `--vars ncm_delta`. Na carga completa, acrescenta `--full-refresh`.
+
+    ```bash
+    dbt run \
+      --select stg_ncm__mudancas_codigos \
+               int_ncm__prefixos_versoes \
+               int_ncm__tradutor_prefixo_subitem \
+      --vars '{"ncm_delta": "<arquivo temporário>"}' \
+      --target <target do lake>
+    ```
+
+6. **Envia o catálogo** de volta ao bucket com `enviar_catalogo()`, e o diretório temporário com o delta é apagado.
+
+Se o dbt falhar, o passo 5 interrompe a execução e o catálogo do bucket não avança. A próxima execução recalcula o mesmo delta.
+
+## O ciclo de vida de um código
+
+Cada mudança vira uma linha em `stg_ncm__mudancas_codigos`, e `int_ncm__prefixos_versoes` a transforma em versões. Uma versão vale de `valido_de` (a data da carga em que ela entrou) até `valido_ate`, que é 1 microssegundo antes da carga seguinte. Assim duas cargas no mesmo dia não geram uma versão com fim anterior ao início.
+
+| O que acontece com o código | Linha no staging | Efeito em `int_ncm__prefixos_versoes` |
+|---|---|---|
+| Aparece pela primeira vez | `excluido = false`, com todos os campos | Uma versão nova, vigente. |
+| Muda qualquer campo (descrição, datas, ato) | Uma linha nova com os campos novos | A versão anterior é encerrada (`valido_ate`), e uma versão nova fica vigente. |
+| Deixa de vir na API | `excluido = true`, com os demais campos nulos | A última versão é encerrada. **Não há versão vigente**, e a linha de exclusão em si não vira versão. |
+| Volta a vir na API | `excluido = false` | Uma versão nova, com `valido_de` na nova carga. |
+| Não muda | Nada é gravado | Nada muda. |
+
+A hierarquia não é gravada: é derivada do código no intermediate. Uma mudança na descrição de um capítulo, portanto, não gera uma alteração em cada um dos seus descendentes.
+
+| `nivel` | `nivel_descricao` | Dígitos |
+|---|---|---|
+| 1 | Capítulo | 2 |
+| 2 | Posição | 4 |
+| 3 | Subposição 1 | 5 |
+| 4 | Subposição 2 | 6 |
+| 5 | Item | 7 |
+| 6 | Subitem | 8 |
+
+## Os modelos
+
+| Modelo | Esquema | Tipo | O que tem |
+|---|---|---|---|
+| `stg_ncm__mudancas_codigos` | `main_staging` | incremental (`append`) | Uma linha por mudança de código por carga: inclusão, alteração ou exclusão. Só roda pelo pipeline. |
+| `int_ncm__prefixos_versoes` | `main_intermediate` | view | Uma linha por versão de cada código, de capítulo a subitem: `vigente`, `valido_de`, `valido_ate`, `nivel`, `nivel_descricao`, `caminho` e os códigos de cada nível. |
+| `int_ncm__tradutor_prefixo_subitem` | `main_intermediate` | view | Para cada nó da NCM vigente, todos os subitens que ele abrange, com o caminho de cada um. |
+
+`caminho` junta as descrições dos níveis, do capítulo até o código, separadas por `ncm_separador_caminho` (hoje `" > "`). Um teste falha se alguma descrição vigente contiver o separador.
+
+::: {.callout-important}
+## `stg_ncm__mudancas_codigos` não roda sozinho
+
+Sem `--vars ncm_delta`, o modelo falha em `dbt run` e `dbt build` com a mensagem *"só roda pelo pipeline"*. Isso é de propósito: um `--full-refresh` sem delta apagaria o histórico. `dbt compile` e `dbt docs` funcionam normalmente.
+:::
+
+## Dicionário de dados
+
+Cada modelo do pipeline, com a descrição, os testes e as colunas. As descrições e os testes vêm do YAML do dbt ([`dbt/modelos/staging/ncm/_ncm__models.yml`](https://github.com/gestaogovbr/colibri/blob/main/dbt/modelos/staging/ncm/_ncm__models.yml)), e os tipos, do catálogo do lake. A mesma informação aparece, com a linhagem dos modelos, em `colibri docs`.
+
+{{< include _ncm-dicionario.qmd >}}
+
+## Perguntas frequentes
+
+### Preciso baixar algum arquivo para o meu computador?
+
+Não. A NCM é baixada para a memória, o delta vai para um Parquet temporário, apagado no fim, e só o catálogo `meta.ducklake` fica no disco.
+
+### Ele baixa a NCM inteira a cada execução?
+
+Baixa, são alguns MB, porque a API não permite pedir só o que mudou. O que a execução **grava** é só o delta.
+
+### Como vejo a história de um código?
+
+```bash
+colibri lake query "
+  SELECT prefixo_codigo, descricao, valido_de, valido_ate, vigente
+  FROM lake.main_intermediate.int_ncm__prefixos_versoes
+  WHERE prefixo_codigo = '01012100'
+  ORDER BY valido_de
+"
+```
+
+### Como vejo a NCM de hoje?
+
+```bash
+colibri lake query "
+  SELECT prefixo_formatado, nivel_descricao, descricao
+  FROM lake.main_intermediate.int_ncm__prefixos_versoes
+  WHERE vigente
+  ORDER BY prefixo_codigo
+  LIMIT 20
+"
+```
+
+### Como vejo o que mudou na última carga?
+
+```bash
+colibri lake query "
+  SELECT codigo, codigo_formatado, excluido, descricao
+  FROM lake.main_staging.stg_ncm__mudancas_codigos
+  WHERE extraido_em = (
+    SELECT max(extraido_em)
+    FROM lake.main_staging.stg_ncm__mudancas_codigos
+  )
+  ORDER BY codigo
+  LIMIT 20
+"
+```
+
+### Como forço uma carga completa?
+
+A carga completa acontece sozinha quando a tabela não existe ou está sem colunas. Para forçar uma, apague a tabela `stg_ncm__mudancas_codigos` e rode o pipeline. **Isso apaga o histórico de mudanças.** Antes, faça um backup com `colibri lake backup`.
+
+### Como sei se rodou?
+
+A primeira linha do log mostra as contagens: `[ncm] 15157 códigos na API; 0 incluídos ou alterados, 0 excluídos`. Quando não há mudança, o log termina com `Sem mudanças na NCM: nada a gravar.`
+
+## Cuidados
+
+Leia antes de rodar o pipeline. Os dois primeiros afetam a produção ou os dados de baixo.
+
+::: {.callout-caution}
+## O alvo padrão é o `dev`, e produção exige `--target prod`
+
+`colibri pipeline run` usa `--target dev` quando você não informa nada. O bucket e o catálogo vêm do target (`data_path` e `attach.path` do `dbt/profiles.yml`), e fora da produção o target precisa de `override_data_path: true`. Para atualizar a produção, passe `--target prod`.
+:::
+
+::: {.callout-caution}
+## Uma resposta incompleta da API exclui códigos
+
+O pipeline recusa uma resposta com menos de 10 mil códigos, mas uma resposta com 10 mil ou mais, e incompleta, faz os códigos que faltam serem marcados como excluídos. Na carga seguinte, quando eles voltarem, entram como novas versões. Confira a contagem de excluídos no log antes de acreditar numa exclusão em massa.
+:::
+
+::: {.callout-warning}
+## `valido_de` não é a data em que o código passou a valer
+
+`valido_de` e `valido_ate` dizem quando o **Colibri** viu cada versão, não quando o código passou a valer. Para a vigência oficial, use `data_inicio`, `data_fim` e os campos do ato (`tipo_ato_inicio`, `numero_ato_inicio`, `ano_ato_inicio`). Na primeira carga, todo código tem o mesmo `valido_de`.
+:::
+
+::: {.callout-warning}
+## O delta só enxerga a diferença entre duas execuções
+
+Se a NCM mudar duas vezes entre duas cargas, só o estado final fica registrado. Quanto mais espaçadas as execuções, mais grosso é o histórico.
+:::
+
+::: {.callout-warning}
+## A `stg_ncm` antiga continua no lake
+
+A primeira execução deste pipeline num lake faz uma carga completa em `stg_ncm__mudancas_codigos`, que começa do zero. O pipeline anterior gravava um snapshot inteiro da NCM a cada carga. As tabelas antigas (`stg_ncm`, `int_ncm__versoes_codigos` e `int_ncm__prefixos`) ficam no lake até alguém removê-las, e o histórico antigo não é importado. Faça um backup antes de apagá-las.
+:::
+
+::: {.callout-note}
+## Duas execuções ao mesmo tempo sobrescrevem o catálogo
+
+O catálogo é baixado, alterado localmente e enviado de volta inteiro. Se duas pessoas rodam pipelines no mesmo bucket ao mesmo tempo, vale a última que subir. Combine com a equipe antes de rodar em produção.
+:::
+
+## Primeira vez no pipeline
+
+1. **Instale o colibri e o dbt.** Siga o [guia de instalação](../04-guia-instalacao.qmd): ambiente virtual, `pip install -e .`, `dbt deps` e o `dbt/profiles.yml` a partir do `profiles_template.yml`.
+2. **Peça o token de desenvolvedor** e preencha o perfil `colibri-token-desenvolvedor` no `.segredos.yml`.
+3. **Crie um target de teste** no `profiles.yml`, com o `data_path` de um bucket seu e `override_data_path: true`, como o target `teste` do `profiles_template.yml`. Assim o pipeline nunca toca a produção.
+4. **Leia o código.** São dois arquivos curtos: [`pipeline.py`](https://github.com/gestaogovbr/colibri/blob/main/ingestion/ncm/pipeline.py) e [`extract.py`](https://github.com/gestaogovbr/colibri/blob/main/ingestion/ncm/extract.py). Os modelos estão em `dbt/modelos/staging/ncm/` e `dbt/modelos/intermediate/ncm/`.
+5. **Rode no target de teste.** A primeira execução faz a carga completa.
+
+    ```bash
+    colibri pipeline run --apenas ncm --target <seu-target>
+    ```
+
+6. **Rode de novo.** Sem mudança na NCM, o log termina com `Sem mudanças na NCM: nada a gravar.`, sem rodar o dbt.
+7. **Rode os testes** do dbt, que cobrem o formato dos códigos, a consistência de `nivel` e `nivel_descricao`, a unicidade das versões e a vigência.
+
+    ```bash
+    cd dbt && dbt test --select tag:ncm --target <seu-target>
+    ```
+
+8. **Só então rode em produção**, combinando com a equipe.
+
+    ```bash
+    colibri pipeline run --apenas ncm --target prod
+    ```
+
+## Arquivos principais
+
+| Arquivo | O que faz |
+|---|---|
+| [`ingestion/ncm/pipeline.py`](https://github.com/gestaogovbr/colibri/blob/main/ingestion/ncm/pipeline.py) | Orquestra: lake do target, estado, delta, dbt e envio do catálogo. |
+| [`ingestion/ncm/extract.py`](https://github.com/gestaogovbr/colibri/blob/main/ingestion/ncm/extract.py) | Baixa a API, valida, achata a hierarquia e calcula o delta. A URL e os campos ficam no topo. |
+| [`utils/lake_do_target.py`](https://github.com/gestaogovbr/colibri/blob/main/utils/lake_do_target.py) | Resolve bucket e catálogo pelo target, baixa e envia o catálogo e roda o dbt. |
+| [`dbt/modelos/staging/ncm/`](https://github.com/gestaogovbr/colibri/tree/main/dbt/modelos/staging/ncm) | `stg_ncm__mudancas_codigos`, os testes e a documentação das colunas. |
+| [`dbt/modelos/intermediate/ncm/`](https://github.com/gestaogovbr/colibri/tree/main/dbt/modelos/intermediate/ncm) | `int_ncm__prefixos_versoes` e `int_ncm__tradutor_prefixo_subitem`. |
+| [`dbt/dbt_project.yml`](https://github.com/gestaogovbr/colibri/blob/main/dbt/dbt_project.yml) | As variáveis `ncm_separador_caminho` e `ncm_data_fim_maxima`. |
+| [`dbt/profiles_template.yml`](https://github.com/gestaogovbr/colibri/blob/main/dbt/profiles_template.yml) | Targets `dev`, `prod` e `teste` do dbt. |

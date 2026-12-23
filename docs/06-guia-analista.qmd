@@ -68,11 +68,15 @@ dbt:
   (SCD2);
 - `main_staging`: dados como chegaram da fonte, já com tipos corrigidos.
 
+A parte **Pipelines** deste livro tem um capítulo por pipeline, com o
+dicionário de dados de cada tabela, consultas prontas e os cuidados na leitura
+dos dados, como o da [NCM](pipelines/ncm.qmd).
+
 | Tema | Tabelas | Schema |
 |------|---------|--------|
 | Margens de preferência | `mrt_margem__ncms_cics`, `mrt_margem__ncms_ciiapac` | `main_marts` |
 | Tradutor CATMAT → NCM | `mrt_tradutor_catmat_ncm__mapeamento_ia` | `main_marts` |
-| NCM | `int_ncm`, `int_ncm_prefixos` | `main_intermediate` |
+| NCM | `int_ncm__prefixos_versoes`, `int_ncm__tradutor_prefixo_subitem` | `main_intermediate` |
 | Notas fiscais eletrônicas | `stg_nfe_cgu__nf`, `stg_nfe_cgu__itens`, `stg_nfe_cgu__eventos` | `main_staging` |
 | ComprasGOV (compras, itens e resultados) | `mrt_pncp_comprasgov_compras`, `mrt_pncp_comprasgov_itens`, `mrt_pncp_comprasgov_resultados`, e o histórico completo em `int_pncp_comprasgov__*` | `main_marts` e `main_intermediate` |
 
