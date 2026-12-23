@@ -1,0 +1,193 @@
+# O que o Colibri oferece
+
+O Ministério da Gestão e da Inovação em Serviços Públicos (MGI), em parceria
+com o Transparência Brasil e o Open Contracting Partnership (OCP), mantém a
+plataforma Colibri, que disponibiliza um conjunto de bases de dados de
+contratações públicas para usuários externos com perfil de analista ou
+cientista de dados acessarem de forma mais fácil do que por meio de uma API.
+
+Pesquisadores que utilizam R ou Python conseguem se conectar aos dados de
+forma mais rápida do que consumindo diretamente as APIs oficiais. As tabelas
+têm atualização periódica automática, métodos de extração e transformação
+transparentes, catálogo de dados com documentação de cada campo, download em
+Parquet e uma interface que permite explorar o catálogo e executar consultas
+em SQL.
+
+## Engenharia de dados
+
+### Fontes dos dados
+
+As bases disponíveis hoje estão listadas abaixo. Os nomes das tabelas e as
+instruções de consulta estão no [Guia do analista](06-guia-analista.qmd).
+
+| # | Base | Descrição | Situação |
+|:-:|:----:|-----------|----------|
+| 1 | **Margens de preferência** | NCMs cobertas por margem de preferência em cada Resolução CICS e CIIA-PAC | Disponível |
+| 2 | **NCM** | Tabelas que facilitam o uso da Nomenclatura Comum do MERCOSUL | Disponível |
+| 3 | **CATMAT** | Catálogo de materiais utilizado no ComprasGov | Em breve |
+| 4 | **Mapeamento CATMAT → NCM** | Mapeamento do catálogo de materiais para a NCM, feito manualmente e expandido por busca semântica com inteligência artificial | Disponível |
+| 5 | **NF-e do Executivo Federal** | Notas Fiscais Eletrônicas (NF-e) emitidas para o Executivo Federal durante a aquisição de bens, em uma tabela de notas fiscais, uma dos itens de cada nota e uma dos eventos | Disponível; camada tratada em breve |
+| 6 | **ComprasGov** | Microdados de compras, itens e resultados | Disponível, com o alerta abaixo |
+
+::: {.callout-warning}
+## ComprasGov: dados de origem descontinuados
+
+A fonte desses dados foi descontinuada pelo MGI, e um novo pipeline está
+sendo desenvolvido para a nova fonte. As tabelas disponíveis
+continuam no lake, com os dados extraídos até a descontinuação.
+:::
+
+### _Pipelines_ transparentes
+
+O repositório Colibri contém os scripts que extraem os dados de cada fonte.
+Eles podem ser executados pelos usuários que possuírem as credenciais de
+acesso exigidas por cada fonte que não for aberta.
+
+### Armazenamento em S3
+
+Todos os dados extraídos, modelados e disponibilizados são salvos em uma
+plataforma tipo S3 (_Simple Storage Service_), tal como Cloudflare, AWS, GCS
+etc. Diversos _buckets_ organizam o desenvolvimento dos pipelines e garantem a
+governança dos dados:
+
+1. `colibri-arquivos`: para acúmulo dos arquivos brutos de cada fonte
+2. `colibri-dev`: para modelagem dos dados (ambiente de desenvolvimento)
+3. `colibri-prod`: para disponibilização dos dados modelados (ambiente de
+   produção)
+
+### _Lakehouse_
+
+O bucket de produção é um _lakehouse_, mais especificamente um
+[DuckLake](https://ducklake.select/).
+
+Isso significa que as tabelas criadas são salvas em formato parquet,
+portanto compactadas para economia de espaço e de acesso rápido para
+consultas de cientistas de dados.
+
+Para que os arquivos parquet não precisem ser acessados diretamente, o
+DuckLake cria um catálogo que torna os dados organizados para o usuário.
+Além disso, esse catálogo guarda informações sobre as diversas versões de
+cada tabela, permitindo que versões anteriores sejam recuperadas, sempre que
+uma análise de dados passados for necessária.
+
+## Ciência de dados
+
+### Acesso via SQL
+
+O Colibri é uma plataforma que disponibiliza tabelas modeladas para
+analistas e cientistas de dados. Por se tratar de um _lakehouse_, o acesso a
+tais tabelas dá-se por SQL, que é a linguagem padrão internacional de acesso
+a bases de dados relacionais[^1]
+
+[^1]: A [ISO/IEC 9075](https://www.iso.org/standard/76583.html) é uma norma
+    internacional que estabelece os conceitos, definições e regras gerais da
+    linguagem SQL, utilizada por sistemas de banco de dados em todo o mundo.
+
+Grande parte das análises poderão ser feitas em SQL puro. Usuários mais
+familiarizados com outras linguagens de programação, como R ou Python, por
+exemplo, podem preferir fazer o download das tabelas inteiras ou resultantes
+de consultas SQL para seu computador, a fim de lê-las no ambiente de sua
+predileção. Alguns usuários de linguagens de programação como R ou Python
+também podem preferir a conexão direta ao ducklake utilizando bibliotecas
+específicas de cada linguagem, como `DBI` e `duckdb`, no caso do R, ou
+`duckdb` no Python.
+
+### Interface gráfica
+
+O DuckDB conta com uma [interface de usuário](https://duckdb.org/2025/03/12/duckdb-ui)
+(ou UI: _user interface_) nativa, que apesar de simples é bastante eficaz.
+
+Nela, o usuário pode rapidamente explorar as tabelas disponíveis, o tipo de
+dado e o percentual de dados faltantes em cada coluna, por exemplo.
+
+A interface é a mesma de um caderno estilo _Jupyter notebook_, o que
+possibilita ao usuário executar um fragmento de código SQL por vez e
+visualizar os resultados gradualmente. Os cadernos são salvos
+automaticamente no computador do usuário, para futuros acessos à interface.
+
+### Visualização dos dados
+
+Utilizaremos a ferramenta de BI licenciada ao MGI para construção de
+painéis: QlikSense.
+
+### "Tela Preta" (CLI)
+
+Uma interface de linha de comando (ou CLI: _command line interface_)
+possibilita ao usuário do Colibri acessar funcionalidades como, por
+exemplo:
+
+- `colibri lake tables`: Exibir catálogo.
+- `colibri docs`: Exibir documentação dos modelos dbt, com explicações sobre
+  cada tabela e suas colunas.
+- `colibri lake query "SELECT * FROM lake.main_marts.mrt_margem__ncms_cics LIMIT 10"`:
+  Retorna o resultado de uma consulta em SQL
+- `colibri lake download <tabela>`: Exporta uma tabela para Parquet local
+
+Alguns comandos são exclusivos para desenvolvedores:
+
+- `colibri pipeline run`: Executar as pipelines manualmente
+- `colibri bucket list colibri-prod`: Lista os arquivos em um bucket
+- `colibri sincronizar`: Baixa os manifestos e o catálogo do bucket
+
+::: {.callout-note}
+Os nomes exatos de comandos e subcomandos evoluem com a CLI. Veja o
+[Guia do analista de dados do Colibri](06-guia-analista.qmd) e o
+[Guia do desenvolvedor do Colibri](05-guia-desenvolvedor.qmd) para a lista
+de comandos efetivamente disponível hoje.
+:::
+
+## Teste com parceiros
+
+Além de atuarem como parceiros no desenvolvimento do Colibri, o
+Transparência Brasil e a Open Contracting Partnership (OCP) também estão
+atuando em parceria com o MGI em dois projetos intensivos em análise de
+dados. A plataforma Colibri será útil para o compartilhamento de dados e
+roteiros de análise ao longo da execução desses projetos, a saber:
+
+- Monitoramento da Estratégia Nacional de Contratações Públicas (ENCP)
+- Taxonomia de Aquisições da Alimentação Escolar
+
+A CNI e a WRI também tiveram acesso à plataforma para conduzir análises em
+projetos que envolviam os mesmos dados e dar _feedback_ sobre a
+experiência do usuário. Os projetos em questão foram:
+
+- Monitoramento da Política de Margens de Preferência
+  **Parceiro:** [Confederação Nacional da Indústria - CNI](https://cni.portaldaindustria.com.br/home)
+  **Executor:** [Banco Mundial - Development Impact Group](https://www.worldbank.org/en/about/unit/unit-dec/impactevaluation)
+- Estudo da Demanda por Aço de Baixo Carbono nas Contratações Públicas
+  **Parceiro:** [WRI](https://www.wri.org/)
+  **Executor:** [Instituto É+](https://emaisenergia.org/)
+
+## Limites atuais
+
+Algumas funcionalidades importantes estão fora do escopo, porque atrasariam o
+desenvolvimento.
+
+No âmbito da **engenharia de dados**, não pretendemos lidar com dados
+sigilosos no momento, por demandarem criptografia do lado do cliente, que
+teríamos de desenvolver por conta própria.
+
+Uma implicação prática dessa decisão é que uma base sigilosa como a
+[Relação Anual de Informações Sociais (RAIS)](https://www.gov.br/pt-br/servicos/solicitar-acesso-aos-dados-identificados-rais-e-caged),
+ainda que importante para estudo do impacto social de compras públicas a
+partir da análise da força de trabalho que fornece para o poder público,
+terá de ser deixada de fora do _lakehouse_. Os usuários que tiverem acesso à
+RAIS identificada, no entanto, poderão utilizar as tabelas do lakehouse e
+cruzá-las com a RAIS localmente em seus computadores.
+
+No âmbito da **ciência de dados**, a forma de acesso priorizada é a consulta
+em SQL. Uma biblioteca em [R](https://www.r-project.org/) ou
+[Python](https://www.python.org/) poderia ampliar o uso das tabelas modeladas
+no _lakehouse_, mas ainda não faz parte do escopo.
+
+Além disso, uma plataforma em Databricks está sendo
+[desenvolvida em parceria com a UnB](https://ted.transferegov.sistema.gov.br/ted/plano-acao/detalhe/5748/plano-trabalho/metas-etapas)
+na infraestrutura de TI do MGI, para acesso de servidores e parceiros do
+MGI, com entrega do produto final prevista para março de 2027. Enquanto o
+desenvolvimento dessa plataforma robusta se desenrola, o Colibri
+possibilitará que o Observatório e seus parceiros analisem dados de
+contratações públicas com custo de entrada inferior ao da utilização direta
+de APIs, e com maior replicabilidade dos estudos. Terminado o desenvolvimento
+da plataforma em Databricks, espera-se que o Colibri possa ser usado para
+disponibilização de dados modelados a um público mais amplo que aquele que
+poderá ter acesso ao Databricks.

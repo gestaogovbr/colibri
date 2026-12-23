@@ -1,0 +1,258 @@
+# Guia do desenvolvedor do Colibri
+
+Este guia detalha o ritual de desenvolvimento de pipelines de ingestão e
+modelos dbt no repositório Colibri, assumindo que você já seguiu o
+[Guia de instalação](04-guia-instalacao.qmd).
+
+## Camadas do dbt
+
+Os modelos dbt vivem em `dbt/modelos/` (note: `modelos`, não `models`),
+organizados em três camadas, cada uma com um subdiretório por fonte de
+dados (ex.: `pncp_comprasgov/`, `ncm/`, `catmats/`, `nfe_cgu/`,
+`margem_preferencia/`, `tradutor_catmat_ncm/`):
+
+| Camada | Materialização padrão | Schema | Convenção de nome |
+|--------|-----------------------|--------|--------------------|
+| `staging/` | `table` | `staging` | `stg_<fonte>__<entidade>.sql` |
+| `intermediate/` | `view` | `intermediate` | `int_<fonte>__<entidade>.sql` |
+| `marts/` | `view` | `marts` | `mrt_<fonte>__<entidade>.sql` |
+
+Os marts de `pncp_comprasgov` são uma exceção histórica: seguem
+`mrt_pncp_comprasgov_<entidade>.sql`, com um só sublinhado antes da entidade.
+
+Esses padrões são definidos globalmente em `dbt/dbt_project.yml` e podem ser
+sobrescritos por modelo, via bloco `{{ config(...) }}` no início do arquivo
+SQL — por exemplo, os modelos de staging do comprasGOV usam
+`materialized='incremental'` em vez do `table` padrão da camada.
+
+## Contratos e testes
+
+Use `contract={'enforced': true}` no `config()` de um modelo quando quiser
+que o dbt valide o schema (tipos e ordem de colunas) em tempo de build —
+hoje isso é usado nos modelos de `tradutor_catmat_ncm` e de `margem_preferencia`
+(`stg_margem__eventos` e `int_margem__ncm_prefixos`), que servem de referência.
+
+Testes de dados usam a sintaxe `data_tests` (não a antiga `tests`) nos
+arquivos `_<fonte>__models.yml`:
+
+```yaml
+- name: catmat
+  data_type: integer
+  description: Código CATMAT do item de material.
+  data_tests:
+    - not_null
+    - unique
+```
+
+O teste genérico `unique` (e outros testes de coluna) aceita uma
+**expressão** em `column_name`, não só o nome literal de uma coluna — útil
+para testar unicidade de chaves compostas:
+
+```yaml
+data_tests:
+  - unique:
+      column_name: ncm || '-' || tipo_margem
+```
+
+Ao usar argumentos em testes genéricos (como `accepted_values`), siga a
+sintaxe do dbt-core 1.10, usada em todo o projeto, com os argumentos aninhados
+sob `arguments:`:
+
+```yaml
+data_tests:
+  - accepted_values:
+      arguments:
+        values: ['humano', 'ia']
+```
+
+Hoje há `data_tests` nos modelos de `margem_preferencia`, `ncm`,
+`pncp_comprasgov` e `tradutor_catmat_ncm`. Ao adicionar ou revisar um modelo
+de outra fonte (como `catmats` e `nfe_cgu`), é uma boa oportunidade para
+acrescentar testes de `not_null`/`unique` nas colunas-chave.
+
+## O padrão SCD2 (histórico versionado)
+
+Os modelos `int_` do comprasGOV (`compras`, `itens`, `resultados`),
+construídos sobre os `stg_` incrementais (estratégia `append`), seguem um
+padrão *slowly changing dimension* tipo 2:
+
+1. Deduplicar registros do mesmo período usando `ROW_NUMBER()` particionado
+   pela chave natural, preferindo a linha mais completa (via uma macro tipo
+   `contar_colunas_preenchidas`).
+2. Calcular `valido_de`/`valido_ate`/`is_current` com `LEAD()` sobre a janela
+   ordenada pela chave, marcando quando cada versão de um registro deixou de
+   valer.
+
+Esse padrão é o que permite consultar o estado de uma compra "como ela
+estava" em uma data específica, e não só o estado mais recente.
+
+## Ritual de scaffolding com codegen
+
+O pacote `dbt-labs/codegen` (listado em `dbt/packages.yml`) é usado para
+gerar o esqueleto de documentação de colunas de um modelo novo:
+
+```bash
+cd dbt
+dbt run-operation generate_model_yaml --args '{"model_names": ["stg_nova_fonte__entidade"]}'
+cd ..
+```
+
+Cole o YAML gerado no arquivo `_<fonte>__models.yml` correspondente e
+complete as descrições e testes manualmente.
+
+## Catálogo e bucket de cada target
+
+Todo comando que baixa, lê ou envia o catálogo do lake (`meta.ducklake`) o
+resolve a partir de um target do `dbt/profiles.yml`, em
+`utils/lake_do_target.py`:
+
+- **bucket**: o do `data_path` do target (`s3://<bucket>/lake/`);
+- **arquivo local**: o do `attach.path` do target (`meta.ducklake` no `prod`,
+  `meta_dev.ducklake` no `dev`, `meta_bruno.ducklake` num target `bruno`);
+- **no bucket**, o catálogo se chama sempre `meta.ducklake`. O nome muda só
+  no download, então baixar o catálogo de um bucket nunca sobrescreve o de
+  outro target.
+
+`colibri pipeline run` usa `--target` (padrão: `TARGET_PADRAO`, hoje o
+`dev`, definido em `utils/constantes.py`). Para gravar na produção, passe
+`--target prod`. A opção `--bucket` foi removida desse comando: o bucket vem
+do target. Fora da produção, a CLI recusa um target sem
+`override_data_path: true`, porque um catálogo clonado da produção mandaria
+os parquets novos para `colibri-prod`.
+
+### Proteção contra catálogo vazio
+
+O macro `dbt/macros/exigir_catalogo_existente.sql` roda como hook
+`on-run-start` e interrompe o dbt quando o catálogo anexado como `lake` não
+tem nenhuma tabela nem view. Isso acontece quando o arquivo do `attach.path`
+do target ainda não existe na máquina: o DuckLake cria um catálogo vazio, sem
+avisar, e o dbt gravaria nele um lake novo em vez de usar o do bucket. É o
+caso, por exemplo, de `dbt run --target bruno` antes de baixar o catálogo do
+bucket do target `bruno`.
+
+- **Quando vale**: só nos comandos que gravam (`dbt run`, `build`, `seed` e
+  `snapshot`). `dbt test`, `compile` e `docs` não são afetados.
+- **O erro** diz o target e como resolver: baixe o catálogo com
+  `colibri sincronizar --target <target>` (ou `colibri bucket clone --target
+  <target>`) e rode de novo.
+- **Começar um lake do zero de propósito**: passe
+  `--vars '{permitir_catalogo_vazio: true}'`. Os pipelines fazem isso sozinhos
+  (`catalogo_novo=True` em `rodar_dbt`) quando o bucket do target ainda não
+  tem catálogo.
+- **Rodando o dbt direto**: se o target usa um catálogo local, baixe-o antes
+  do primeiro `dbt run`. O macro existe para que esse esquecimento vire um
+  erro e não um lake vazio.
+
+## Adicionar uma pipeline de ingestão nova
+
+Cada fonte de dados tem um pacote próprio em `ingestion/<fonte>/`, em geral
+com dois arquivos:
+
+- **`extract.py`**: baixa/parseia os dados brutos da fonte. Usa um
+  manifesto CSV (ex.: `ncm_manifesto.csv`) com o hash SHA-256 do conteúdo
+  extraído (excluindo campos de data) para decidir se há algo novo a
+  extrair — se o hash não mudou, a extração é pulada. O manifesto é
+  sincronizado com o bucket para persistir entre execuções e ambientes.
+- **`pipeline.py`**: orquestra a extração e o dbt. Expõe uma função
+  `main(target=TARGET_PADRAO)` que resolve o lake do target com
+  `preparar_pipeline(target)` (bucket e catálogo local, ver
+  [Catálogo e bucket de cada target](#catálogo-e-bucket-de-cada-target)),
+  roda `executar_ingestao()`, e — só se houve mudança — dispara
+  `rodar_dbt(lake, <modelos da fonte>)`, e por fim reenvia o manifesto e o
+  catálogo atualizados para o bucket. Essa ordem (dbt roda antes do reupload)
+  garante que o estado do bucket só avança se o `dbt run` tiver sucesso.
+
+Nem toda fonte tem extração: `margem_preferencia` e `tradutor_catmat_ncm` só
+têm `pipeline.py`, porque os modelos dbt leem as planilhas direto do bucket
+`colibri-arquivos`.
+
+Para que uma fonte nova apareça em `colibri pipeline run --apenas <fonte>`,
+registre-a em três pontos de `cli.py` (raiz do repo):
+
+1. Nas opções (`choices`) do parâmetro `--apenas` do comando
+   `pipeline run`.
+2. No dicionário `pipelines = {...}` que mapeia o nome da fonte ao módulo
+   `ingestion.<fonte>.pipeline`, e no `import` correspondente, logo acima dele,
+   dentro de `run()`.
+3. Em `_MANIFESTOS`, se a fonte gerar um manifesto que precise ser
+   sincronizado por `colibri sincronizar`.
+
+Helpers compartilhados entre pipelines vivem em `utils/` (raiz do repo, não
+`ingestion/utils/`): `carregar_segredo.py`, `criar_cliente.py`,
+`baixar_catalogo.py`, `manifesto_bucket.py`, `salvar_arquivo_no_bucket.py`,
+`csv_para_parquet.py`, `ducklake.py`, entre outros.
+
+## Validação local do PNCP ComprasGOV
+
+::: {.callout-warning}
+A fonte desses dados foi descontinuada pelo MGI, e um novo pipeline está
+sendo desenvolvido para a nova fonte. Esta seção descreve o pipeline atual e será
+revista quando o novo entrar no lugar dele.
+:::
+
+O pipeline PNCP ComprasGOV executa este fluxo:
+
+1. Baixa os arquivos diários, mensais e anuais publicados pelo ComprasGOV.
+2. Compara o hash de cada arquivo com o registro correspondente no manifesto.
+3. Converte os arquivos CSV modificados para Parquet.
+4. Envia os arquivos convertidos ao bucket.
+5. Executa os modelos dbt de `compras`, `itens` e `resultados`.
+6. Envia o manifesto e o catálogo atualizados somente depois que o dbt termina
+   com sucesso.
+
+Três salvaguardas importantes já fazem parte da implementação atual:
+
+- `subprocess.run` recebe diretamente a lista de argumentos usada para chamar
+  o dbt;
+- `duckdb.read_csv(..., sample_size=-1)` considera o arquivo inteiro ao
+  inferir os tipos, inclusive quando identificadores como `id_compra` misturam
+  valores aparentemente numéricos e textuais;
+- `registrar_entrada` percorre o CSV de forma iterativa para contar as linhas,
+  sem carregar `list(csv.reader(...))` inteira em memória.
+
+Para validar o pipeline manualmente em um bucket de teste, execute:
+
+```bash
+colibri pipeline run --apenas pncp-comprasgov --target teste
+colibri lake tables --bucket <BUCKET_DE_TESTE>
+colibri lake query "SELECT * FROM lake.main_marts.mrt_pncp_comprasgov_compras LIMIT 10" --bucket <BUCKET_DE_TESTE>
+```
+
+A validação é bem-sucedida quando:
+
+- o pipeline termina sem erro de conversão de `id_compra`;
+- o manifesto registra quantidade de linhas e colunas, tamanho e hash de cada
+  arquivo;
+- uma segunda execução ignora os arquivos cujo hash não mudou;
+- as tabelas `int_pncp_comprasgov__compras`, `int_pncp_comprasgov__itens` e
+  `int_pncp_comprasgov__resultados`, e os marts `mrt_pncp_comprasgov_*`,
+  aparecem no catálogo;
+- uma falha do dbt não publica um manifesto com estado posterior ao dos dados
+  efetivamente processados.
+
+## Checklist antes de abrir um PR
+
+O [template de PR](https://github.com/gestaogovbr/colibri/blob/main/.github/PULL_REQUEST_TEMPLATE.md)
+exige rodar os testes automatizados, na raiz do repositório. O `pytest` e o
+`yamlfix` vêm das dependências de desenvolvimento (`pip install -e ".[dev]"`):
+
+```bash
+ruff format .
+yamlfix .
+pytest
+cd dbt && ../env/bin/dbt test --project-dir . --profiles-dir . --target prod && cd ..
+```
+
+Note que o `dbt test` do checklist roda contra o **target `prod`**, usando o
+binário do dbt instalado no próprio ambiente virtual do projeto
+(`env/bin/dbt`; no Windows, `env\Scripts\dbt`) — não o `dbt` do PATH do
+sistema.
+
+Para validar mudanças que reconstroem modelos (`dbt run`, `--full-refresh`),
+use o target `teste`, que roda numa cópia do lake; a configuração está no
+[guia de instalação](04-guia-instalacao.qmd#target-teste).
+
+Além dos testes automatizados, faça a validação manual descrita em
+[Validação local do PNCP ComprasGOV](#validação-local-do-pncp-comprasgov)
+quando a alteração envolver extração, manifesto, conversão para Parquet,
+acesso ao bucket ou modelos do ComprasGOV.

@@ -1,0 +1,41 @@
+---
+project:
+  type: book
+lang: pt-BR
+book:
+  title: Colibri
+  subtitle: Documentação do lakehouse do Observatório de Contratações Públicas
+  repo-url: https://github.com/gestaogovbr/colibri
+  repo-actions: [issue]
+  site-url: https://gestaogovbr.github.io/colibri/documentacao/
+  favicon: images/colibri_favicon.svg
+  sidebar:
+    logo: images/colibri_vertical_negativa.svg
+    logo-alt: 'Colibri: o ambiente de dados das compras públicas'
+    logo-href: ../
+    tools:
+      - icon: house
+        href: ../
+        aria-label: Portal do Colibri
+  page-footer:
+    left: Colibri · Observatório de Contratações Públicas · Ministério da Gestão e
+      da Inovação em Serviços Públicos
+    right: '[Portal do Colibri](../) · [Código no GitHub](https://github.com/gestaogovbr/colibri)'
+  chapters:
+    - index.qmd
+    - 01-observatorio-nao-precisa-lakehouse.qmd
+    - 02-o-que-esperar-do-colibri.qmd
+    - 03-o-que-o-colibri-oferece.qmd
+    - 04-guia-instalacao.qmd
+    - 05-guia-desenvolvedor.qmd
+    - 06-guia-analista.qmd
+format:
+  html:
+    theme: [cosmo, colibri.scss]
+    include-in-header: _barra-govbr-head.html
+    include-before-body: _barra-govbr-body.html
+    toc: true
+    number-sections: true
+    code-copy: true
+    code-link: false
+    smooth-scroll: true

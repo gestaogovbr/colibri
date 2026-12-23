@@ -38,3 +38,7 @@ trains.csv
 
 # MacOS
 .DS_Store
+
+# Quarto (docs/)
+docs/.quarto/
+docs/_book/
