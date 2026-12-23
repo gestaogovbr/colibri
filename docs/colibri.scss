@@ -338,3 +338,6 @@ table code {
   color: #00a37a;
   margin-right: 0.15em;
 }
+
+// carimbo de versão dos capítulos de pipeline (filtros/versao-capitulo.lua)
+.versao-capitulo p { font-size: 0.85rem; color: $texto-2; margin: -0.4rem 0 1.4rem; }
