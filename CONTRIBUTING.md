@@ -55,12 +55,8 @@ pre-commit install
 ```
 
 **Não rode pipelines nem `dbt run` contra o `colibri-prod` enquanto desenvolve.**
-Use um ambiente isolado:
-
-- **bucket próprio** no R2 ou em outro S3: veja
-  [Instalar o ambiente em um S3 próprio](https://gestaogovbr.github.io/colibri/04-guia-instalacao.html#instalar-o-ambiente-em-um-s3-próprio);
-- **MinIO local**, sem depender de nenhuma credencial do projeto: veja o capítulo
-  *Ambiente de desenvolvimento* do site.
+Use um ambiente isolado, com um **bucket próprio** no R2 ou em outro S3: veja
+[Instalar o ambiente em um S3 próprio](https://gestaogovbr.github.io/colibri/04-guia-instalacao.html#instalar-o-ambiente-em-um-s3-próprio).
 
 Nunca faça commit de credenciais. `.segredos.yml` e `dbt/profiles.yml` já estão
 no `.gitignore`; confira o `git status` antes de cada commit.
