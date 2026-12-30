@@ -43,6 +43,13 @@ de tabelas, colunas e comandos ainda podem mudar; essas mudanças ficam em **Ate
 - Opção `--target` em `pipeline run`, `sincronizar` e `bucket clone` ([#164](https://github.com/gestaogovbr/colibri/pull/164)).
 - `stg_margem__resolucoes` traz mais campos do cadastro de resoluções ([#130](https://github.com/gestaogovbr/colibri/pull/130)).
 - [Página de apresentação](https://gestaogovbr.github.io/colibri/) do projeto ([#141](https://github.com/gestaogovbr/colibri/pull/141)).
+- Parte **Pipelines** na documentação, com a
+  [linhagem dos modelos](https://gestaogovbr.github.io/colibri/documentacao/pipelines/linhagem.html),
+  um grafo interativo das tabelas e das suas colunas ([#192](https://github.com/gestaogovbr/colibri/pull/192)), e o
+  [capítulo da NCM](https://gestaogovbr.github.io/colibri/documentacao/pipelines/ncm.html),
+  com dicionário de dados e consultas prontas ([#179](https://github.com/gestaogovbr/colibri/pull/179)).
+- Para quem desenvolve: skill `documentar-pipeline`, que escreve e confere o capítulo de um
+  pipeline, com a seção correspondente no guia do desenvolvedor ([#177](https://github.com/gestaogovbr/colibri/pull/177), [#178](https://github.com/gestaogovbr/colibri/pull/178)).
 
 ### Alterado
 
@@ -52,6 +59,8 @@ de tabelas, colunas e comandos ainda podem mudar; essas mudanças ficam em **Ate
   sem avisar ([#164](https://github.com/gestaogovbr/colibri/pull/164)).
 - O pipeline de margens lê a planilha de resoluções de 06/12/2026 ([#130](https://github.com/gestaogovbr/colibri/pull/130), [#181](https://github.com/gestaogovbr/colibri/pull/181)).
 - Descrições dos modelos da NCM revistas e completadas ([#155](https://github.com/gestaogovbr/colibri/pull/155)).
+- As fontes da documentação ficam em `docs/`, na `main`, e o site é publicado a cada merge que
+  mexe nelas ([#183](https://github.com/gestaogovbr/colibri/pull/183)).
 
 ### Corrigido
 
